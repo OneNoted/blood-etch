@@ -112,3 +112,6 @@ run = "transfusion run -- decoder"
 [tasks.decoder-test]
 depends = ["kernel"]
 run = "node tools/decoder.mjs"
+
+[tasks.review]
+run = "python3 tools/review.py"
