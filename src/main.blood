@@ -2,6 +2,8 @@ namespace etch
 
 fn usage() -> str {
     let text = "Etch | two-layer printed circuit workshop\n"
+    text.push("  vectors BOARD RECIPE   plan idle, solo and diode return checks\n")
+    text.push("  diagnose BOARD RECIPE SAMPLES   fit one fault and suggest another chord\n")
     text.push("  inject BOARD RECIPE FAULT TARGET [KEY ...]   simulate one matrix fault\n")
     text.push("  ghosts BOARD RECIPE   enumerate three-contact return paths\n")
     text.push("  scan BOARD RECIPE [KEY ...]   simulate active-low rows and report ghosts\n")
@@ -89,6 +91,7 @@ fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid
     let action = std.sys.Env.arg(0) ?? ""
     if action == "--help" || action == "-h" { return usage() }
     let path = std.sys.Env.arg(1) ?? fail Invalid { why: usage() }
+    if action == "vectors" || action == "diagnose" { return diagnose_command(path, action)? }
     if action == "inject" || action == "scan" || action == "ghosts" { return scan_command(path, action)? }
     if action == "overlay" || action == "keymap" { return keymap_command(path, action)? }
     if action == "matrix" || action == "matrix-wires" { return matrix_command(path, action)? }

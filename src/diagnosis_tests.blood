@@ -1,0 +1,48 @@
+namespace etch
+
+fn keypad_diagnosis(layout: str, data: str) -> str {
+    try {
+        let grid = read_matrix(layout)?
+        diagnosis(grid, read_samples(grid, data)?)?
+    } catch { Invalid { why } => "invalid: $why", Findings { text } => "finding: $text" }
+}
+
+test "active scan vectors separate a reversed diode from an open switch" {
+    let source = keypad_source("isolated")
+    let log = "samples Slate\nread 000/000 LT\nread 100/000 UP\nread 000/010 DN"
+    let text = keypad_diagnosis(source, log)
+    assert text.contains("open LT") && text.contains("reverse LT")
+    assert text.contains("Next: UP LT DN") && text.contains("110/010") && text.contains("100/010")
+    let result = keypad_diagnosis(source, "$log\nread 110/010 UP LT DN")
+    assert result.contains("Unique match: reverse LT") && !result.contains("Next")
+}
+
+test "sparse grids need explicit ambiguity reporting" {
+    let grid = "matrix Deck plain 16 16\nrow A -\nrow - B"
+    let text = keypad_diagnosis(grid, "samples Deck\nread 00/00 A")
+    assert text.contains("3 matches") && text.contains("open A") && text.contains("column C1")
+    assert text.contains("row R1") && text.contains("indistinguishable")
+}
+
+test "diagnosis refuses bad shapes, conflicting repeats and mistaken identities" {
+    for s in ["samples Other", "samples Slate\nread 10/001 UP", "samples Slate\nread 100/00X",
+        "samples Slate\nread 000/000 N", "samples Slate\nread 100/000 UP GO\nread 001/000 GO UP"] {
+        assert keypad_diagnosis(keypad_source("plain"), s).contains("invalid:")
+    }
+    let text = keypad_diagnosis(keypad_source("plain"), "samples Slate\nread 101/000")
+    assert text.contains("No match")
+}
+
+test "idle and solo tests on direct switches identify the fault-free model" {
+    let data = "samples Slate\nread 000/000\nread 100/000 UP\nread 001/000 GO\nread 000/100 LT\nread 000/010 DN\nread 000/001 RT"
+    assert keypad_diagnosis(keypad_source("plain"), data).contains("Unique match: healthy")
+}
+
+test "isolated arrays add a witness only where return paths exist" {
+    let ok = try {
+        let grid = read_matrix(keypad_source("isolated"))?
+        let vectors = scan_vectors(grid)
+        vectors.len() == 10 && vector_table(grid).contains("UP LT DN\t100/110")
+    } catch { _ => false }
+    assert ok
+}
