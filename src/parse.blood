@@ -62,6 +62,8 @@ fn board_line(mut board: Board, f: Vec<str>, line: u64) fails { Invalid } {
         board.nets.push(f[1])
     } else if op == "pad" || op == "via" {
         drilled(mut board, f, line)?
+    } else if op == "place" {
+        place_part(mut board, f, line)?
     } else if op == "track" {
         route_line(mut board, f, line)?
     } else { fail Invalid { why: "unknown statement $op" } }
@@ -70,6 +72,7 @@ fn board_line(mut board: Board, f: Vec<str>, line: u64) fails { Invalid } {
 fn parse_board(text: str) -> Board fails { Invalid } {
     if text.len > 524288 { fail Invalid { why: "source exceeds 512 KiB" } }
     let board = Board {}
+    let draft = Pattern {}
     let lines = text.split("\n")
     if lines.len() > 8193 { fail Invalid { why: "source exceeds 8192 lines" } }
     for i: u64 in 0..lines.len() {
@@ -77,9 +80,10 @@ fn parse_board(text: str) -> Board fails { Invalid } {
         if lines[i].len > 4096 { fail Invalid { why: "line $n: more than 4096 bytes" } }
         let fields = lines[i].split_whitespace()
         if fields.len() == 0 { continue }
-        try { board_line(mut board, fields, n)? }
+        try { layout_line(mut board, mut draft, fields, n)? }
             catch { Invalid { why } => fail Invalid { why: "line $n: $why" } }
     }
+    if draft.name != "" { fail Invalid { why: "missing end for footprint ${draft.name}" } }
     if board.name == "" { fail Invalid { why: "missing board declaration" } }
     board
 }

@@ -1,0 +1,53 @@
+namespace etch
+
+fn sample_footprint() -> str {
+    "board Test 20 20\nnet P\nnet G\nfootprint TestPin\nhole A -1.5 0 1.5 0.8\nhole B 1 1 1.5 0.8\nend\n"
+}
+
+test "two instances bind declared pin order independently" {
+    let ok = try {
+        let text = "${sample_footprint()}place J1 TestPin 2P F 10 5 0 G P\nplace J2 TestPin 2P F 10 15 180 P G"
+        let b = parse_board(text)?
+        b.placements.len() == 2 && b.copper.len() == 4 && b.copper[1].pin == "J1.B" &&
+        b.copper[0].a.x == 8500 && b.copper[0].net == 1 && b.copper[2].net == 0 &&
+        b.copper[2].a.x == 11500 && b.copper[3].a.y == 14000 && b.copper[3].line == 9
+    } catch { _ => false }
+    assert ok
+}
+
+test "back placement reflects X before clockwise rotation" {
+    let ok = try {
+        let text = "${sample_footprint()}place J1 TestPin 2P B 10 5 90 G P\nplace J2 TestPin 2P F 10 15 270 G P"
+        let b = parse_board(text)?
+        b.copper[0].a.y == 6500 && b.copper[1].a.x == 9000 && b.copper[1].a.y == 4000 &&
+        b.copper[3].a.x == 11000 && b.copper[3].a.y == 14000 && b.copper[0].layers == 3
+    } catch { _ => false }
+    assert ok
+}
+
+test "loose and placed references cannot mix" {
+    let place = "place J1 TestPin 2P F 10 10 0 P G\n"
+    let loose = "pad J1.C P 3 3 2 1\n"
+    assert rejects_board("${sample_footprint()}$place$loose", "belongs to a placement")
+    assert rejects_board("${sample_footprint()}$loose$place", "already in use")
+    assert rejects_board("${sample_footprint()}$place$place", "already in use")
+}
+
+test "reject damaged footprint declarations and interrupted blocks" {
+    let head = "board Test 10 10\nfootprint S\n"
+    assert rejects_board("${head}end", "empty footprint")
+    assert rejects_board("${head}hole 1 0 0 2 1", "missing end")
+    assert rejects_board("${head}hole A 0 0 2 1\nhole A 2 0 2 1\nend", "duplicate footprint pin")
+    assert rejects_board("${head}hole A 0 0 2 2", "smaller")
+    assert rejects_board("${head}net S", "inside footprint")
+    assert rejects_board("${sample_footprint()}footprint TestPin", "duplicate footprint")
+}
+
+test "check placement transform and net arity before exposing a partially placed part" {
+    let source = "${sample_footprint()}place J1 TestPin 2P F "
+    assert rejects_board("${source}3 3 0 P", "needs 2")
+    assert rejects_board("${source}3 3 45 P G", "clockwise angle")
+    assert rejects_board("${source}3 3 0 P Q", "undeclared net")
+    assert rejects_board("${source}1 2 0 P G", "outside board")
+    assert rejects_board("${source}30 30 0 P G", "origin outside")
+}

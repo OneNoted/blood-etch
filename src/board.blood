@@ -29,7 +29,10 @@ struct Board {
     nets: Vec<str> = [],
     signals: Map<str, u64> = Map.new(),
     pins: Map<str, u64> = Map.new(),
-    copper: Vec<Copper> = []
+    copper: Vec<Copper> = [],
+    patterns: Map<str, Pattern> = Map.new(),
+    placements: Vec<Placement> = [],
+    refs: Map<str, u64> = Map.new()
 }
 
 fn token(text: str) fails { Invalid } {
@@ -69,6 +72,9 @@ fn add_copper(mut board: Board, feature: Copper) fails { Invalid } {
     }
     if feature.pin != "" {
         if board.pins.contains_key(feature.pin) { fail Invalid { why: "duplicate pad ${feature.pin}" } }
+        let ref = feature.pin.split(".")[0]
+        if (board.refs.get(ref) ?? 0u64) != 0 { fail Invalid { why: "reference $ref belongs to a placement" } }
+        board.refs.insert(ref, 0)
         board.pins.insert(feature.pin, board.copper.len())
     }
     board.copper.push(feature)

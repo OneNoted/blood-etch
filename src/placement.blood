@@ -1,0 +1,50 @@
+namespace etch
+
+fn quarter_turn(text: str) -> i64 fails { Invalid } {
+    if text == "0" { return 0 }
+    if text == "90" { return 90 }
+    if text == "180" { return 180 }
+    if text == "270" { return 270 }
+    fail Invalid { why: "clockwise angle must be 0, 90, 180 or 270" }
+}
+
+fn rotate(p: Point, angle: i64) -> Point {
+    if angle == 90 { return Point { x: 0 - p.y, y: p.x } }
+    if angle == 180 { return Point { x: 0 - p.x, y: 0 - p.y } }
+    if angle == 270 { return Point { x: p.y, y: 0 - p.x } }
+    p
+}
+
+fn placed_point(part: Placement, offset: Point) -> Point {
+    let local = offset
+    if part.face == 2 { local.x = 0 - local.x }
+    let d = rotate(local, part.angle)
+    Point { x: part.anchor.x + d.x, y: part.anchor.y + d.y }
+}
+
+fn place_part(mut board: Board, f: Vec<str>, line: u64) fails { Invalid } {
+    if f.len() < 9 { fail Invalid { why: "expected place REF FOOTPRINT VALUE F|B X Y ANGLE NET ..." } }
+    let ref = f[1]
+    token(ref)?
+    token(f[3])?
+    if board.refs.contains_key(ref) { fail Invalid { why: "reference $ref already in use" } }
+    let pattern = board.patterns.get(f[2]) ?? fail Invalid { why: "unknown footprint ${f[2]}" }
+    let count = pattern.terminals.len()
+    if f.len() != 8 + count { fail Invalid { why: "${f[2]} needs $count net assignments" } }
+    let part = Placement {
+        ref, pattern: f[2], value: f[3], face: layer_id(f[4])?,
+        anchor: point(f, 5)?, angle: quarter_turn(f[7])?, line
+    }
+    if !inside(board, part.anchor) { fail Invalid { why: "placement origin outside board" } }
+    for i: u64 in 0..count {
+        let spec = pattern.terminals[i]
+        let pin = "$ref.${spec.number}"
+        let net = lookup(board, f[8 + i])?
+        let a = placed_point(part, spec.offset)
+        add_copper(mut board, Copper {
+            kind: "pad", pin, net, layers: 3u8, a, b: a, width: spec.size, hole: spec.drill, line
+        })?
+    }
+    board.placements.push(part)
+    board.refs.insert(ref, board.placements.len())
+}
