@@ -229,6 +229,22 @@ Inventories give tool shape, sizes and usage. `objects` reports source lines and
 * The Excellon profile requires M48, METRIC, decimal tool sizes and XY fields, G90, G05 and M30. Drill routes, slots, inch units and suppressed decimal points are unsupported.
 * Use printable ASCII, at most 512 KiB per file, 4096 bytes per command or drill line, 32,768 commands or lines, 512 tools and 8192 objects. These readers cover a restricted exchange profile and do not certify files. `mise run fabrication` compares both KiCad plot precisions and combined and separate drills.
 
+## Bring routes back from KiCad
+
+```sh
+mise run run -- kicad examples/axis.etch axis.kicad_pcb checked
+mise run run -- project examples/axis.etch axis.kicad_pro
+mise run run -- match examples/axis.etch axis.kicad_pcb
+mise run run -- traces axis.kicad_pcb
+mise run run -- adopt examples/axis.etch axis.kicad_pcb routed.etch examples/axis.wires
+```
+
+Edit ordinary tracks or through vias in the exported PCB between export and `match`. Keep the two-layer stack, rectangular outline, pads and placements. `match` checks pin identities, assignments, geometry and mounting holes. `traces` previews routing statements only. `adopt` also verifies the board profile and transfer scope, replaces all old tracks, stitches, vias, nodes and named routes with explicit copper, then checks the result against the Etch rules, constraints and optional pin schedule. A rejected transfer leaves the output uncreated. Open routes therefore fail adoption.
+
+Use Etch exports or KiCad 10 saves of those exports. Etch reads a bounded subset of the [KiCad PCB format](https://dev-docs.kicad.org/en/file-formats/sexpr-pcb/), including numbered and directly named nets. The file limit is 512 KiB, with up to 24,576 lists, 65,536 atoms, 32 levels and 4,096 bytes per atom. Use micron coordinates in the original frame and axis or 45-degree segments. Route arcs, zones, groups, locked traces, partial-stack vias and unknown board items prevent transfer. The source retains authority over placements, rules, values, fabrication graphics and hardware. Project settings and metadata do not come back. `adopt` transfers routes only. Use `audit` to compare fabrication geometry independently.
+
+`mise run transfer` exercises five boards through a KiCad save and compares all forty re-imported production layers with the donor plots. It also checks two edited widths and six incompatible donors. This suite uses `kicad-cli pcb upgrade` on temporary copies only.
+
 ## Plot and pack
 
 ```sh
