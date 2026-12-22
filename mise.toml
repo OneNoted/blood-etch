@@ -31,3 +31,6 @@ run = "python3 tools/surface.py"
 
 [tasks.routing]
 run = "python3 tools/routing.py"
+
+[tasks.paths]
+run = "python3 tools/pathfinding.py"

@@ -6,16 +6,16 @@ net GND
 pad J1.1 S 3.81 12 1.8 1
 pad J2.1 S 32.19 12 1.8 1
 
-pad TP1.1 GND 10 2 1.6 0.8
+pad TP1.1 GND 10 1.4 1.6 0.8
 pad TP2.1 GND 10 17 1.6 0.8
-pad TP3.1 GND 18 22 1.6 0.8
+pad TP3.1 GND 18 22.6 1.6 0.8
 pad TP4.1 GND 18 7 1.6 0.8
-pad TP5.1 GND 26 2 1.6 0.8
+pad TP5.1 GND 26 1.4 1.6 0.8
 pad TP6.1 GND 26 17 1.6 0.8
 
 route F 0.6 TP1.1 TP2.1
 route F 0.6 TP3.1 TP4.1
 route F 0.6 TP5.1 TP6.1
-node bus GND B 18 2
+node bus GND B 18 1.4
 route B 0.6 TP1.1 @bus TP5.1
 route B 0.6 TP3.1 TP4.1 @bus
