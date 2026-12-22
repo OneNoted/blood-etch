@@ -1,0 +1,61 @@
+namespace etch
+
+fn fixture_sample(body: str) -> str {
+    try {
+        let board = parse_board(revision_board())?
+        fixture_table(board, plan_fixture(board, body, Schedule {})?)
+    } catch { Invalid { why } => why, Findings { text } => text }
+}
+
+test "fixed contacts, dual faces and exclusion circles select actual sites" {
+    let source = "fixture Test both 0.2 0.05 2\ncontact J1.1 B W\nexclude F 9 14 0.1"
+    let text = fixture_sample(source)
+    assert text.contains("1\tJ1.1\tA\tB\tW\t5.4\t4\t24.6")
+    assert text.contains("2\tJ1.2\tB\tF\tC\t9\t4\t9")
+    assert text.contains("4\tJ2.2\tB\tF\tN\t9\t13.5")
+}
+
+test "an inaccessible pad, unavailable direction and blocked site report the pin" {
+    let header = "fixture Test F 0.2 0.05 1\n"
+    assert fixture_sample("fixture Test B 0.2 0.05 1").contains("J1.2: opposite face")
+    assert fixture_sample("${header}contact J1.1 F C").contains("J1.1")
+    assert fixture_sample("${header}exclude F 6 4 2").contains("J1.1")
+    assert fixture_sample("fixture Test F 0.2 0.05 5").contains("pitch")
+}
+
+test "fixture options reject typos, duplicates and pitches inside the tip envelope" {
+    let header = "fixture Test F 0.2 0.05 1\n"
+    for s in ["contact X.2 F C", "exclude F 99 10 3", "contact J1.2 B C", "test J1.2 B C", "contact J1.1 F X"] {
+        assert fixture_sample("$header$s").contains("jig line 2")
+    }
+    assert fixture_sample("${header}contact J1.1 F N\ncontact J1.1 F E").contains("jig line 3")
+    for h in ["fixture Wrong F 0.2 0.05 1", "fixture Test F 0.2 0.05 0.299", "fixture Test F 0.2 0.05"] {
+        assert fixture_sample(h).contains("jig line 1")
+    }
+}
+
+fn probe_option(x: i64, y: i64) -> ContactSite {
+    ContactSite { at: pt(x, y), face: 1u8, side: "C" }
+}
+
+test "solver backtracks when its first legal choice leaves a downstream conflict" {
+    let menu: Vec<SiteMenu> = [
+        SiteMenu { pin: "A", feature: 0, sites: [probe_option(0,0),probe_option(20,0)] },
+        SiteMenu { pin: "B", feature: 1, sites: [probe_option(1,0),probe_option(1,10)] },
+        SiteMenu { pin: "C", feature: 2, sites: [probe_option(-1,0),probe_option(-1,10)] }
+    ]
+    let ok = try {
+        let solution = assign_sites(menu, 4)?
+        solution.len() == 3 && solution[0].at.x == 20 && solution[1].at.y != solution[2].at.y
+    } catch { _ => false }
+    assert ok
+    assert try { let _ = assign_sites(menu, 40)?; false } catch { Findings { text } => text.contains("pitch"), _ => false }
+}
+
+test "opposite springs may share XY but same-face separation is exact" {
+    let header = "fixture Test both 0.2 0.05 "
+    let pins = "\ncontact J1.1 F E\ncontact J1.2 F C"
+    assert fixture_sample("${header}2.4$pins").contains("J1.1\tA")
+    assert fixture_sample("${header}2.401$pins").contains("pitch")
+    assert fixture_sample("${header}4\ncontact J1.1 B E\ncontact J1.2 F C").contains("J1.1\tA")
+}

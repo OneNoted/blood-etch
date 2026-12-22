@@ -1,0 +1,87 @@
+namespace etch
+
+copy struct Domain {
+    bits: u64,
+    count: u64,
+    chosen: u64 = 0
+}
+
+struct SiteSearch {
+    choices: Vec<Domain> = []
+}
+
+fn next_pin(state: SiteSearch) -> u64 {
+    let index = state.choices.len()
+    let options: u64 = 9
+    for i: u64 in 0..state.choices.len() {
+        let d = state.choices[i]
+        if d.chosen != 0 || d.count >= options { continue }
+        index = i
+        options = d.count
+    }
+    index
+}
+
+fn trim_choices(menus: Vec<SiteMenu>, mut state: SiteSearch, site: ContactSite, limit: i64, mut effort: u64) -> bool fails { Invalid } {
+    for i: u64 in 0..state.choices.len() {
+        let d = state.choices[i]
+        if d.chosen != 0 { continue }
+        let menu = menus[i]
+        effort += menu.sites.len()
+        if effort > 1000000 { fail Invalid { why: "fixture pitch search exceeded one million comparisons" } }
+        for j: u64 in 0..menu.sites.len() {
+            let flag = 1u64 << j
+            if (d.bits & flag) == 0 { continue }
+            let candidate = menu.sites[j]
+            if candidate.face == site.face && points_squared(candidate.at, site.at) < limit {
+                d.count -= 1
+                d.bits -= flag
+            }
+        }
+        if d.count == 0 { return false }
+        state.choices[i] = d
+    }
+    true
+}
+
+fn assign_sites(menus: Vec<SiteMenu>, pitch: i64) -> Vec<ContactSite> fails { Invalid, Findings } {
+    let initial = SiteSearch {}
+    for menu in menus {
+        let count = menu.sites.len()
+        if count == 0 || count > 8 { fail Invalid { why: "expected 1 to 8 sites per pad" } }
+        initial.choices.push(Domain { count, bits: (1u64 << count) - 1 })
+    }
+    let stack: Vec<SiteSearch> = [initial]
+    let depth: u64 = 0
+    let effort: u64 = 0
+    let branches: u64 = 0
+    while depth < menus.len() {
+        let state = stack[depth]
+        let index = next_pin(state)
+        let d = state.choices[index]
+        if d.count == 0 {
+            if depth == 0 { fail Findings { text: "No complete fixture at ${mm(pitch)} mm pitch for these sites" } }
+            depth -= 1
+            continue
+        }
+        branches += 1
+        if branches > 4096 { fail Invalid { why: "fixture search exceeded 4096 branches" } }
+        let choice: u64 = 0
+        while (d.bits & (1u64 << choice)) == 0 { choice += 1 }
+        d.count -= 1
+        d.bits -= 1u64 << choice
+        state.choices[index] = d
+        stack[depth] = state
+        d.chosen = choice + 1
+        state.choices[index] = d
+        if !trim_choices(menus, mut state, menus[index].sites[choice], squared(pitch), mut effort)? { continue }
+        depth += 1
+        if depth == stack.len() { stack.push(state) }
+        else { stack[depth] = state }
+    }
+    let contacts: Vec<ContactSite> = []
+    for i: u64 in 0..menus.len() {
+        contacts.push(menus[i].sites[stack[depth].choices[i].chosen - 1])
+    }
+    contacts
+}

@@ -1,0 +1,88 @@
+namespace etch
+
+struct ContactSite {
+    face: u8,
+    side: str,
+    at: Point
+}
+
+struct SiteMenu {
+    feature: u64,
+    pin: str,
+    sites: Vec<ContactSite> = []
+}
+
+struct Fixture {
+    jig: Jig,
+    features: Vec<u64> = [],
+    contacts: Vec<ContactSite> = []
+}
+
+fn site_permitted(jig: Jig, site: Site, face: u8) -> bool {
+    let disk = jig.probe.tip + 2 * jig.probe.tolerance
+    for block in jig.avoid {
+        if block.face != face { continue }
+        if 4 * points_squared(site.at, block.at) < squared(disk + block.size) { return false }
+    }
+    true
+}
+
+fn site_menus(board: Board, jig: Jig) -> Vec<SiteMenu> fails { Invalid, Findings } {
+    if board.pins.len() > 128 { fail Invalid { why: "fixture limited to 128 named pads" } }
+    let menus: Vec<SiteMenu> = []
+    let missing = ""
+    for entry in probe_access(board, jig.probe)? {
+        let pad = board.copper[entry.feature]
+        let pin = pad.pin
+        let menu = SiteMenu { pin, feature: entry.feature }
+        let lock = jig.locks.get(pin) ?? LockedSite { face: 3u8, side: "" }
+        for face in [1u8, 2u8] {
+            if !common_face(face, jig.probe.face) || !common_face(face, pad.layers) { continue }
+            if !common_face(face, lock.face) { continue }
+            for site in entry.sites {
+                if lock.side != "" && site.side != lock.side { continue }
+                if !site_permitted(jig, site, face) { continue }
+                menu.sites.push(ContactSite { face, side: site.side, at: site.at })
+            }
+        }
+        if menu.sites.len() == 0 {
+            let why = entry.reason
+            if why == "" { why = "no allowed site after contact and exclusion constraints" }
+            missing.push("\n$pin: $why")
+        }
+        menus.push(menu)
+    }
+    if missing != "" { fail Findings { text: "No complete fixture$missing" } }
+    menus
+}
+
+fn plan_fixture(board: Board, source: str, schedule: Schedule) -> Fixture fails { Invalid, Findings } {
+    let jig = read_jig(board, source)?
+    production_check(board, schedule)?
+    let menus = site_menus(board, jig)?
+    let result = Fixture { jig, contacts: assign_sites(menus, jig.pitch)? }
+    for menu in menus { result.features.push(menu.feature) }
+    result
+}
+
+fn fixture_table(board: Board, fixture: Fixture) -> str {
+    let text = "probe\tpin\tnet\tface\tsite\tx_mm\ty_mm\tview_x_mm"
+    for i: u64 in 0..fixture.contacts.len() {
+        let site = fixture.contacts[i]
+        let pad = board.copper[fixture.features[i]]
+        let x = site.at.x
+        if site.face == 2 { x = board.width - site.at.x }
+        text.push("\n${i + 1}\t${pad.pin}\t${board.nets[pad.net]}\t${face_name(site.face)}\t${site.side}")
+        text.push("\t${mm(site.at.x)}\t${mm(site.at.y)}\t${mm(x)}")
+    }
+    text
+}
+
+fn fixture_command(path: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, Findings, std.sys.IoError } {
+    let jig = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
+    let wires = std.sys.Env.arg(3) ?? ""
+    if (std.sys.Env.arg(4) ?? "") != "" { fail Invalid { why: usage() } }
+    let board = parse_board(read_text(path)?)?
+    let fixture = plan_fixture(board, read_text(jig)?, optional_schedule(wires)?)?
+    fixture_table(board, fixture)
+}
