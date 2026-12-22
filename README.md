@@ -183,6 +183,21 @@ Detour crosses two signals using a pair of vias. The [wiring schedule](examples/
 
 With optional KiCad CLI 10.0.9 on PATH, run `mise run interop`. The suite uses temporary configuration directories, checks both exported boards with KiCad DRC, compares physical statistics and IPC-D-356 probe data, then verifies rejection cases. Open and inspect exports before relying on them.
 
+## Inspect plot and drill files
+
+```sh
+mise run run -- gerber examples/fab/testpoint.gbr
+mise run run -- gerber examples/fab/testpoint.gbr objects
+mise run run -- drill examples/fab/testpoint.drl objects
+mise run fabrication
+```
+
+Inventories give tool shape, sizes and usage. `objects` reports source lines and native file coordinates in millimeters, retaining nanometer precision. KiCad in its default absolute plot mode uses the negative of Etch Y. These readers do not execute commands from input files.
+
+* The [Gerber](https://www.ucamco.com/en/gerber/downloads) reader handles KiCad-style absolute metric 4.5 or 4.6 leading-zero suppression, dark linear draws with circular apertures, C/R/O flashes and selected X2 attributes. It reports file polarity. Macros, aperture holes, clear exposures, arcs, regions and transforms are unsupported.
+* The Excellon profile requires M48, METRIC, decimal tool sizes and XY fields, G90, G05 and M30. Drill routes, slots, inch units and suppressed decimal points are unsupported.
+* Use printable ASCII, at most 512 KiB per file, 4096 bytes per command or drill line, 32,768 commands or lines, 512 tools and 8192 objects. These readers cover a restricted exchange profile and do not certify files. `mise run fabrication` compares both KiCad plot precisions and combined and separate drills.
+
 ## Limits
 
 Dimensions up to 500 mm, 512 nets, 256 footprint definitions with up to 128 terminals each, 512 placements, 2048 nodes, 512 length constraints, 4096 copper features including individual track segments, 512 KiB per UTF-8 input, 8192 source lines and 4096 bytes per line. Only regular files are accepted. Rule checks stop with an error above 524,288 sweep comparisons or 32,768 nearby pairs. Reports count every failure and show the first 64.
