@@ -76,6 +76,7 @@ fn scene(source: str, schedule: Schedule) -> str fails { Invalid } {
         out.push(json_string(board.nets[i]))
     }
     out.push("]")
+    out.push(scene_classes(board))
     out.push(scene_mounts(board))
     out.push(scene_legends(board))
     out.push(scene_review(board, schedule)?)

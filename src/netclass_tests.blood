@@ -1,0 +1,32 @@
+namespace etch
+
+fn mixed_rules() -> str {
+    "board Test 32 20\nrules 0.25 0.5 0.21 0.3 0.15\nnet A\nnet B\nnet C\nnet D\nclass Rail 0.5 0.6 A D\n"
+}
+
+test "class membership leaves unassigned nets on the board default" {
+    let ok = try {
+        let board = parse_board("${mixed_rules()}net E\nclass Bus 0.4 0.21 C E")?
+        let rows = class_table(board)
+        rows.contains("A\tRail\t0.5\t0.6\nB\tDefault\t0.25\t0.21") &&
+        rows.contains("E\tBus\t0.4\t0.21") && net_class(board, 3).name == "Rail" && board.max_gap == 500
+    } catch { _ => false }
+    assert ok
+}
+
+test "class minimums, membership, names and declaration order are unambiguous" {
+    for s in ["class P 0.5 0.6", "class P 0.5 0.6 A", "class P 0.5 0.6 B B", "class P 0.5 0.6 E",
+        "class Q 0.5 0.2 B", "class Q 0.24 0.6 B", "class DEFAULT 0.4 0.6 B", "class rail 0.4 0.6 B",
+        "pad J.A A 2 3 2 1\nclass P 0.5 0.6 B"] {
+        let reject = try { let _ = parse_board("${mixed_rules()}$s")?; false } catch { _ => true }
+        assert reject
+    }
+    let text = "board T 20 20\nnet N\nclass Rail 0.2 0.3 N\nrules 0.4 0.5 0.2 0.3 0.15"
+    let rejected = try { let _ = parse_board(text)?; false } catch { _ => true }
+    assert rejected
+}
+
+test "scene couples rule data to the existing net order" {
+    let text = try { scene(mixed_rules(), Schedule {})? } catch { _ => "" }
+    assert text.contains("\"classes\":[{\"name\":\"Rail\",\"gap\":500,\"track\":600},{\"name\":\"Default\",\"gap\":250")
+}

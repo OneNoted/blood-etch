@@ -12,6 +12,7 @@ fn usage() -> str {
     text.push("  parts BOARD  list component origins and pad bounds\n")
     text.push("  pins BOARD   list terminal geometry, offsets and nets\n")
     text.push("  lengths BOARD   measure planar copper centerlines by net and face\n")
+    text.push("  classes BOARD   inspect effective copper rules by net\n")
     text.push("  nets BOARD   list per-net pads, vias and segments as TSV\n")
     text.push("  check BOARD [PINOUT.wires]   check rules, continuity and assignments\n")
     text.push("  weave BOARD WIDTH PITCH OUT.etch [nets|reverse|short|long|best]   connect all pins\n")
@@ -177,6 +178,7 @@ fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid
     if action == "mounts" { return mount_table(board) }
     if action == "info" { return summary(board) }
     if action == "lengths" { return length_table(board) }
+    if action == "classes" { return class_table(board) }
     if action == "nets" { return net_table(board) }
     fail Invalid { why: usage() }
 }

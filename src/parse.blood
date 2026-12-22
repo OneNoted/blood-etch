@@ -46,8 +46,8 @@ fn board_line(mut board: Board, f: Vec<str>, line: u64) fails { Invalid } {
         return
     }
     if op == "rules" {
-        if f.len() != 6 || board.explicit_rules || board.vias.configured || board.copper.len() != 0 {
-            fail Invalid { why: "define rules GAP EDGE TRACK DRILL RING once before copper and router settings" }
+        if f.len() != 6 || board.explicit_rules || board.classes.len() > 0 || board.vias.configured || board.copper.len() != 0 {
+            fail Invalid { why: "define rules GAP EDGE TRACK DRILL RING once before copper, classes and router settings" }
         }
         board.rules = Rules {
             gap: positive(f[1])?, edge: positive(f[2])?, track: positive(f[3])?,
@@ -64,6 +64,9 @@ fn board_line(mut board: Board, f: Vec<str>, line: u64) fails { Invalid } {
         if board.nets.len() >= 512 { fail Invalid { why: "more than 512 nets" } }
         board.signals.insert(f[1], board.nets.len())
         board.nets.push(f[1])
+        board.membership.push(0)
+    } else if op == "class" {
+        read_class(mut board, f, line)?
     } else if op == "label" || op == "silk" {
         read_legend(mut board, f, line)?
     } else if op == "mount" {
