@@ -4,6 +4,7 @@ fn usage() -> str {
     let text = "Etch | two-layer printed circuit workshop\n"
     text.push("  info BOARD   inspect dimensions, rules and feature counts\n")
     text.push("  nets BOARD   list per-net pads, vias and segments as TSV\n")
+    text.push("  svg BOARD OUT.svg [both|front|back]   draw a new board proof\n")
     text.push("Use millimeters with up to three decimal places. Try examples/bridge.etch")
     text
 }
@@ -19,10 +20,26 @@ fn read_text(path: str) -> str needs { std.sys.Fs } fails { Invalid, std.sys.IoE
     std.text.from_utf8_lossy(bytes.view_of())
 }
 
+fn save_text(output: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let bytes = std.text.to_bytes(text)
+    let fd = std.sys.Fs.open(output, .CreateNew)?
+    defer { let _ = try std.sys.Fs.close(move fd) }
+    std.sys.Fs.write_all(fd, bytes.view_of())?
+    std.sys.Fs.sync(fd)?
+}
+
 fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, std.sys.IoError } {
     let action = std.sys.Env.arg(0) ?? ""
     if action == "--help" || action == "-h" { return usage() }
     let path = std.sys.Env.arg(1) ?? fail Invalid { why: usage() }
+    if action == "svg" {
+        let output = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
+        let view = std.sys.Env.arg(3) ?? "both"
+        if (std.sys.Env.arg(4) ?? "") != "" { fail Invalid { why: usage() } }
+        let board = parse_board(read_text(path)?)?
+        save_text(output, proof(board, view)?)?
+        return "Wrote $view proof of ${board.name} to $output"
+    }
     if (std.sys.Env.arg(2) ?? "") != "" { fail Invalid { why: usage() } }
     let board = parse_board(read_text(path)?)?
     if action == "info" { return summary(board) }

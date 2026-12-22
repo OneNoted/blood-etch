@@ -1,0 +1,33 @@
+namespace etch
+
+fn proof_fixture(view: str) -> str {
+    try {
+        let source = "board Tiny 4.5 2\nnet A\npad J.1 A 1 1 1.601 0.801\ntrack A F 0.201 1 1 3 1\ntrack A B 0.2 1 1 3 1"
+        proof(parse_board(source)?, view)?
+    } catch { _ => "" }
+}
+
+test "proof preserves physical size and odd micron widths" {
+    let drawing = proof_fixture("both")
+    assert drawing.contains("width='4.5mm' height='2mm' viewBox='0 0 9000 4000'")
+    assert drawing.contains("stroke-width='402'")
+    assert drawing.contains("r='1601'")
+    assert drawing.contains("r='801'")
+    assert drawing.contains("J.1 / 1.601 mm / drill 0.801 mm")
+    assert drawing.contains("id='front'") && drawing.contains("id='back'")
+    assert !drawing.contains("scale(")
+}
+
+test "underside flips about board midline and omits front copper" {
+    let drawing = proof_fixture("back")
+    assert drawing.contains("translate(9000 0) scale(-1 1)")
+    assert drawing.contains("id='back'") && !drawing.contains("id='front'")
+    assert drawing.contains("id='plated'") && drawing.contains("id='drills'")
+}
+
+test "front view excludes underside and rejects unknown views" {
+    let drawing = proof_fixture("front")
+    assert drawing.contains("id='front'") && !drawing.contains("id='back'")
+    assert !drawing.contains("scale(")
+    assert proof_fixture("rear") == ""
+}
