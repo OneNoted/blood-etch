@@ -1,0 +1,53 @@
+namespace etch
+
+fn spacing_diagnostics(text: str) -> str {
+    try {
+        let board = parse_board("board A 20 10\nnet N\nnet M\n$text")?
+        diagnostic(board, rules_report(board)?)
+    } catch { Invalid { why } => why }
+}
+
+test "plated features see tracks on either face" {
+    let source = "via N 4 2 0.6 0.3\ntrack M B 0.2 2 2 6 2\ntrack M F 0.2 4 1 4 3"
+    let text = spacing_diagnostics(source)
+    assert text.contains("2 violations")
+    assert text.contains("[short]")
+    assert text.contains("line 4 via N F+B")
+    assert text.contains("line 5 track M B")
+    assert text.contains("line 6 track M F")
+}
+
+test "tracks may cross on opposite faces only for different nets" {
+    let track = "track N F 0.2 1 1 5 5\n"
+    assert spacing_diagnostics("${track}track M F 0.2 1 5 5 1").contains("[short]")
+    assert spacing_diagnostics("${track}track N F 0.2 1 5 5 1") == "A   0 violations"
+    assert spacing_diagnostics("${track}track M B 0.2 1 5 5 1") == "A   0 violations"
+}
+
+test "opposing round caps at the exact minimum are valid" {
+    let track = "track N F 0.201 1 1 5 1\n"
+    assert spacing_diagnostics("${track}track M F 0.203 5.402 1 6 1") == "A   0 violations"
+    assert spacing_diagnostics("${track}track M F 0.203 5.401 1 6 1").contains("[clearance]")
+    assert spacing_diagnostics("${track}track M F 0.203 5.202 1 6 1").contains("[short]")
+}
+
+test "check same-net drill spacing independently of copper clearance" {
+    let via = "via N 2 2 1 0.6\n"
+    assert spacing_diagnostics("${via}via N 2.8 2 1 0.6") == "A   0 violations"
+    let close = spacing_diagnostics("${via}via N 2.799 2 1 0.6")
+    assert close.contains("[web]") && !close.contains("[short]")
+    let stacked = spacing_diagnostics("${via}pad J.1 M 2 2 1 0.6")
+    assert stacked.contains("[web]") && stacked.contains("[short]")
+}
+
+test "sweep is stable for unsorted, tied and disjoint envelopes" {
+    let source = "board A 20 10\nnet N\ntrack N F 1 15 1 15 7\nvia N 3 2 1 0.6\nvia N 3 5 1 0.6\nvia N 9 2 1 0.6\nvia N 2 2 1 0.6"
+    let ok = try {
+        let b = parse_board(source)?
+        let order = sweep_axis(b)
+        let pairs = neighbors(b, 0)?
+        order[0].index == 4 && order[1].index == 1 && order[2].index == 2 &&
+        pairs.len() == 1 && pairs[0].first == 4 && pairs[0].second == 1
+    } catch { _ => false }
+    assert ok
+}

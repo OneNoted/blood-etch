@@ -4,7 +4,7 @@ fn usage() -> str {
     let text = "Etch | two-layer printed circuit workshop\n"
     text.push("  info BOARD   inspect dimensions, rules and feature counts\n")
     text.push("  nets BOARD   list per-net pads, vias and segments as TSV\n")
-    text.push("  rules BOARD  check width, drill, ring and edge limits\n")
+    text.push("  rules BOARD  check dimensions, spacing and shorts\n")
     text.push("  svg BOARD OUT.svg [both|front|back]   draw a new board proof\n")
     text.push("Use millimeters with up to three decimal places. Try examples/bridge.etch")
     text
@@ -43,7 +43,7 @@ fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid
     }
     if (std.sys.Env.arg(2) ?? "") != "" { fail Invalid { why: usage() } }
     let board = parse_board(read_text(path)?)?
-    if action == "rules" { return result_text(board, rules_report(board))? }
+    if action == "rules" { return result_text(board, rules_report(board)?)? }
     if action == "info" { return summary(board) }
     if action == "nets" { return net_table(board) }
     fail Invalid { why: usage() }

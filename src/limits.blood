@@ -49,9 +49,3 @@ fn check_limits(board: Board, mut report: Report) {
         }
     }
 }
-
-fn rules_report(board: Board) -> Report {
-    let report = Report {}
-    check_limits(board, mut report)
-    report
-}

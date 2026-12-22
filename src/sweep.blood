@@ -1,0 +1,100 @@
+namespace etch
+
+copy struct Span {
+    start: i64,
+    stop: i64,
+    low: i64,
+    high: i64,
+    index: u64,
+    layers: u8
+}
+
+copy struct Neighbor {
+    first: u64,
+    second: u64,
+    distance4: i64
+}
+
+fn sort_spans(spans: Vec<Span>) -> Vec<Span> {
+    let source = spans
+    let size = source.len()
+    let width: u64 = 1
+    while width < size {
+        let start: u64 = 0
+        let merged: Vec<Span> = []
+        while start < size {
+            let middle = start + width
+            if middle > size { middle = size }
+            let end = middle + width
+            if end > size { end = size }
+            let i = start
+            let j = middle
+            while i < middle || j < end {
+                if j == end || (i < middle && source[i].start <= source[j].start) {
+                    merged.push(source[i])
+                    i += 1
+                } else {
+                    merged.push(source[j])
+                    j += 1
+                }
+            }
+            start = end
+        }
+        source = merged
+        width *= 2
+    }
+    source
+}
+
+fn sweep_axis(board: Board) -> Vec<Span> {
+    let dx: i64 = 0
+    let dy: i64 = 0
+    for item in board.copper {
+        let box = envelope(item)
+        dx += box.right - box.left
+        dy += box.bottom - box.top
+    }
+    let horizontal = dx * board.height <= dy * board.width
+    let all: Vec<Span> = []
+    for i: u64 in 0..board.copper.len() {
+        let item = board.copper[i]
+        let box = envelope(item)
+        let layers = item.layers
+        if horizontal {
+            all.push(Span { start: box.left, stop: box.right, low: box.top, high: box.bottom, index: i, layers })
+        } else {
+            all.push(Span { start: box.top, stop: box.bottom, low: box.left, high: box.right, index: i, layers })
+        }
+    }
+    sort_spans(all)
+}
+
+fn common_face(a: u8, b: u8) -> bool {
+    a == b || a == 3 || b == 3
+}
+
+fn neighbors(board: Board, gap: i64) -> Vec<Neighbor> fails { Invalid } {
+    let active = sweep_axis(board)
+    let pairs: Vec<Neighbor> = []
+    let scans: u64 = 0
+    let candidates: u64 = 0
+    for i: u64 in 0..active.len() {
+        let a = active[i]
+        for j: u64 in (i + 1)..active.len() {
+            let b = active[j]
+            if b.start > a.stop + gap * 2 { break }
+            scans += 1
+            if scans > 524288 { fail Invalid { why: "layout too dense for pair sweep" } }
+            if b.low > a.high + gap * 2 || a.low > b.high + gap * 2 || !common_face(a.layers, b.layers) { continue }
+            candidates += 1
+            if candidates > 32768 { fail Invalid { why: "more than 32768 nearby copper pairs" } }
+            let lhs = board.copper[a.index]
+            let rhs = board.copper[b.index]
+            let distance4 = axis_squared4(lhs, rhs)
+            if distance4 <= required4(lhs, rhs, gap) {
+                pairs.push(Neighbor { first: a.index, second: b.index, distance4 })
+            }
+        }
+    }
+    pairs
+}

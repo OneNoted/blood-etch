@@ -3,7 +3,9 @@ namespace etch
 fn limit_diagnostics(text: str) -> str {
     try {
         let b = parse_board("board A 20 10\nnet N\n$text")?
-        diagnostic(b, rules_report(b))
+        let report = Report {}
+        check_limits(b, mut report)
+        diagnostic(b, report)
     } catch { _ => "" }
 }
 
