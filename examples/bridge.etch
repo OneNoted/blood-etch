@@ -1,0 +1,22 @@
+board Bridge 34 18
+rules 0.2 0.5 0.2 0.3 0.15
+
+net VCC
+net CLK
+net DATA
+net GND
+
+pad J1.1 VCC 5 5.19 1.8 1
+pad J1.2 CLK 5 7.73 1.8 1
+pad J1.3 DATA 5 10.27 1.8 1
+pad J1.4 GND 5 12.81 1.8 1
+
+pad J2.1 VCC 29 5.19 1.8 1
+pad J2.2 DATA 29 7.73 1.8 1
+pad J2.3 CLK 29 10.27 1.8 1
+pad J2.4 GND 29 12.81 1.8 1
+
+track VCC F 0.55 5 5.19 29 5.19
+track GND B 0.55 5 12.81 29 12.81
+track CLK F 0.32 5 7.73 15.73 7.73 18.27 10.27 29 10.27
+track DATA B 0.32 5 10.27 15.73 10.27 18.27 7.73 29 7.73
