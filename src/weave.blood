@@ -2,6 +2,10 @@ namespace etch
 
 struct BatchPlan {
     source: str,
+    order: str = "nets",
+    attempts: u64 = 1,
+    passed: u64 = 1,
+    cost: i64 = 0,
     routed: u64 = 0,
     skipped: u64 = 0,
     vias: u64 = 0,
@@ -62,6 +66,7 @@ fn batch_step(mut plan: BatchPlan, board: Board, links: Links, wire: Airwire, wi
     }
     plan.source = append_text(plan.source, route_text(board, result.steps))
     plan.routed += 1
+    plan.cost += result.cost
 }
 
 fn weave(source: str, width: i64, pitch: i64, order: str) -> BatchPlan fails { Invalid, Findings } {
@@ -69,7 +74,7 @@ fn weave(source: str, width: i64, pitch: i64, order: str) -> BatchPlan fails { I
     let links = valid_links(board)?
     let wires = sort_wires(airwires(board)?, order)?
     if wires.len() == 0 { fail Invalid { why: "no unconnected pin pairs" } }
-    let plan = BatchPlan { source }
+    let plan = BatchPlan { source, order }
     for wire in wires {
         let before = plan.routed
         batch_step(mut plan, board, links, wire, width, pitch)?
@@ -90,9 +95,10 @@ fn weave_command(path: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Inv
     let output = std.sys.Env.arg(4) ?? fail Invalid { why: usage() }
     let order = std.sys.Env.arg(5) ?? "nets"
     if (std.sys.Env.arg(6) ?? "") != "" { fail Invalid { why: usage() } }
-    let plan = weave(read_text(path)?, positive(width)?, positive(pitch)?, order)?
+    let plan = select_order(read_text(path)?, positive(width)?, positive(pitch)?, order)?
     save_text(output, plan.source)?
     let message = "Wrote $output with ${plan.routed} paths, ${plan.segments} segments and ${plan.vias} vias"
     message.push("\n${plan.skipped} links already reached, ${plan.effort.expanded} search expansions")
+    message.push("\nSelected ${plan.order} with cost ${plan.cost}, ${plan.passed} of ${plan.attempts} orders passed")
     message
 }

@@ -1,0 +1,34 @@
+namespace etch
+
+test "single-link search skips equivalent orders" {
+    let ok = try {
+        let plan = select_order(route_fixture(), 250, 500, "best")?
+        plan.attempts == 1 && plan.passed == 1 && plan.order == "nets" && plan.cost == 16000000
+    } catch { _ => false }
+    assert ok
+}
+
+test "equal scoring crossover follows declaration order" {
+    let ok = try {
+        let plan = select_order(crossover(), 300, 1000, "best")?
+        plan.attempts == 2 && plan.passed == 2 && plan.order == "nets" &&
+        plan.source == weave(crossover(), 300, 1000, "nets")?.source
+    } catch { _ => false }
+    assert ok
+}
+
+test "cost wins then vias then total trace count" {
+    let plan = BatchPlan { source: "", routed: 1, cost: 100, vias: 2, segments: 4 }
+    assert better_plan(BatchPlan { source: "", routed: 1, cost: 99, vias: 3 }, plan)
+    assert better_plan(BatchPlan { source: "", routed: 1, cost: 100, vias: 1, segments: 10 }, plan)
+    assert better_plan(BatchPlan { source: "", routed: 1, cost: 100, vias: 2, segments: 3 }, plan)
+    assert !better_plan(plan, plan)
+    assert !better_plan(BatchPlan { source: "" }, plan)
+}
+
+test "no valid order carries the original final check failure" {
+    let result = try { select_order("${crossover()}length N 2", 300, 1000, "best")?.source } catch {
+        Findings { text } => text, _ => ""
+    }
+    assert result.contains("nets failed") && result.contains("reverse failed") && result.contains("[length]")
+}
