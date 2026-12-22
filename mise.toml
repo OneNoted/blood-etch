@@ -104,3 +104,7 @@ run = "transfusion run -- lab"
 [tasks.lab-test]
 depends = ["kernel"]
 run = "node tools/lab.mjs"
+
+[tasks.decoder]
+depends = ["kernel"]
+run = "transfusion run -- decoder"

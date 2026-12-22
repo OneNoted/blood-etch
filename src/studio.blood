@@ -25,6 +25,11 @@ fn studio_document(data: str) -> str needs { std.sys.Fs } fails { Invalid, std.s
 }
 
 fn wasm_document(data: str, folder: str, modules: Vec<str>) -> str needs { std.sys.Fs } fails { Invalid, std.sys.IoError } {
+    let viewer = read_viewer(folder, modules)?
+    viewer_document(viewer, wasm_payload(data)?)?
+}
+
+fn wasm_payload(data: str) -> str needs { std.sys.Fs } fails { Invalid, std.sys.IoError } {
     let path = "build/placement.wasm"
     let meta = std.sys.Fs.stat(path)?
     if !(meta.kind is .File) || meta.len > 262144 {
@@ -35,6 +40,5 @@ fn wasm_document(data: str, folder: str, modules: Vec<str>) -> str needs { std.s
     let kernel = std.bytes.Bytes.new()
     let got = std.sys.Fs.read_at(fd, 0, meta.len, mut kernel)?
     if got != meta.len { fail Invalid { why: "incomplete WebAssembly module" } }
-    let viewer = read_viewer(folder, modules)?
-    viewer_document(viewer, studio_data(data, kernel.view_of())?)?
+    studio_data(data, kernel.view_of())?
 }

@@ -1,0 +1,12 @@
+namespace etch
+
+test "portable decoder embeds the exact sparse layout, current origins and timing" {
+    let ok = try {
+        let grid = read_matrix(keypad_source("plain"))?
+        let data = decoder_data(parse_board(checked_matrix(grid)?)?, grid, 7, 30)?
+        data.contains("\"name\":\"Slate\",\"rows\":2,\"columns\":3") &&
+        data.contains("\"isolated\":false,\"present\":61,\"settle\":7,\"maxGap\":30") &&
+        data.contains("\"tag\":\"13\",\"at\":[52000,20000]") && !data.contains("\"copper\"")
+    } catch { _ => false }
+    assert ok
+}
