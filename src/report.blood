@@ -6,7 +6,8 @@ struct Issue {
     code: str,
     why: str,
     features: Vec<u64> = [],
-    mounts: Vec<u64> = []
+    mounts: Vec<u64> = [],
+    legends: Vec<u64> = []
 }
 
 struct Report {

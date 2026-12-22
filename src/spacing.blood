@@ -26,15 +26,16 @@ fn check_spacing(board: Board, pairs: Vec<Neighbor>, mut report: Report) {
     }
 }
 
-fn physical_report(board: Board, pairs: Vec<Neighbor>) -> Report {
+fn physical_report(board: Board, pairs: Vec<Neighbor>) -> Report fails { Invalid } {
     let report = Report {}
     check_limits(board, mut report)
     check_spacing(board, pairs, mut report)
     check_mounts(board, mut report)
     check_assembly(board, mut report)
+    check_screen(board, mut report)?
     report
 }
 
 fn rules_report(board: Board) -> Report fails { Invalid } {
-    physical_report(board, neighbors(board, board.rules.gap)?)
+    physical_report(board, neighbors(board, board.rules.gap)?)?
 }

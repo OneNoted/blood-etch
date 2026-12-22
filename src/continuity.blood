@@ -59,7 +59,7 @@ struct Inspection {
 
 fn inspect_board(board: Board) -> Inspection fails { Invalid } {
     let pairs = neighbors(board, board.rules.gap)?
-    let report = physical_report(board, pairs)
+    let report = physical_report(board, pairs)?
     let links = trace_links(board, pairs)
     let groups = islands(board, links)
     inspect_nets(board, groups, mut report)

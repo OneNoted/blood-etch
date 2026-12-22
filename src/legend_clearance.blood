@@ -1,0 +1,84 @@
+namespace etch
+
+struct Screen {
+    shapes: Board,
+    indices: Vec<u64> = []
+}
+
+fn screen_geometry(board: Board, mut report: Report) -> Screen {
+    let model = Screen { shapes: Board { width: board.width, height: board.height } }
+    for i: u64 in 0..board.legends.len() {
+        let mark = board.legends[i]
+        if mark.width < 120 {
+            raise_issue(mut report, Issue {
+                code: "silk-width", why: "line ${mark.line} below 0.12 mm stroke minimum", legends: [i]
+            })
+        }
+        let edge = false
+        for axis in mark.strokes {
+            let item = ink_geometry(mark, axis)
+            if extends_past(board, grown(envelope(item), 2 * board.rules.edge)) { edge = true }
+            model.shapes.copper.push(item)
+            model.indices.push(i)
+        }
+        if edge {
+            raise_issue(mut report, Issue {
+                code: "silk-edge", why: "line ${mark.line} inside the edge margin", legends: [i]
+            })
+        }
+    }
+    for i: u64 in 0..board.copper.len() {
+        if board.copper[i].kind == "pad" {
+            model.shapes.copper.push(board.copper[i])
+            model.indices.push(i)
+        }
+    }
+    for i: u64 in 0..board.mounts.len() {
+        let m = board.mounts[i]
+        let circle = Copper {
+            kind: "hardware", net: 0, layers: 3u8, a: m.center, b: m.center, width: m.head, line: m.line
+        }
+        model.shapes.copper.push(circle)
+        model.indices.push(i)
+    }
+    model
+}
+
+fn check_screen(board: Board, mut report: Report) fails { Invalid } {
+    if board.ink_count == 0 { return }
+    let screen = screen_geometry(board, mut report)
+    let gap = board.rules.gap
+    let pairs = neighbors(screen.shapes, gap)?
+    let seen: Map<str, u64> = Map.new()
+    for pair in pairs {
+        let first = pair.first
+        let second = pair.second
+        if first > second { first = pair.second; second = pair.first }
+        if first >= board.ink_count { continue }
+        let i = screen.indices[first]
+        let j = screen.indices[second]
+        if second < board.ink_count && i == j { continue }
+        let a = screen.shapes.copper[first]
+        let b = screen.shapes.copper[second]
+        if pair.distance16 >= required16(a, b, gap) { continue }
+        let key = "$i/${b.kind}/$j"
+        if seen.contains_key(key) { continue }
+        seen.insert(key, 1)
+        if b.kind == "pad" {
+            raise_issue(mut report, Issue {
+                code: "silk-mask", why: "line ${a.line} too close to exposed ${b.pin}",
+                legends: [i], features: [j]
+            })
+        } else if b.kind == "hardware" {
+            raise_issue(mut report, Issue {
+                code: "silk-hardware", why: "line ${a.line} too close to ${board.mounts[j].ref} on line ${b.line}",
+                legends: [i], mounts: [j]
+            })
+        } else {
+            raise_issue(mut report, Issue {
+                code: "silk-gap", why: "lines ${a.line} and ${b.line} need ${mm(gap)} mm separation",
+                legends: [i, j]
+            })
+        }
+    }
+}
