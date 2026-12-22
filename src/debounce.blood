@@ -1,0 +1,76 @@
+namespace etch
+
+fn new_filter() -> [u64; 48] {
+    [0u64; 48]
+}
+
+const TIMER_PERIOD: u64 = 4294967296
+
+fn tick_distance(current: u64, previous: u64) -> u64 {
+    (TIMER_PERIOD + current - previous) % TIMER_PERIOD
+}
+
+fn update_stability(mut state: [u64], cells: u64, tick: u64, duration: u64, required: u64, uncertain: u64) {
+    let candidate: u64 = 0
+    let down: u64 = 0
+    let up: u64 = 0
+    for i: u64 in 0..cells {
+        let bit = 1u64 << i
+        if (uncertain & bit) != 0 || (required & bit) == (state[1] & bit) { continue }
+        if (state[2] & bit) == 0 { state[6 + i] = tick }
+        if tick_distance(tick, state[6 + i]) < duration {
+            candidate = candidate | bit
+        } else if (required & bit) != 0 {
+            down = down | bit
+        } else {
+            up = up | bit
+        }
+    }
+    state[1] = (state[1] - up) | down
+    state[2] = candidate
+    state[3] = down
+    state[4] = up
+    state[5] = uncertain
+}
+
+@export("filter_frame")
+fn filter_frame(mut state: [u64], rows: u64, columns: u64, present: u64, isolated: bool,
+    settle: u64, max_gap: u64, tick: u64, low: u64) -> i32 {
+    if state.len != 48 || rows < 1 || rows > 6 || columns < 1 || columns > 6 { return -1 }
+    if settle < 1 || settle > 60000 || max_gap < 1 || max_gap > 60000 { return -1 }
+    if tick >= TIMER_PERIOD || ((present | low) >> (rows * columns)) != 0 { return -1 }
+    let mode = if isolated { 1u64 } else { 0u64 }
+    let status: i32 = 0
+    if state[0] == 0 {
+        for i: u64 in 1..48 {
+            if state[i] != 0 { return -1 }
+        }
+        state[42] = rows
+        state[43] = columns
+        state[44] = present
+        state[45] = mode
+        state[46] = settle
+        state[47] = max_gap
+    } else {
+        if state[0] > TIMER_PERIOD || state[42] != rows || state[43] != columns || state[44] != present ||
+            state[45] != mode || state[46] != settle || state[47] != max_gap { return -1 }
+        let elapsed = tick_distance(tick, state[0] - 1)
+        if elapsed == 0 || elapsed >= TIMER_PERIOD / 2 { return -2 }
+        if elapsed > max_gap {
+            status = 4
+            state[2] = 0
+        }
+    }
+    state[0] = tick + 1
+    let required = certain_keys(rows, columns, present, low, isolated)
+    let uncertain = present
+    if required == INVALID_SCAN {
+        required = 0
+        status += 2
+    } else {
+        uncertain = (low & present) - required
+        if uncertain != 0 { status += 1 }
+    }
+    update_stability(mut state, rows * columns, tick, settle, required, uncertain)
+    status
+}
