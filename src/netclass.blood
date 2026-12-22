@@ -4,6 +4,7 @@ struct NetClass {
     name: str,
     gap: i64,
     track: i64,
+    vias: ViaPolicy = ViaPolicy {},
     line: u64 = 0
 }
 
@@ -51,10 +52,12 @@ fn net_gap(board: Board, first: u64, second: u64) -> i64 {
 }
 
 fn class_table(board: Board) -> str {
-    let text = "net\tclass\tgap_mm\ttrack_min_mm"
+    let text = "net\tclass\tgap_mm\ttrack_min_mm\tvia_mm\tdrill_mm\tcost_mm"
     for i: u64 in 0..board.nets.len() {
         let profile = net_class(board, i)
         text.push("\n${board.nets[i]}\t${profile.name}\t${mm(profile.gap)}\t${mm(profile.track)}")
+        let vias = via_choice(board, profile)
+        text.push("\t${mm(vias.width)}\t${mm(vias.hole)}\t${mm(vias.penalty)}")
     }
     text
 }
@@ -64,7 +67,9 @@ fn scene_classes(board: Board) -> str {
     for i: u64 in 0..board.nets.len() {
         let profile = net_class(board, i)
         if i > 0 { text.push(",") }
-        text.push("{\"name\":${json_string(profile.name)},\"gap\":${profile.gap},\"track\":${profile.track}}")
+        text.push("{\"name\":${json_string(profile.name)},\"gap\":${profile.gap},\"track\":${profile.track}")
+        let vias = via_choice(board, profile)
+        text.push(",\"via\":${vias.width},\"hole\":${vias.hole},\"cost\":${vias.penalty}}")
     }
     text.push("]")
     text

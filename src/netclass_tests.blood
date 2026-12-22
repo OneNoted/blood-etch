@@ -8,7 +8,7 @@ test "class membership leaves unassigned nets on the board default" {
     let ok = try {
         let board = parse_board("${mixed_rules()}net E\nclass Bus 0.4 0.21 C E")?
         let rows = class_table(board)
-        rows.contains("A\tRail\t0.5\t0.6\nB\tDefault\t0.25\t0.21") &&
+        rows.contains("A\tRail\t0.5\t0.6\t0.8\t0.4\t8\nB\tDefault\t0.25\t0.21") &&
         rows.contains("E\tBus\t0.4\t0.21") && net_class(board, 3).name == "Rail" && board.max_gap == 500
     } catch { _ => false }
     assert ok
@@ -28,5 +28,5 @@ test "class minimums, membership, names and declaration order are unambiguous" {
 
 test "scene couples rule data to the existing net order" {
     let text = try { scene(mixed_rules(), Schedule {})? } catch { _ => "" }
-    assert text.contains("\"classes\":[{\"name\":\"Rail\",\"gap\":500,\"track\":600},{\"name\":\"Default\",\"gap\":250")
+    assert text.contains("\"classes\":[{\"name\":\"Rail\",\"gap\":500,\"track\":600,\"via\":800,\"hole\":400,\"cost\":8000},{\"name\":\"Default\",\"gap\":250")
 }

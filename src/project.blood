@@ -33,7 +33,7 @@ fn net_settings(board: Board) -> str {
     let fallback = NetClass { name: "Default", gap: board.rules.gap, track: board.rules.track }
     text.push(class_settings(fallback, board.vias))
     for profile in board.classes {
-        text.push(",\n    ${class_settings(profile, board.vias)}")
+        text.push(",\n    ${class_settings(profile, via_choice(board, profile))}")
     }
     text.push("]")
     if board.classes.len() > 0 {

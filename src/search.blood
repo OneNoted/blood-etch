@@ -45,9 +45,10 @@ fn search_path(board: Board, start: Anchor, end: Anchor, run: RunSpec, pitch: i6
     }
     let grid = routing_grid(board, start.at, end.at, run.width, pitch)?
     let width = run.width
-    if run.layer == 3 { width = larger(width, board.vias.width) }
+    let vias = via_choice(board, profile)
+    if run.layer == 3 { width = larger(width, vias.width) }
     let tiles = obstacle_tiles(board, grid, width, run.net)?
-    let space = Space { grid, tiles, run, destination: end, vias: board.vias }
+    let space = Space { grid, tiles, run, destination: end, vias }
     let queue = initial_frontier(space, start)
     let effort = Effort {}
     while queue.queued > 0 {

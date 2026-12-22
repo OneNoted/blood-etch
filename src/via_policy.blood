@@ -13,15 +13,35 @@ fn via_defaults(rules: Rules) -> ViaPolicy {
 }
 
 fn router_line(mut board: Board, f: Vec<str>) fails { Invalid } {
-    if board.vias.configured || board.copper.len() != 0 || f.len() != 4 {
-        fail Invalid { why: "define router VIA DRILL COST once after rules and before copper" }
+    if board.copper.len() != 0 || (f.len() != 4 && f.len() != 5) {
+        fail Invalid { why: "define router [CLASS] VIA DRILL COST after rules and before copper" }
     }
-    let width = positive(f[1])?
-    let hole = positive(f[2])?
-    let penalty = positive(f[3])?
+    let start = f.len() - 3
+    let width = positive(f[start])?
+    let hole = positive(f[start + 1])?
+    let penalty = positive(f[start + 2])?
     if hole < board.rules.drill { fail Invalid { why: "router drill below board minimum" } }
     if width - hole < 2 * board.rules.ring { fail Invalid { why: "router annular ring below board minimum" } }
-    board.vias = ViaPolicy { width, hole, penalty, configured: true }
+    let policy = ViaPolicy { width, hole, penalty, configured: true }
+    if start == 1 {
+        if board.vias.configured { fail Invalid { why: "define global router only once" } }
+        board.vias = policy
+        return
+    }
+    for i: u64 in 0..board.classes.len() {
+        let profile = board.classes[i]
+        if profile.name != f[1] { continue }
+        if profile.vias.configured { fail Invalid { why: "define router for ${f[1]} only once" } }
+        profile.vias = policy
+        board.classes[i] = profile
+        return
+    }
+    fail Invalid { why: "unknown router class ${f[1]}" }
+}
+
+fn via_choice(board: Board, profile: NetClass) -> ViaPolicy {
+    if profile.vias.configured { return profile.vias }
+    board.vias
 }
 
 fn routing_via(policy: ViaPolicy, net: u64, p: Point) -> Copper {

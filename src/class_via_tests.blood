@@ -1,0 +1,34 @@
+namespace etch
+
+test "per-class vias supply real barrel size and cost in two-layer search" {
+    let source = "${layer_ports()}class Bus 0.25 0.3 N\nrouter Bus 1.1 0.5 10.1\nrouter 1 0.6 6\n"
+    source.push("place J1 Port Test F 2 5 0 N\nplace J2 Port Test B 18 5 0 N")
+    let ok = try {
+        let board = parse_board(source)?
+        let path = solve_pair(board, valid_links(board)?, signal_pair("J1.1", "J2.1"))?
+        let via = path.steps[1]
+        path.cost == 26100000 && via.kind == "via" && via.width == 1100 && via.hole == 500 &&
+        project_file(board).contains("\"via_diameter\": 1.1") &&
+        scene(source, Schedule {})?.contains("\"via\":1100,\"hole\":500,\"cost\":10100")
+    } catch { _ => false }
+    assert ok
+}
+
+test "class via override leaves global policy intact and unconfigured classes inherit latest global" {
+    let ok = try {
+        let source = "${mixed_rules()}class Servo 0.4 0.3 B\nrouter Servo 1.3 0.7 2\nrouter 1 0.4 10"
+        let table = class_table(parse_board(source)?)
+        table.contains("A\tRail\t0.5\t0.6\t1\t0.4\t10") && table.contains("B\tServo\t0.4\t0.3\t1.3\t0.7\t2") &&
+        table.contains("C\tDefault\t0.25\t0.21\t1\t0.4\t10")
+    } catch { _ => false }
+    assert ok
+}
+
+test "class via overrides require a valid class, drill and ring and can only be set once" {
+    let source = mixed_rules()
+    assert rejects_board("${source}router Unknown 1 0.5 1", "unknown")
+    assert rejects_board("${source}router Rail 1 0.29 1", "drill")
+    assert rejects_board("${source}router Rail 0.81 0.52 1", "annular")
+    assert rejects_board("${source}router Rail 1 0.5 1\nrouter Rail 1 0.5 3", "once")
+    assert rejects_board("${source}pad J.A A 1 1 1 0.5\nrouter Rail 1 0.5 1", "before copper")
+}
