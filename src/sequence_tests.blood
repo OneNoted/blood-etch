@@ -1,0 +1,43 @@
+namespace etch
+
+fn covers_pairs(n: u64) -> bool {
+    let anchors: Vec<u64> = []
+    for i: u64 in 0..n { anchors.push(i) }
+    let schedule: Vec<Comparison> = []
+    isolation_trails(mut schedule, anchors)
+    if schedule.len() != n * (n - 1) / 2 { return false }
+    let seen: Vec<u64> = []
+    for i: u64 in 0..(n * n) { seen.push(0) }
+    let starts: u64 = 0
+    for i: u64 in 0..schedule.len() {
+        let c = schedule[i]
+        if c.left >= n || c.right >= n || c.left == c.right || c.join { return false }
+        let key = c.left * n + c.right
+        if seen[key] != 0 { return false }
+        seen[key] = 1
+        seen[c.right * n + c.left] = 1
+        if i == 0 || (schedule[i-1].left != c.left && schedule[i-1].right != c.right) { starts += 1 }
+    }
+    if n == 1 { return starts == 0 }
+    starts == 1
+}
+
+test "isolation uses every unordered pair exactly once with one lead change per step" {
+    for n: u64 in 1..16 { assert covers_pairs(n) }
+    assert covers_pairs(63)
+    assert covers_pairs(64)
+}
+
+test "continuity probes every terminal of each net before testing other nets" {
+    let ok = try {
+        let b = parse_board(revision_board())?
+        let fixture = plan_fixture(b, "fixture Test both 0.2 0.05 2", Schedule {})?
+        let checks = comparison_sequence(b, fixture)
+        let text = sequence_table(b, fixture, checks)
+        checks.len() == 3 && checks[0].join && checks[1].join && !checks[2].join &&
+        text.contains("1\tjoin\t1\t3\tJ1.1\tJ2.1\tA\tA") &&
+        text.contains("2\tjoin\t2\t4\tJ1.2\tJ2.2\tB\tB") &&
+        text.contains("3\tapart\t2\t1\tJ1.2\tJ1.1\tB\tA")
+    } catch { _ => false }
+    assert ok
+}

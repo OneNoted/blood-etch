@@ -1,0 +1,66 @@
+namespace etch
+
+copy struct Comparison {
+    left: u64,
+    right: u64,
+    join: bool
+}
+
+fn next_comparison(mut checks: Vec<Comparison>, a: u64, b: u64, join: bool) {
+    if checks.len() != 0 {
+        let last = checks[checks.len() - 1]
+        if last.left == b || last.right == a {
+            checks.push(Comparison { left: b, right: a, join })
+            return
+        }
+    }
+    checks.push(Comparison { left: a, right: b, join })
+}
+
+fn isolation_trails(mut checks: Vec<Comparison>, anchors: Vec<u64>) {
+    let count = anchors.len()
+    for row: u64 in 0..count {
+        let a = count - 1 - row
+        for offset: u64 in 0..a {
+            let b = offset
+            if row % 2 == 0 { b = a - 1 - offset }
+            next_comparison(mut checks, anchors[a], anchors[b], false)
+        }
+    }
+}
+
+fn comparison_sequence(board: Board, fixture: Fixture) -> Vec<Comparison> {
+    let anchors: Vec<u64> = []
+    let checks: Vec<Comparison> = []
+    for net: u64 in 0..board.nets.len() {
+        let anchor = fixture.features.len()
+        for i: u64 in 0..fixture.features.len() {
+            if board.copper[fixture.features[i]].net != net { continue }
+            if anchor == fixture.features.len() {
+                anchor = i
+                anchors.push(i)
+            } else {
+                next_comparison(mut checks, anchor, i, true)
+            }
+        }
+    }
+    isolation_trails(mut checks, anchors)
+    checks
+}
+
+fn expected_state(join: bool) -> str {
+    if join { return "join" }
+    "apart"
+}
+
+fn sequence_table(board: Board, fixture: Fixture, checks: Vec<Comparison>) -> str {
+    let out = "step\texpect\tleft\tright\tpin_left\tpin_right\tnet_left\tnet_right"
+    for i: u64 in 0..checks.len() {
+        let check = checks[i]
+        let a = board.copper[fixture.features[check.left]]
+        let b = board.copper[fixture.features[check.right]]
+        out.push("\n${i + 1}\t${expected_state(check.join)}\t${check.left + 1}\t${check.right + 1}")
+        out.push("\t${a.pin}\t${b.pin}\t${board.nets[a.net]}\t${board.nets[b.net]}")
+    }
+    out
+}

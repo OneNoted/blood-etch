@@ -77,11 +77,12 @@ fn fixture_table(board: Board, fixture: Fixture) -> str {
     text
 }
 
-fn fixture_command(path: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, Findings, std.sys.IoError } {
+fn fixture_command(path: str, action: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, Findings, std.sys.IoError } {
     let jig = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
     let wires = std.sys.Env.arg(3) ?? ""
     if (std.sys.Env.arg(4) ?? "") != "" { fail Invalid { why: usage() } }
     let board = parse_board(read_text(path)?)?
     let fixture = plan_fixture(board, read_text(jig)?, optional_schedule(wires)?)?
+    if action == "sequence" { return sequence_table(board, fixture, comparison_sequence(board, fixture)) }
     fixture_table(board, fixture)
 }
