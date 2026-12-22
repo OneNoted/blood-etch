@@ -1,0 +1,78 @@
+namespace etch
+
+fn aperture_definition(tool: Aperture) -> str {
+    let line = ""
+    if tool.role != "" { line.push("%TA.AperFunction,${tool.role}*%\n") }
+    line.push("%AD${tool.code}${tool.form},${nano_mm(tool.width)}")
+    if tool.form != "C" { line.push("X${nano_mm(tool.height)}") }
+    line.push("*%\n")
+    if tool.role != "" { line.push("%TD*%\n") }
+    line
+}
+
+fn x2_attributes(mark: Mark) -> str {
+    let text = ""
+    if mark.pin != "" {
+        text.push("%TO.P,${mark.component},${mark.pin}*%\n")
+    } else if mark.component != "" {
+        text.push("%TO.C,${mark.component}*%\n")
+    }
+    if mark.net != "" { text.push("%TO.N,${mark.net}*%\n") }
+    text
+}
+
+fn x2_coordinates(p: Nano, op: str) -> str {
+    "X${p.x}Y${p.y}$op*\n"
+}
+
+fn write_gerber(art: Artwork) -> str fails { Invalid } {
+    if art.format != "Gerber" { fail Invalid { why: "expected a Gerber layer" } }
+    let text = "%TF.SameCoordinates,Original*%\n%TF.FileFunction,${art.purpose}*%\n"
+    if art.polarity != "" { text.push("%TF.FilePolarity,${art.polarity}*%\n") }
+    text.push("%FSLAX46Y46*%\n%MOMM*%\n%LPD*%\n")
+    for tool in art.tools { text.push(aperture_definition(tool)) }
+    text.push("G01*\n")
+    let active = ""
+    for mark in art.marks {
+        let code = art.tools[mark.tool].code
+        if code != active { text.push("$code*\n"); active = code }
+        let attrs = x2_attributes(mark)
+        text.push(attrs)
+        if mark.kind == "flash" {
+            text.push(x2_coordinates(mark.start, "D03"))
+        } else if mark.kind == "draw" {
+            text.push(x2_coordinates(mark.start, "D02"))
+            text.push(x2_coordinates(mark.stop, "D01"))
+        } else { fail Invalid { why: "unexpected Gerber object" } }
+        if attrs != "" { text.push("%TD*%\n") }
+        if text.len > 524288 { fail Invalid { why: "Gerber exceeds 512 KiB" } }
+    }
+    text.push("M02*\n")
+    text
+}
+
+fn check_round_trip(expected: Artwork, parsed: Artwork) fails { Invalid } {
+    let diff = compare_artwork(expected, parsed)
+    if difference_count(diff) != 0 {
+        fail Invalid { why: "serialized ${expected.purpose} failed its readback check" }
+    }
+}
+
+fn plot_layer(board: Board, film: Film) -> str fails { Invalid } {
+    let expected = projection(board, film)?
+    let text = write_gerber(expected)?
+    check_round_trip(expected, gerber(text)?)?
+    text
+}
+
+fn plot_command_line(path: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid, std.sys.IoError } {
+    let name = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
+    let output = std.sys.Env.arg(3) ?? fail Invalid { why: usage() }
+    if (std.sys.Env.arg(4) ?? "") != "" { fail Invalid { why: usage() } }
+    let film = film_by_name(name)?
+    let board = parse_board(read_text(path)?)?
+    let _ = result_text(board, check_board(board)?)?
+    let text = plot_layer(board, film)?
+    save_text(output, text)?
+    "Wrote $name to $output (${text.len} bytes)"
+}
