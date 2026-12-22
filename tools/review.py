@@ -6,6 +6,7 @@ import xml.etree.ElementTree as ET
 from audit import production, LAYERS
 from interop import Workshop
 from oracle import run
+from surface import positions
 from pack import drill, gerber
 
 
@@ -62,6 +63,27 @@ def redlines(shop):
     print("All ten side-by-side plots agree with independent KiCad operation counts")
 
 
+def loose_anchors(shop):
+    board = Path("examples/detour.etch")
+    revised = shop.path / "reordered.etch"
+    lines = board.read_text().splitlines()
+    i = next(i for i, line in enumerate(lines) if line.startswith("pad J1.1 "))
+    lines[i], lines[i + 1] = lines[i + 1], lines[i]
+    revised.write_text("\n".join(lines))
+    report = run(1, "changes", board, revised, board.with_suffix(".wires"))
+    assert "1 changed fields, 0 changed layers" in report
+    assert "part J1\tinline origin 4,5.46\tinline origin 4,8" in report, report
+    origins = []
+    for source in (board, revised):
+        pcb = shop.export(source)
+        external = pcb.with_suffix(".csv")
+        shop.cli("pcb", "export", "pos", "--format", "csv", "--units", "mm", "-o", external, pcb)
+        origins.append({row[0]: row[4:6] for row in positions(external)})
+    assert origins[0]["J2"] == origins[1]["J2"]
+    assert origins[0]["J1"] != origins[1]["J1"]
+    print("Loose J1 origin changed in KiCad positions with all plots unchanged")
+
+
 def discovery():
     topics = run(0, "help")
     assert topics == run(0, "--help")
@@ -78,5 +100,7 @@ def discovery():
 
 
 with TemporaryDirectory() as work:
-    redlines(Workshop(work))
+    shop = Workshop(work)
+    loose_anchors(shop)
+    redlines(shop)
 discovery()
