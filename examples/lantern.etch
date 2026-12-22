@@ -1,0 +1,55 @@
+board Lantern 27 22
+rules 0.2 0.45 0.2 0.3 0.15
+
+net CH1
+net CH2
+net CH3
+net LED1
+net LED2
+net LED3
+net GND
+
+footprint Row4
+body -5.08 -1.27 5.08 1.27 0.25
+hole 1 -3.81 0 1.8 1
+hole 2 -1.27 0 1.8 1
+hole 3 1.27 0 1.8 1
+hole 4 3.81 0 1.8 1
+end
+
+footprint Chip
+body -1 -0.625 1 0.625 0.3
+land 1 -1 0 1.05 1.4 rect
+land 2 1 0 1.05 1.4 rect
+end
+
+footprint Lamp
+body -1.1 -0.7 1.1 0.7 0.35
+land K -1 0 1 1.5 rect
+land A 1 0 1 1.5 oval
+end
+
+place J1 Row4 Header F 12 18 0 CH1 CH2 CH3 GND
+
+place R1 Chip 1k F 6 13 90 LED1 CH1
+place R2 Chip 1k B 12 13 270 LED2 CH2
+place R3 Chip 1k F 18 13 90 LED3 CH3
+
+place D1 Lamp Red F 6 7 90 GND LED1
+place D2 Lamp Amber B 12 7 270 GND LED2
+place D3 Lamp Green F 18 7 90 GND LED3
+
+track CH1 F 0.3 8.19 18 6 15.81 6 14
+track CH2 B 0.3 10.73 18 12 16.73 12 14
+track CH3 F 0.3 13.27 18 14 18 18 14
+
+track LED1 F 0.3 6 12 6 8
+track LED2 B 0.3 12 12 12 8
+track LED3 F 0.3 18 12 18 8
+
+track GND B 0.5 15.81 18 22 18 24 16 24 6 22 4 6 4
+track GND B 0.4 12 6 12 4
+track GND F 0.4 6 6 6 4
+track GND F 0.4 18 6 18 4
+via GND 6 4 0.8 0.4
+via GND 18 4 0.8 0.4
