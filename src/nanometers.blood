@@ -1,0 +1,76 @@
+namespace etch
+
+copy struct Nano {
+    x: i64 = 0,
+    y: i64 = 0
+}
+
+fn digits(text: str, limit: u64) -> i64 fails { Invalid } {
+    if text.len == 0 || text.len > limit || text.len > 10 { fail Invalid { why: "invalid field length" } }
+    let value: i64 = 0
+    for i: u64 in 0..text.len {
+        let c = text[i]
+        if c < 48 || c > 57 { fail Invalid { why: "expected decimal digits" } }
+        value = value * 10 + c.to_i64() - 48
+    }
+    value
+}
+
+fn tool_code(prefix: str, text: str) -> str fails { Invalid } {
+    let n = digits(text, 4)?
+    if n == 0 || (prefix == "D" && n < 10) { fail Invalid { why: "reserved tool number" } }
+    "$prefix$n"
+}
+
+fn field_sign(text: str) -> i64 {
+    if text.starts_with("-") { return 0 - 1 }
+    1
+}
+
+fn unsigned_field(text: str) -> str {
+    if text.starts_with("-") || text.starts_with("+") { return text[1..text.len] }
+    text
+}
+
+fn metric_nm(text: str) -> i64 fails { Invalid } {
+    let fields = unsigned_field(text).split(".")
+    if fields.len() > 2 { fail Invalid { why: "multiple decimal points" } }
+    let value = digits(fields[0], 4)? * 1000000
+    if fields.len() == 2 {
+        let part = fields[1]
+        let fraction = digits(part, 6)?
+        for i: u64 in part.len..6 { fraction *= 10 }
+        value += fraction
+    }
+    field_sign(text) * value
+}
+
+fn tool_size(text: str) -> i64 fails { Invalid } {
+    let n = metric_nm(text)?
+    if n == 0 || n < 0 { fail Invalid { why: "expected a positive tool dimension" } }
+    n
+}
+
+fn coordinate_nm(text: str, decimals: u64) -> i64 fails { Invalid } {
+    if decimals != 5 && decimals != 6 { fail Invalid { why: "expected 4.5 or 4.6 coordinate format" } }
+    let value = digits(unsigned_field(text), 4 + decimals)?
+    if decimals == 5 { value *= 10 }
+    field_sign(text) * value
+}
+
+fn nano_mm(value: i64) -> str {
+    let n = magnitude(value)
+    let text = ""
+    if value < 0 { text.push("-") }
+    text.push("${n / 1000000}")
+    let rest = n % 1000000
+    if rest == 0 { return text }
+    text.push(".")
+    let divisor: i64 = 100000
+    while rest != 0 {
+        text.push("${rest / divisor}")
+        rest %= divisor
+        divisor /= 10
+    }
+    text
+}
