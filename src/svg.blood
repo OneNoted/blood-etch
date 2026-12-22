@@ -71,6 +71,7 @@ fn proof(board: Board, view: str) -> str fails { Invalid } {
     if view != "back" { svg_layer(mut out, board, 1u8, "front") }
     svg_layer(mut out, board, 3u8, "plated")
     svg_drills(mut out, board)
+    out.push(svg_mounts(board, false, view == "back"))
     if view == "ratsnest" { out.push(airwire_svg(board)?) }
     if view == "back" { out.push("</g>\n") }
     out.push("</svg>\n")

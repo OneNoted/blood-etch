@@ -47,6 +47,7 @@ fn assembly_drawing(board: Board, view: str) -> str fails { Invalid } {
     out.push("height='${mm(board.height)}mm' viewBox='0 0 $w $h'>\n<title>${board.name} / $view assembly</title>\n")
     out.push("<rect width='$w' height='$h' fill='white' stroke='#102939' stroke-width='360'/>\n")
     if face == 2 { out.push("<g transform='translate($w 0) scale(-1 1)'>\n") }
+    out.push(svg_mounts(board, true, face == 2))
     for c in board.copper {
         if c.kind == "track" || !common_face(face, c.layers) { continue }
         out.push(svg_shape(c, "#bec9ce", svg_title(board, c)))

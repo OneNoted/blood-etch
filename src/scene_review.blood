@@ -16,7 +16,7 @@ fn scene_report(report: Report) -> str {
         let issue = report.issues[i]
         if i > 0 { out.push(",") }
         out.push("{\"code\":${json_string(issue.code)},\"why\":${json_string(issue.why)}")
-        out.push(",\"features\":${scene_indices(issue.features)}}")
+        out.push(",\"features\":${scene_indices(issue.features)},\"mounts\":${scene_indices(issue.mounts)}}")
     }
     out.push("]")
     out

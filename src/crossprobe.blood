@@ -11,6 +11,11 @@ fn scene_sources(board: Board, source: str) -> str {
         text.push("\"$n\":${json_string(lines[n - 1])}")
         previous = n
     }
+    for mount in board.mounts {
+        if previous != 0 { text.push(",") }
+        previous = mount.line
+        text.push("\"$previous\":${json_string(lines[previous - 1])}")
+    }
     text.push("}")
     text
 }
