@@ -43,6 +43,8 @@ function setFace(n) {
 }
 
 function snap(e) {
+  const mount=e.target.closest("[data-mount]")
+  if (!e.altKey && mount) return job.mounts[Number(mount.dataset.mount)].center
   const ref=e.target.closest("[data-id]")
   const c=ref && copper[Number(ref.dataset.id)]
   if(!e.altKey && c && c.kind!=="track") return c.a
@@ -116,7 +118,9 @@ plot.onpointerup=e=>{
   }
   const id=state.target.closest("[data-id]")?.dataset.id
   const ref=state.target.closest("[data-ref]")?.dataset.ref
-  if(id!==undefined) selectItem(Number(id))
+  const mount=state.target.closest("[data-mount]")?.dataset.mount
+  if(mount!==undefined) selectMount(Number(mount))
+  else if(id!==undefined) selectItem(Number(id))
   else if(ref) selectPart(references.get(ref))
   else clearSelection()
 }

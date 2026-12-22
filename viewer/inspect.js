@@ -41,6 +41,11 @@ function showRows() {
     const node=row(list,ref.name,p ? `${p.value} · ${layer(p.face)}` : `${ref.pads.length} pads`,()=>selectPart(ref))
     node.classList.toggle("active",selection?.ref===ref.name)
   }
+  if (tab==="parts") job.mounts.forEach((mount,i)=>{
+    if (!matches(mount.ref,"mount","NPTH")) return
+    const node=row(list,mount.ref,`Hole · ${mm(mount.hole)}`,()=>selectMount(i))
+    node.classList.toggle("active",selection?.kind==="mount" && selection.mounts.includes(i))
+  })
   if (tab==="issues") {
     issues.forEach((issue,i) => {
       if (!matches(issue.code,issue.why,...issue.features.map(id=>copper[id].pin))) return
@@ -173,10 +178,25 @@ function selectIssue(i) {
   const issue=issues[i]
   const ids=issue.features
   if (face!==3 && ids.some(id=>!(copper[id].layers & face))) setFace(3)
-  showDetails({kind:"issue",issue:i,ids,mark:ids},issue.code)
+  showDetails({kind:"issue",issue:i,ids,mark:ids,mounts:issue.mounts},issue.code)
   add(detail,"p",issue.why,"warn")
+  for (const index of issue.mounts) {
+    const m=job.mounts[index]
+    row(detail,m.ref,`Line ${m.line}`,()=>selectMount(index))
+  }
   for (const id of ids) {
     const c=copper[id]
     row(detail,`${c.pin||c.kind} · ${nets[c.net]}`,`Line ${c.line}`,()=>selectItem(id))
   }
+}
+
+function selectMount(index) {
+  const m=job.mounts[index]
+  showDetails({kind:"mount",ids:[],mounts:[index]},m.ref)
+  add(detail,"p",`${xy(m.center)} mm · Unplated ${mm(m.hole)}`)
+  add(detail,"p",`Hardware ⌀ ${mm(m.head)} · Copper exclusion ⌀ ${mm(m.relief)}`)
+  sourceLine(m.line)
+  const [x,y]=m.center
+  const r=m.relief/2
+  row(detail,"Center hole","Zoom",()=>focusBounds([x-r,y-r,x+r,y+r]))
 }

@@ -32,6 +32,7 @@ let bodies = true
 let air = true
 let selection = null
 let elements = new Map()
+const mountElements = new Map()
 let bodyElements = new Map()
 let airElements = new Map()
 let tab = "nets"
@@ -101,6 +102,8 @@ function draw() {
   drawing.setAttribute("transform", face === 2 ? `translate(${width} 0) scale(-1 1)` : "")
   shape(drawing, "rect", { width, height, fill:"#133f36", stroke:"#82b89c", "stroke-width":scale/560 })
   shape(drawing, "rect", { width, height, fill:"url(#grid)" })
+  mountElements.clear()
+  job.mounts.forEach(drawMount)
   if (bodies) for (const ref of refs) {
     const p = placements.get(ref.name) ?? {ref:ref.name,face:1}
     if (p.face & face) drawPart(p)
@@ -131,7 +134,16 @@ function highlight() {
   const markers = shape(drawing, "g", {id:"markers","pointer-events":"none"})
   const ids = new Set(selection?.ids)
   const activeRefs = new Set(Array.from(ids, i => copper[i].pin.split(".")[0]))
-  const active = ids.size > 0
+  const selectedMounts = new Set(selection?.mounts)
+  const active = ids.size > 0 || selectedMounts.size>0
+  for (const [i,node] of mountElements) {
+    node.style.opacity = !active || selectedMounts.has(i) ? 1 : .22
+    if (selectedMounts.has(i)) {
+      const m = job.mounts[i]
+      shape(markers,"circle",{cx:m.center[0],cy:m.center[1],r:m.relief/2,fill:"none",
+        stroke:"#ffdf97","stroke-width":2,"vector-effect":"non-scaling-stroke"})
+    }
+  }
   for (const [i,node] of elements) node.style.opacity = !active || ids.has(i) ? 1 : .15
   for (const [ref,node] of bodyElements) node.style.opacity = !active || activeRefs.has(ref) ? 1 : .22
   for (const [wire,node] of airElements) node.style.opacity = !active || ids.has(wire.from) || ids.has(wire.to) ? 1 : .12
@@ -148,4 +160,19 @@ function highlight() {
       })
     }
   }
+}
+
+function drawMount(m,i) {
+  const [x,y]=m.center
+  const group=shape(drawing,"g",{"data-mount":i})
+  if (bodies) {
+    shape(group,"circle",{cx:x,cy:y,r:m.head/2,stroke:"#a5c1bc",fill:"none",
+      "stroke-width":80,"stroke-dasharray":"250 160"})
+    if(m.head!==m.relief) shape(group,"circle",{cx:x,cy:y,r:m.relief/2,
+      stroke:"#ffae91",fill:"none","stroke-width":60})
+  }
+  shape(group,"circle",{cx:x,cy:y,r:m.hole/2,fill:"#10151b",stroke:"#b2dad2","stroke-width":70})
+  if(bodies) textAt(group,x,y,m.ref,Math.min(1150,m.hole*1.1/(m.ref.length+1)),"#d1f6ec")
+  shape(group,"title",{}).textContent=`${m.ref} · Unplated drill ${mm(m.hole)}`
+  mountElements.set(i,group)
 }
