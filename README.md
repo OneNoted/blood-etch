@@ -13,6 +13,22 @@ mise run test
 mise run run -- --help
 ```
 
+## Review a board offline
+
+```sh
+mise run run -- viewer examples/keys.etch keys.html examples/keys.wires
+mise run run -- viewer examples/loom.etch loom.html
+mise run run -- scene examples/keys.etch keys.json examples/keys.wires
+```
+
+Run from the project root so Etch can read the bundled `viewer/` templates. Open either HTML file directly in a modern browser. It contains all styles, behavior and geometry. No server is needed. The output includes original layout statements for copper and any supplied wiring schedule.
+
+Select a pin to inspect its net, source line and connected copper. Search by pin or switch to Parts and try `SW1`, then Center part. In Checks select a finding to highlight affected features when available. Loom starts with eight missing connections. The dotted lines show routing suggestions. The optional schedule checks the actual named pads against an independent pinout. The viewer can export designs with violations. Use `check` to enforce a pass.
+
+Drag to pan and use the wheel or `+` and `-` to zoom. `F` fits the board. `1`, `2` and `3` show both layers, front and mirrored back. `A` and `P` toggle airwires and parts. Press `M` and pick two points to measure. Pads and vias snap to center unless Alt is held. Escape leaves measure mode or clears selection. Dimensions and cursor positions always use front coordinates. Free picks are approximate. Labels are positioned clear of their own pads where space permits, and may overlap neighboring parts.
+
+The `scene` command exports the same data as JSON. Coordinates are integer microns with the top-left origin. Net, copper and island indices start at zero. `routing` follows `nets` order. `islands` partitions `copper` by connectivity, and airwire endpoints and finding feature lists refer to copper indices. Source line numbers start at one. Only the first 64 findings have details. `mise run viewer` exercises HTML and JSON exports in a temporary Chromium profile with Node 26 and Chromium on PATH.
+
 ## Try the signal crossover
 
 ```sh
