@@ -1,0 +1,59 @@
+namespace etch
+
+fn replace_once(text: str, old: str, replacement: str) -> str {
+    let chunks = text.split(old)
+    if chunks.len() != 2 { return "" }
+    "${chunks[0]}$replacement${chunks[1]}"
+}
+
+fn pin_failure(board: Board, change: str, to: str) -> str {
+    try {
+        let pcb = pcb_file(board, "draft")?
+        let changed = replace_once(pcb, change, to)
+        if changed == "" { "test fixture did not match" }
+        else { match_pin_text(board, changed)? }
+    } catch { Invalid { why } => why, _ => "" }
+}
+
+test "case-sensitive assignment and numeric ID checks on a rotated backside chip" {
+    let ok = try {
+        let b = parse_board(smd_fixture())?
+        match_pin_text(b, pcb_file(b, "draft")?)?.contains("2 terminal pads") &&
+        pin_failure(b, "(net 1 \"N\"))", "(net 2 \"M\"))").contains("D1.A on M") &&
+        pin_failure(b, "(net 1 \"N\"))", "(net 1 \"n\"))").contains("disagrees") &&
+        pin_failure(b, "(at 8 6 -90)", "(at 8.001 6 -90)").contains("placement changed")
+    } catch { _ => false }
+    assert ok
+}
+
+test "duplicate pin number and removed footprint are visible even on one signal" {
+    let ok = try {
+        let b = transition_board()?
+        pin_failure(b, "pad \"2\"", "pad \"1\"").contains("duplicate J1.1") &&
+        pin_failure(b, "(footprint", "(omitted").contains("missing terminal") &&
+        pin_failure(b, "(at -16 0)", "(at -15 0)").contains("J1.2 moved")
+    } catch { _ => false }
+    assert ok
+}
+
+test "backside land shape, size, layers and reduced paste must agree" {
+    let ok = try {
+        let b = reduced_lands()?
+        let pcb = pcb_file(b, "draft")?
+        match_pin_text(b, pcb)?.contains("2 terminal pads") &&
+        pin_failure(b, "smd oval", "smd rect").contains("shape") &&
+        pin_failure(b, "B.Paste\" \"B.Mask", "F.Paste\" \"B.Mask").contains("missing layer B.Paste") &&
+        pin_failure(b, "solder_paste_margin -0.075", "solder_paste_margin -0.07").contains("paste inset")
+    } catch { _ => false }
+    assert ok
+}
+
+test "non-plated centers and drills have no electrical identity" {
+    let ok = try {
+        let b = parse_board(hole_fixture())?
+        match_pin_text(b, pcb_file(b, "draft")?)?.contains("2 mounting holes") &&
+        pin_failure(b, "(drill 2.2)", "(drill 2.201)").contains("drill diameter") &&
+        pin_failure(b, "(at 4 5)", "(at 4.001 5)").contains("hole moved")
+    } catch { _ => false }
+    assert ok
+}
