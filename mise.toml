@@ -40,3 +40,6 @@ run = "python3 tools/weaving.py"
 
 [tasks.fabrication]
 run = "python3 tools/fabrication.py"
+
+[tasks.audit]
+run = "python3 tools/audit.py"
