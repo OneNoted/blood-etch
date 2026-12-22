@@ -1,0 +1,69 @@
+namespace etch
+
+struct Terminal {
+    number: str,
+    feature: u64,
+    local: Point
+}
+
+struct Component {
+    ref: str,
+    origin: Point,
+    pads: Vec<Terminal> = [],
+    extent: Bounds
+}
+
+fn union_bounds(a: Bounds, b: Bounds) -> Bounds {
+    Bounds {
+        left: smaller(a.left, b.left), right: larger(a.right, b.right),
+        top: smaller(a.top, b.top), bottom: larger(a.bottom, b.bottom)
+    }
+}
+
+fn relative(p: Point, origin: Point) -> Point {
+    Point { x: p.x - origin.x, y: p.y - origin.y }
+}
+
+fn components(board: Board) -> Vec<Component> {
+    let parts: Vec<Component> = []
+    let positions: Map<str, u64> = Map.new()
+    for i: u64 in 0..board.copper.len() {
+        let c = board.copper[i]
+        if c.pin == "" { continue }
+        let name = c.pin.split(".")
+        let ref = name[0]
+        let index = positions.get(ref) ?? parts.len()
+        if index == parts.len() {
+            positions.insert(ref, index)
+            parts.push(Component { ref, origin: c.a, extent: envelope(c) })
+        }
+        let local = relative(c.a, parts[index].origin)
+        parts[index].pads.push(Terminal { number: name[1], feature: i, local })
+        parts[index].extent = union_bounds(parts[index].extent, envelope(c))
+    }
+    parts
+}
+
+fn pin_table(board: Board) -> str {
+    let text = "ref\tpin\tnet\tx_mm\ty_mm\tdx_mm\tdy_mm\tdiameter_mm\tdrill_mm"
+    for part in components(board) {
+        for pad in part.pads {
+            let item = board.copper[pad.feature]
+            text.push("\n${part.ref}\t${pad.number}\t${board.nets[item.net]}")
+            text.push("\t${mm(item.a.x)}\t${mm(item.a.y)}\t${mm(pad.local.x)}\t${mm(pad.local.y)}")
+            text.push("\t${mm(item.width)}\t${mm(item.hole)}")
+        }
+    }
+    text
+}
+
+fn component_table(board: Board) -> str {
+    let text = "ref\tpins\tx_mm\ty_mm\tleft_mm\ttop_mm\tright_mm\tbottom_mm"
+    for part in components(board) {
+        let box = part.extent
+        text.push("\n${part.ref}\t${part.pads.len()}\t${mm(part.origin.x)}\t${mm(part.origin.y)}")
+        text.push("\t${half_mm(box.left)}\t${half_mm(box.top)}")
+        text.push("\t${half_mm(box.right)}\t${half_mm(box.bottom)}")
+    }
+    text
+}
