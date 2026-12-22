@@ -29,7 +29,7 @@ function showRows() {
   if (tab==="nets") {
     nets.forEach((name,i) => {
       const rowData=signal[i]
-      if (!matches(name,...rowData.pads.map(id=>copper[id].pin))) return
+      if (!matches(name,job.classes[i].name,...rowData.pads.map(id=>copper[id].pin))) return
       const extra=rowData.wires.length ? `${rowData.wires.length} airwires` : mm(routing[i].length)
       const node=row(list,name,extra,()=>selectNet(i),rowData.wires.length>0)
       node.classList.toggle("active",selection?.net===i)
@@ -65,7 +65,7 @@ function switchTab(name) {
   tab=name
   for (const id of ["nets","parts","issues"]) pressed($(id),id===tab)
   query.value=""
-  query.placeholder={nets:"Find a net or pin",parts:"Reference, pin or value",issues:"Filter findings"}[tab]
+  query.placeholder={nets:"Net, class or pin",parts:"Reference, pin or value",issues:"Filter findings"}[tab]
   list.scrollTop=0
   showRows()
 }
@@ -105,9 +105,14 @@ function sourceLine(n) {
 function selectNet(net) {
   const data=signal[net]
   const r=routing[net]
+  const profile=job.classes[net]
   showDetails({kind:"net",net,ids:data.all},nets[net])
   add(detail,"p",`${mm(r.length)} total · ${r.vias} vias · ${data.pads.length} pins`)
   add(detail,"p",`Front ${mm(r.front)} · Back ${mm(r.back)}`)
+  add(detail,"h3",`${profile.name} class`)
+  add(detail,"p",`Gap ${mm(profile.gap)} · Track ≥ ${mm(profile.track)}`)
+  add(detail,"p",`Router via ${mm(profile.via)} · Drill ${mm(profile.hole)}`)
+  add(detail,"p",`Layer change cost ${mm(profile.cost)}`)
   for (const w of data.wires) {
     const name=`${copper[w.from].pin} → ${copper[w.to].pin}`
     row(detail,name,layer(w.faces),()=>selectWire(w),true)
