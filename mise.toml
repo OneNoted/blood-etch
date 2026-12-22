@@ -92,3 +92,7 @@ run = "python3 tools/evidence.py"
 
 [tasks.keypads]
 run = "python3 tools/keypads.py"
+
+[tasks.scans]
+depends = ["kernel"]
+run = "node tools/scans.mjs"
