@@ -13,6 +13,27 @@ mise run test
 mise run run -- --help
 ```
 
+## Move parts offline
+
+```sh
+mise run studio -- examples/beacon.etch studio.html examples/beacon.wires
+```
+
+Open `studio.html` locally in a WebAssembly-capable browser. The command builds the [placement module](docs/kernel.md) and embeds it, the editor and the scene in the document. Use templates and compiled modules from a trusted checkout. To see the same layout without editing, use `viewer`.
+
+Drag a placed part, or choose it from the list, type its position and press **Set placement**. Coordinates always use the front frame. In Back view the horizontal axis is mirrored. Arrows nudge by one snap step, Shift multiplies it by ten, `R` turns clockwise and `B` changes side. `F` fits the board. Drag the background to pan. Undo retains up to 100 changes. Inline pads and mounts stay fixed.
+
+Net span sums the width and height of each net’s pad-center bounds. This is a placement estimate. When a pad changes, its old routes disappear and dashed guides suggest connections. The live checks cover pad spacing, drill webs, courtyards, mounting clearance and silk at pads. They stop after 1,000,000 sweep visits or 50,000 nearby pairs and show up to 64 conflicts. Always validate the saved plan with `edit`.
+
+Select **Review plan**. Enable rerouting to require complete connectivity. Download `Beacon.edit` into your working directory before closing the page. Changes live in memory only.
+
+```sh
+mise run run -- edit examples/beacon.etch Beacon.edit - examples/beacon.wires
+mise run run -- edit examples/beacon.etch Beacon.edit revised.etch examples/beacon.wires
+```
+
+Run `mise run live` for WebAssembly geometry comparisons, `mise run planning` for native agreement and `mise run studio-test` for desktop and mobile browser checks. These optional tasks use Node 26 on PATH. The last also needs Chromium.
+
 ## Review a board offline
 
 ```sh
