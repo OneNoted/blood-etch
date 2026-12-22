@@ -61,3 +61,10 @@ run = "python3 tools/classes.py"
 
 [tasks.revisions]
 run = "python3 tools/revisions.py"
+
+[tasks.kernel]
+run = ["mkdir -p build","transfusion build etch.main --target wasm32-unknown-unknown -o build/placement.wasm"]
+
+[tasks.live]
+depends = ["kernel"]
+run = "python3 tools/live.py"
