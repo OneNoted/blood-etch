@@ -1,0 +1,46 @@
+namespace etch
+
+fn rip_head() -> str {
+    let source = "board Patch 25 15\r\nnet A\r\nnet B\r\nclass Supply 0.3 0.4 A\r\n\r\n"
+    source.push("pad A.1 A 2 3 2 1\r\npad B.1 A 23 3 2 1\r\n")
+    source.push("pad A.2 B 2 9 2 1\r\npad B.2 B 23 9 2 1\r\n")
+    source
+}
+
+fn rip_source() -> str {
+    let source = rip_head()
+    source.push("node a A F 8 3\nnode b B F 6 9\r\nstitch v A 14 3 0.8 0.4\n")
+    source.push("route F 0.4 A.1 @a @v\n  route  F 0.3 @b B.2\r\n")
+    source.push("route B 0.4 @v B.1\ntrack B F 0.3 2 9 6 9\r\nvia A 19 3 0.8 0.4\n")
+    source.push("track A F 0.4 19 3 23 3\nskew A B 10")
+    source
+}
+
+test "rip preserves other routes, whitespace, classes, assignments and budgets" {
+    let ok = try {
+        let result = rip_nets(rip_source(), ["A"])?
+        let expected = "${rip_head()}node b B F 6 9\r\n  route  F 0.3 @b B.2\r\ntrack B F 0.3 2 9 6 9\r\nskew A B 10"
+        result.source == expected && result.removed == 6 && airwires(parse_board(result.source)?)?.len() == 1
+    } catch { _ => false }
+    assert ok
+}
+
+test "rip matches declared net identity independently of statement order" {
+    let ok = try {
+        let result = rip_nets(rip_source(), ["B", "A"])?
+        result.source == "${rip_head()}skew A B 10" && result.removed == 9
+    } catch { _ => false }
+    assert ok
+}
+
+test "rip refuses a typo, duplicate, or no removed routing" {
+    for names in [["A", "B", "C"], ["A","a"], ["B","B"]] {
+        assert try { let _ = rip_nets(rip_source(), names)?; false } catch { _ => true }
+    }
+    assert try { let _ = rip_nets(rip_head(), ["A"])?; false } catch { _ => true }
+}
+
+test "removing the last line preserves one original newline" {
+    let source = "${rip_head()}track B B 0.3 2 9 23 9\n"
+    assert try { rip_nets(source, ["B"])?.source == rip_head() } catch { _ => false }
+}

@@ -39,20 +39,6 @@ fn compatible_profile(board: Board, tree: PcbTree) fails { Invalid } {
     }
 }
 
-fn remove_routing(source: str) -> str {
-    let out = ""
-    for line in source.split("\n") {
-        let fields = line.split_whitespace()
-        if fields.len() != 0 {
-            let op = fields[0]
-            if op == "track" || op == "route" || op == "via" || op == "stitch" || op == "node" { continue }
-        }
-        out.push(line)
-        out.push("\n")
-    }
-    out.trim()
-}
-
 fn import_traces(source: str, pcb: str, schedule: Schedule) -> str fails { Findings, Invalid } {
     let board = parse_board(source)?
     let tree = read_pcb_tree(pcb)?
@@ -61,7 +47,8 @@ fn import_traces(source: str, pcb: str, schedule: Schedule) -> str fails { Findi
     match_pins(board, tree, names)?
     let routes = pcb_routes(tree, names)?
     let snippet = route_text(routes, routes.copper)
-    let result = append_text(remove_routing(source), snippet)
+    let base = strip_routes(board, source, board.signals)?
+    let result = append_text(base.source.trim(), snippet)
     let revised = parse_board(result)?
     production_check(revised, schedule)?
     result
