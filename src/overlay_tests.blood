@@ -1,0 +1,48 @@
+namespace etch
+
+test "switch guides and keymap follow actual placements even when recipe pitch differs" {
+    let ok = try {
+        let grid = read_matrix(keypad_source("plain"))?
+        let board = parse_board(checked_matrix(grid)?)?
+        grid.dx = 25000
+        let buttons = key_positions(board, grid)?
+        let image = key_overlay(board, buttons)?
+        let table = key_table(buttons)
+        image.contains("id='SW13' transform='translate(52000 20000)'") &&
+        image.contains("id='gauge'") && image.contains("id='alignment'") &&
+        !image.contains("SW12") && table.contains("GO\tSW13\t1\t3\tJ1.1\tJ2.3\t52\t20")
+    } catch { _ => false }
+    assert ok
+}
+
+test "matrix map requires matching design identity and pin topology" {
+    for mode in ["identity", "assignment"] {
+        let rejected = try {
+            let grid = read_matrix(keypad_source("plain"))?
+            let board = parse_board(checked_matrix(grid)?)?
+            if mode == "identity" { grid.name = "Other" }
+            else { grid.isolated = true }
+            let _ = key_positions(board, grid)?
+            false
+        } catch { Invalid { why } => mode == "identity" && why.contains("Slate"), Findings { text } => mode == "assignment" }
+        assert rejected
+    }
+}
+
+test "guide extents are checked against edges, mounting reserves and neighboring keys" {
+    let ok = try {
+        let grid = read_matrix(keypad_source("plain"))?
+        let board = parse_board(checked_matrix(grid)?)?
+        let buttons = key_positions(board, grid)?
+        let failures: u64 = 0
+        for p in [Point { x: 6000, y: 20000 }, Point { x: 6100, y: 6100 }, Point { x: 40000, y: 20000 }] {
+            buttons[0].at = p
+            let blocked = try { check_guides(board, buttons)?; false } catch { _ => true }
+            if blocked { failures += 1 }
+        }
+        buttons[0].at = Point { x: 39999, y: 20000 }
+        check_guides(board, buttons)?
+        failures == 3
+    } catch { _ => false }
+    assert ok
+}

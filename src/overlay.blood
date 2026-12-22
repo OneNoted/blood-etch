@@ -1,0 +1,51 @@
+namespace etch
+
+fn guides_touch(a: Point, b: Point, diameter_sum: i64) -> bool {
+    4 * (squared(a.x - b.x) + squared(a.y - b.y)) <= squared(diameter_sum)
+}
+
+fn check_guides(board: Board, buttons: Vec<Button>) fails { Invalid } {
+    for i: u64 in 0..buttons.len() {
+        let p = buttons[i].at
+        let label = buttons[i].key.label
+        if p.x <= 6000 || p.y <= 6000 || p.x + 6000 >= board.width || p.y + 6000 >= board.height {
+            fail Invalid { why: "guide for $label reaches board edge" }
+        }
+        for m in board.mounts {
+            if guides_touch(p, m.center, 12000 + m.head) {
+                fail Invalid { why: "guide for $label reaches hardware ${m.ref}" }
+            }
+        }
+        for j: u64 in 0..i {
+            if guides_touch(p, buttons[j].at, 24000) {
+                fail Invalid { why: "guides overlap for $label and ${buttons[j].key.label}" }
+            }
+        }
+    }
+}
+
+fn key_overlay(board: Board, buttons: Vec<Button>) -> str fails { Invalid } {
+    check_guides(board, buttons)?
+    let width = larger(130000, board.width + 20000)
+    let height = board.height + 35000
+    let out = "<svg xmlns='http://www.w3.org/2000/svg' width='${mm(width)}mm' height='${mm(height)}mm' "
+    out.push("viewBox='0 0 $width $height' font-family='monospace' fill='#17252f'>\n")
+    out.push("<title>${board.name} / front key overlay</title>\n")
+    out.push("<rect width='$width' height='$height' fill='white'/>\n")
+    out.push("<text x='10000' y='8500' font-size='2900' font-weight='bold'>${board.name} / FRONT</text>\n")
+    out.push("<g id='datum' transform='translate(${(width - board.width) / 2} 16000)'>\n")
+    out.push(registration_marks(board, 1))
+    for button in buttons {
+        let key = button.key
+        out.push("<g id='SW${key.tag}' transform='translate(${button.at.x} ${button.at.y})' text-anchor='middle'>\n")
+        out.push("<title>${key.label} / J1.${key.row} / J2.${key.column}</title>\n")
+        out.push("<circle r='5900' stroke='#174955' stroke-width='200' fill='#e8f4f3'/>\n")
+        out.push("<text y='900' font-size='3000' font-weight='bold'>${key.label}</text>\n")
+        out.push("<text y='3650' font-size='1450'>SW${key.tag}</text>\n")
+        out.push("</g>\n")
+    }
+    out.push("</g>\n")
+    out.push(template_gauge(height - 8000))
+    out.push("</svg>\n")
+    out
+}
