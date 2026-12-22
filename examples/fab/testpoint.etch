@@ -1,0 +1,5 @@
+board Testpoint 14 10
+net TEST
+pad TP1.1 TEST 2 5 1.8 1
+pad TP2.1 TEST 12 6 1.8 1
+route F 0.3 TP1.1 axis TP2.1
