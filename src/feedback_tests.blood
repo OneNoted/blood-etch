@@ -1,0 +1,58 @@
+namespace etch
+
+test "live checks use class gaps between copper and global drill webs" {
+    let a: [i32; 12] = [4000, 5000, 4000, 5000, 1300, 0, 0, 1, 3, 0, 800, 450]
+    let b: [i32; 12] = [5750, 5000, 5750, 5000, 1300, 0, 0, 1, 3, 1, 800, 200]
+    assert live_pair(a, b, 200) == 0
+    b[0] = 5749
+    b[2] = 5749
+    assert live_pair(b, a, 200) == 1
+    b[0] = 4999
+    b[2] = 4999
+    assert live_pair(a, b, 200) == 6
+    b[9] = 0
+    assert live_pair(a, b, 200) == 4
+    b[0] = 5000
+    b[2] = 5000
+    assert live_pair(a, b, 200) == 0
+}
+
+test "screen strokes honor face and ignore tracks and vias beneath ink" {
+    let pad: [i32; 12] = [3000, 3000, 3000, 3000, 1000, 1400, 1, 1, 1, 1, 0, 500]
+    let stroke: [i32; 12] = [2000, 4000, 6000, 4000, 200, 0, 0, 2, 1, 0, 0, 0]
+    assert live_pair(stroke, pad, 200) == 0
+    assert live_pair(pad, stroke, 201) == 8
+    stroke[8] = 2
+    assert live_pair(pad, stroke, 201) == 0
+    let track: [i32; 12] = [2000, 4000, 6000, 4000, 400, 0, 0, 0, 2, 0, 0, 500]
+    assert live_pair(track, stroke, 200) == 0
+}
+
+test "a courtyard may meet another exactly but must clear hardware on both faces" {
+    let yard: [i32; 12] = [1000, 1500, 4000, 3000, 0, 0, 0, 4, 1, 0, 0, 0]
+    let second: [i32; 12] = [4000, 2000, 5000, 4000, 0, 0, 0, 4, 1, 0, 0, 0]
+    let screw: [i32; 12] = [5000, 2200, 5000, 2200, 2000, 0, 0, 3, 3, 0, 2500, 0]
+    assert live_pair(yard, second, 200) == 0
+    assert live_pair(yard, screw, 200) == 0
+    second[0] = 3999
+    assert live_pair(yard, second, 200) == 32
+    second[8] = 2
+    assert live_pair(yard, second, 200) == 0
+    assert live_pair(screw, second, 200) == 64
+    assert live_edge(second, 4800, 5000, 200) == 256
+    assert live_edge(second, 5000, 5000, 200) == 0
+}
+
+test "hardware relief, board clearance and malformed records are independent" {
+    let pad: [i32; 12] = [3000, 3000, 3000, 3000, 1000, 1400, 1, 1, 1, 1, 0, 500]
+    let screw: [i32; 12] = [5000, 3000, 5000, 3000, 2000, 0, 0, 3, 3, 0, 3000, 0]
+    assert live_pair(pad, screw, 200) == 0
+    screw[10] = 3001
+    assert live_pair(pad, screw, 200) == 16
+    assert live_edge(pad, 4000, 4200, 500) == 0
+    assert live_edge(pad, 3999, 4200, 500) == 128
+    assert live_pair(pad, screw[0..11], 200) == -1
+    assert live_edge(pad, -1, 4000, 500) == -1
+    screw[7] = 12
+    assert live_pair(pad, screw, 200) == -1
+}

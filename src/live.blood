@@ -26,10 +26,13 @@ fn live_spacing(first: [i32], second: [i32], gap: i32) -> i32 {
     if !bounded_profile(first) || !bounded_profile(second) || gap < 0 || gap > 500000 { return -1 }
     let a = packed_profile(first)
     let b = packed_profile(second)
-    let distance = profile_distance16(a, b)
+    clearance_code(a, b, profile_distance16(a, b), gap.to_i64())
+}
+
+fn clearance_code(a: Profile, b: Profile, distance: i64, gap: i64) -> i32 {
     let left = profile_diameter(a)
     let right = profile_diameter(b)
     if distance <= separation16(left, right, 0) { return 2 }
-    if distance < separation16(left, right, gap.to_i64()) { return 1 }
+    if distance < separation16(left, right, gap) { return 1 }
     0
 }
