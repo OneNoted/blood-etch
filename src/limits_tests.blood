@@ -1,0 +1,35 @@
+namespace etch
+
+fn limit_diagnostics(text: str) -> str {
+    try {
+        let b = parse_board("board A 20 10\nnet N\n$text")?
+        diagnostic(b, rules_report(b))
+    } catch { _ => "" }
+}
+
+test "individual rule thresholds are inclusive" {
+    let text = limit_diagnostics("via N 0.8 2 0.6 0.3\ntrack N F 0.2 1 1 19.4 1")
+    assert text == "A   0 violations"
+}
+
+test "round end cap can cross an edge at the far endpoint" {
+    let text = limit_diagnostics("track N B 0.201 2 0.601 2 9.4")
+    assert text.contains("[edge] 0.4995 mm")
+    assert text.contains("line 3 track N B at 2,0.601 to 2,9.4")
+    assert limit_diagnostics("via N 0.3 1 0.601 0.3").contains("[edge] -0.0005 mm")
+}
+
+test "report every undersized feature and actual dimension" {
+    let text = limit_diagnostics("pad P.1 N 1 3 0.598 0.299\ntrack N F 0.199 2 3 4 3")
+    assert text.contains("3 violations")
+    assert text.contains("[drill] 0.299 mm")
+    assert text.contains("[ring] 0.1495 mm")
+    assert text.contains("[width] 0.199 mm")
+    assert text.contains("P.1 N F+B")
+}
+
+test "cap report text but retain total violations" {
+    let text = limit_diagnostics(std.text.repeat("via N 0 0 0.2 0.1\n", 24))
+    assert text.contains("72 violations")
+    assert text.contains("8 more violations omitted")
+}

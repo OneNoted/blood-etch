@@ -1,0 +1,57 @@
+namespace etch
+
+copy struct Bounds {
+    left: i64,
+    right: i64,
+    top: i64,
+    bottom: i64
+}
+
+fn envelope(item: Copper) -> Bounds {
+    Bounds {
+        left: 2 * smaller(item.a.x, item.b.x) - item.width,
+        right: 2 * larger(item.a.x, item.b.x) + item.width,
+        top: 2 * smaller(item.a.y, item.b.y) - item.width,
+        bottom: 2 * larger(item.a.y, item.b.y) + item.width
+    }
+}
+
+fn half_mm(n: i64) -> str {
+    if n % 2 == 0 { return mm(n / 2) }
+    let text = ""
+    if n < 0 { text = "-" }
+    let v = magnitude(n)
+    let rest = v % 2000 / 2
+    text.push("${v / 2000}.${rest / 100}${rest / 10 % 10}${rest % 10}5")
+    text
+}
+
+fn minimum(mut report: Report, i: u64, code: str, actual2: i64, target: i64) {
+    if actual2 >= 2 * target { return }
+    let why = "${half_mm(actual2)} mm below minimum of ${mm(target)} mm"
+    raise_issue(mut report, Issue { code, why, features: [i] })
+}
+
+fn check_limits(board: Board, mut report: Report) {
+    let rules = board.rules
+    for i: u64 in 0..board.copper.len() {
+        let c = board.copper[i]
+        let box = envelope(c)
+        let horizontal = smaller(box.left, 2 * board.width - box.right)
+        let vertical = smaller(box.top, 2 * board.height - box.bottom)
+        minimum(mut report, i, "edge", smaller(horizontal, vertical), rules.edge)
+        if c.kind == "track" {
+            minimum(mut report, i, "width", 2 * c.width, rules.track)
+        }
+        if c.hole != 0 {
+            minimum(mut report, i, "drill", 2 * c.hole, rules.drill)
+            minimum(mut report, i, "ring", c.width - c.hole, rules.ring)
+        }
+    }
+}
+
+fn rules_report(board: Board) -> Report {
+    let report = Report {}
+    check_limits(board, mut report)
+    report
+}

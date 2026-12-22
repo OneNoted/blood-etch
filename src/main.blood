@@ -4,6 +4,7 @@ fn usage() -> str {
     let text = "Etch | two-layer printed circuit workshop\n"
     text.push("  info BOARD   inspect dimensions, rules and feature counts\n")
     text.push("  nets BOARD   list per-net pads, vias and segments as TSV\n")
+    text.push("  rules BOARD  check width, drill, ring and edge limits\n")
     text.push("  svg BOARD OUT.svg [both|front|back]   draw a new board proof\n")
     text.push("Use millimeters with up to three decimal places. Try examples/bridge.etch")
     text
@@ -28,7 +29,7 @@ fn save_text(output: str, text: str) needs { std.sys.Fs } fails { std.sys.IoErro
     std.sys.Fs.sync(fd)?
 }
 
-fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, std.sys.IoError } {
+fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid, std.sys.IoError } {
     let action = std.sys.Env.arg(0) ?? ""
     if action == "--help" || action == "-h" { return usage() }
     let path = std.sys.Env.arg(1) ?? fail Invalid { why: usage() }
@@ -42,6 +43,7 @@ fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, std.sys.
     }
     if (std.sys.Env.arg(2) ?? "") != "" { fail Invalid { why: usage() } }
     let board = parse_board(read_text(path)?)?
+    if action == "rules" { return result_text(board, rules_report(board))? }
     if action == "info" { return summary(board) }
     if action == "nets" { return net_table(board) }
     fail Invalid { why: usage() }
@@ -53,6 +55,7 @@ pub fn main() -> u8 {
             std.sys.Stdio.println(dispatch()?)
             0u8
         } catch {
+            Findings { text } => { std.sys.Stdio.eprintln(text); 1u8 },
             Invalid { why } => { std.sys.Stdio.eprintln("etch: $why"); 2u8 },
             std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("etch: $path: $kind"); 3u8 },
         }
