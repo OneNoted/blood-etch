@@ -11,6 +11,7 @@ fn usage() -> str {
     text.push("  lengths BOARD   measure planar copper centerlines by net and face\n")
     text.push("  nets BOARD   list per-net pads, vias and segments as TSV\n")
     text.push("  check BOARD [PINOUT.wires]   check rules, continuity and assignments\n")
+    text.push("  weave BOARD WIDTH PITCH OUT.etch [nets|reverse|short|long]   connect all pins\n")
     text.push("  path BOARD F|B|both WIDTH PITCH FROM TO [OUT.etch]   route one pin pair\n")
     text.push("  airwires BOARD   list a shortest tree of missing pin connections\n")
     text.push("  islands BOARD   group connected features and list pins\n")
@@ -47,6 +48,7 @@ fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid
     let action = std.sys.Env.arg(0) ?? ""
     if action == "--help" || action == "-h" { return usage() }
     let path = std.sys.Env.arg(1) ?? fail Invalid { why: usage() }
+    if action == "weave" { return weave_command(path)? }
     if action == "path" { return path_command(path)? }
     if action == "positions" {
         let output = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }

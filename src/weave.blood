@@ -1,0 +1,98 @@
+namespace etch
+
+struct BatchPlan {
+    source: str,
+    routed: u64 = 0,
+    skipped: u64 = 0,
+    vias: u64 = 0,
+    segments: u64 = 0,
+    effort: Effort = Effort {}
+}
+
+fn sort_wires(wires: Vec<Airwire>, order: str) -> Vec<Airwire> fails { Invalid } {
+    if wires.len() > 128 { fail Invalid { why: "batch exceeds 128 airwires" } }
+    if order == "nets" { return wires }
+    let ordered: Vec<Airwire> = []
+    if order == "reverse" {
+        for i: u64 in 0..wires.len() { ordered.push(wires[wires.len() - 1 - i]) }
+        return ordered
+    }
+    if order != "short" && order != "long" {
+        fail Invalid { why: "routing order must be nets, reverse, short or long" }
+    }
+    for wire in wires {
+        let i = ordered.len()
+        ordered.push(wire)
+        while i > 0 {
+            let previous = ordered[i - 1]
+            if order == "short" && previous.distance_squared <= wire.distance_squared { break }
+            if order == "long" && previous.distance_squared >= wire.distance_squared { break }
+            ordered[i] = previous
+            i -= 1
+        }
+        ordered[i] = wire
+    }
+    ordered
+}
+
+fn charge_effort(mut effort: Effort, step: Effort) fails { Invalid } {
+    effort.probes += step.probes
+    effort.exact += step.exact
+    effort.expanded += step.expanded
+    if effort.expanded > 150000 || effort.probes > 4000000 || effort.exact > 300000 {
+        fail Invalid { why: "batch routing effort exhausted" }
+    }
+}
+
+fn batch_step(mut plan: BatchPlan, board: Board, links: Links, wire: Airwire, width: i64, pitch: i64) fails { Invalid } {
+    if root_of(links, wire.first) == root_of(links, wire.second) {
+        plan.skipped += 1
+        return
+    }
+    let start = board.copper[wire.first].pin
+    let end = board.copper[wire.second].pin
+    let request = Request { layer: 3u8, width, pitch, start, end }
+    let result = try { solve_pair(board, links, request)? } catch {
+        Invalid { why } => fail Invalid { why: "routing $start to $end after ${plan.routed} paths: $why" }
+    }
+    charge_effort(mut plan.effort, result.effort)?
+    for c in result.steps {
+        if c.kind == "via" { plan.vias += 1 }
+        else { plan.segments += 1 }
+    }
+    plan.source = append_text(plan.source, route_text(board, result.steps))
+    plan.routed += 1
+}
+
+fn weave(source: str, width: i64, pitch: i64, order: str) -> BatchPlan fails { Invalid, Findings } {
+    let board = parse_board(source)?
+    let links = valid_links(board)?
+    let wires = sort_wires(airwires(board)?, order)?
+    if wires.len() == 0 { fail Invalid { why: "no unconnected pin pairs" } }
+    let plan = BatchPlan { source }
+    for wire in wires {
+        let before = plan.routed
+        batch_step(mut plan, board, links, wire, width, pitch)?
+        if before == plan.routed { continue }
+        board = parse_board(plan.source)?
+        links = valid_links(board)?
+        if root_of(links, wire.first) != root_of(links, wire.second) {
+            fail Invalid { why: "batch path did not connect endpoints" }
+        }
+    }
+    let _ = result_text(board, check_board(board)?)?
+    plan
+}
+
+fn weave_command(path: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, Findings, std.sys.IoError } {
+    let width = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
+    let pitch = std.sys.Env.arg(3) ?? fail Invalid { why: usage() }
+    let output = std.sys.Env.arg(4) ?? fail Invalid { why: usage() }
+    let order = std.sys.Env.arg(5) ?? "nets"
+    if (std.sys.Env.arg(6) ?? "") != "" { fail Invalid { why: usage() } }
+    let plan = weave(read_text(path)?, positive(width)?, positive(pitch)?, order)?
+    save_text(output, plan.source)?
+    let message = "Wrote $output with ${plan.routed} paths, ${plan.segments} segments and ${plan.vias} vias"
+    message.push("\n${plan.skipped} links already reached, ${plan.effort.expanded} search expansions")
+    message
+}
