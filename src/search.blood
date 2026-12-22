@@ -1,0 +1,57 @@
+namespace etch
+
+struct Solution {
+    steps: Vec<Copper> = [],
+    cost: i64,
+    effort: Effort
+}
+
+fn recover_steps(grid: Grid, queue: Frontier, run: RunSpec) -> Vec<Copper> fails { Invalid } {
+    let reverse: Vec<Point> = []
+    let current = grid.target
+    while true {
+        let p = grid_point(grid, current)
+        let n = reverse.len()
+        if n >= 2 && orientation(reverse[n - 2], reverse[n - 1], p) == 0 {
+            reverse[n - 1] = p
+        } else { reverse.push(p) }
+        if reverse.len() > 513 { fail Invalid { why: "route exceeds 512 segments" } }
+        if current == grid.source { break }
+        current = queue.visits[current].from
+    }
+    let steps: Vec<Copper> = []
+    let index = reverse.len() - 1
+    while index > 0 {
+        steps.push(segment(run, reverse[index], reverse[index - 1]))
+        index -= 1
+    }
+    steps
+}
+
+fn planar_path(board: Board, start: Point, end: Point, run: RunSpec, pitch: i64) -> Solution fails { Invalid } {
+    if same_point(start, end) { fail Invalid { why: "identical path endpoints" } }
+    let grid = routing_grid(board, start, end, run.width, pitch)?
+    let tiles = obstacle_tiles(board, grid, run.width)?
+    let queue = new_frontier(grid.count)
+    let effort = Effort {}
+    enqueue(mut queue, grid.source, grid.source, 0, octile(start, end))
+    while queue.queued > 0 {
+        let current = settle(mut queue)
+        let distance = queue.visits[current].cost
+        if current == grid.target {
+            return Solution { steps: recover_steps(grid, queue, run)?, cost: distance, effort }
+        }
+        effort.expanded += 1
+        if effort.expanded > 32768 { fail Invalid { why: "route search exceeds 32768 expansions" } }
+        let a = grid_point(grid, current)
+        for next in grid_steps(grid, current) {
+            let b = grid_point(grid, next)
+            let cost = distance + octile(a, b)
+            if !can_improve(queue.visits[next], cost) { continue }
+            let trace = segment(run, a, b)
+            if !clear_trace(board, tiles, current, trace, mut effort)? { continue }
+            enqueue(mut queue, next, current, cost, octile(b, end))
+        }
+    }
+    fail Invalid { why: "no path on ${face_name(run.layer)} at ${mm(pitch)} mm pitch" }
+}
