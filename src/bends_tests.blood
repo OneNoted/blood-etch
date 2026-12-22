@@ -1,0 +1,49 @@
+namespace etch
+
+test "axis order selects the intended elbow" {
+    let a = pt(5000, 8000)
+    let b = pt(2000, 6000)
+    assert same_point(bend_point(a, b, "xy"), pt(2000, 8000))
+    assert same_point(bend_point(a, b, "yx"), pt(5000, 6000))
+    assert same_point(bend_point(a, b, "diag"), pt(3000, 6000))
+    assert same_point(bend_point(a, b, "axis"), pt(4000, 8000))
+}
+
+test "all octants reverse the axis and diagonal construction" {
+    let origin = pt(10, 10)
+    for x: i64 in 5..16 {
+        for y: i64 in 5..16 {
+            let b = pt(x, y)
+            let first = bend_point(origin, b, "diag")
+            let last = bend_point(b, origin, "axis")
+            assert same_point(first, last)
+            assert magnitude(first.x - origin.x) == magnitude(first.y - origin.y)
+            assert first.x == b.x || first.y == b.y
+        }
+    }
+}
+
+test "a bend only affects the next leg" {
+    let text = "${route_fixture()}route F 0.25 A.1 xy 6,3 12,3 axis B.1"
+    let ok = try {
+        let b = parse_board(text)?
+        b.copper.len() == 7 && same_point(b.copper[2].b, pt(6000, 5000)) &&
+        same_point(b.copper[5].b, pt(16000, 3000)) && check_board(b)?.violations == 0
+    } catch { _ => false }
+    assert ok
+}
+
+test "alignment removes unnecessary elbows without allowing zero length runs" {
+    for style in ["xy", "yx", "axis", "diag"] {
+        let ok = try { parse_board("${route_fixture()}route B 0.3 A.1 $style B.1")?.copper.len() == 3 }
+            catch { _ => false }
+        assert ok
+    }
+    assert rejects_board("${route_fixture()}route B 0.3 A.1 xy A.1", "zero-length")
+}
+
+test "incomplete and repeated bend tokens are invalid" {
+    assert rejects_board("${route_fixture()}route B 0.3 A.1 xy", "missing endpoint")
+    assert rejects_board("${route_fixture()}route B 0.3 A.1 xy diag B.1", "adjacent bend")
+    assert rejects_board("${route_fixture()}route B 0.3 A.1 xy 2,5", "named point")
+}

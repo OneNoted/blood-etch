@@ -85,9 +85,17 @@ fn named_route(mut board: Board, f: Vec<str>, line: u64) fails { Invalid } {
     let first = on_face(board, f[3], layer)?
     let run = RunSpec { net: first.net, layer, width: positive(f[2])?, line }
     let a = first.at
+    let style = ""
     for i: u64 in 4..f.len() {
+        if bend_name(f[i]) {
+            if style != "" { fail Invalid { why: "adjacent bend instructions" } }
+            style = f[i]
+            continue
+        }
         let b = waypoint(board, f[i], run, i + 1 == f.len())?
-        draw_step(mut board, run, a, b)?
+        draw_bend(mut board, run, a, b, style)?
+        style = ""
         a = b
     }
+    if style != "" { fail Invalid { why: "missing endpoint after $style" } }
 }
