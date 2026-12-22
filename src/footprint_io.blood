@@ -1,0 +1,29 @@
+namespace etch
+
+fn pcb_field(key: str, value: str, dy: i64, hidden: bool) -> str {
+    let text = "    (property \"$key\" \"$value\" (at 0 ${mm(dy)}) (layer \"F.Fab\")"
+    if hidden { text.push(" (hide yes)") }
+    text.push(" (effects (font (size 1 1) (thickness 0.15))))\n")
+    text
+}
+
+fn pcb_pad(board: Board, pad: Terminal) -> str {
+    let c = board.copper[pad.feature]
+    let size = mm(c.width)
+    let text = "    (pad \"${pad.number}\" thru_hole circle (at ${pcb_xy(pad.local)})"
+    text.push(" (size $size $size) (drill ${mm(c.hole)}) (layers \"*.Cu\" \"*.Mask\")")
+    text.push(" (net ${c.net + 1} \"${board.nets[c.net]}\"))\n")
+    text
+}
+
+fn pcb_footprint(board: Board, part: Component) -> str {
+    let name = "Inline_${part.ref}"
+    let text = "  (footprint \"$name\" (layer \"F.Cu\") (at ${pcb_xy(part.origin)})\n"
+    let top = part.extent.top / 2 - part.origin.y - 1000
+    text.push(pcb_field("Reference", part.ref, top, false))
+    text.push(pcb_field("Value", name, 0, true))
+    text.push("    (attr through_hole)\n")
+    for pad in part.pads { text.push(pcb_pad(board, pad)) }
+    text.push("  )\n")
+    text
+}
