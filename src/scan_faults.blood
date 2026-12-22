@@ -41,10 +41,20 @@ fn select_fault(grid: Matrix, kind: str, target: str) -> ScanFault fails { Inval
     fail Invalid { why: "unknown fault '$kind $target' for ${grid.name}" }
 }
 
-fn sensed(grid: Matrix, pressed: u64, fault: ScanFault) -> u64 {
+copy struct ScanEdges {
+    forward: u64,
+    reverse: u64
+}
+
+fn scan_edges(grid: Matrix, pressed: u64, fault: ScanFault) -> ScanEdges {
     let contacts = pressed | fault.held
     let forward = contacts - (contacts & fault.block)
     let reverse = if grid.isolated { contacts & fault.back } else { forward }
-    let raw = scan_bits(grid.rows, grid.columns, forward, reverse)
+    ScanEdges { forward, reverse }
+}
+
+fn sensed(grid: Matrix, pressed: u64, fault: ScanFault) -> u64 {
+    let edges = scan_edges(grid, pressed, fault)
+    let raw = scan_bits(grid.rows, grid.columns, edges.forward, edges.reverse)
     raw - (raw & fault.mute)
 }

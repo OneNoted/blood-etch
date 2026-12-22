@@ -1,0 +1,51 @@
+namespace etch
+
+fn scan_neighbors(rows: u64, columns: u64, forward: u64, reverse: u64, index: u64) -> u64 {
+    if index < rows {
+        let mask = (1u64 << columns) - 1
+        return ((forward >> (index * columns)) & mask) << rows
+    }
+    let edges: u64 = 0
+    for via: u64 in 0..rows {
+        if ((reverse >> (via * columns + index - rows)) & 1u64) != 0 { edges = edges | (1u64 << via) }
+    }
+    edges
+}
+
+fn unwind_scan_route(parents: u64, start: u64, finish: u64) -> u64 {
+    let path: u64 = 0
+    let node = finish
+    while node != start {
+        path = (path << 4u64) | (node + 1)
+        node = (parents >> (node * 4)) & 15u64
+    }
+    (path << 4u64) | (start + 1)
+}
+
+@export("scan_path")
+fn scan_path(rows: u64, columns: u64, forward: u64, reverse: u64, row: u64, column: u64) -> u64 {
+    if rows < 1 || rows > 6 || columns < 1 || columns > 6 { return 0 }
+    if ((forward | reverse) >> (rows * columns)) != 0 { return 0 }
+    if row < 1 || row > rows || column < 1 || column > columns { return 0 }
+    let goal = rows + column - 1
+    let frontier = 1u64 << (row - 1)
+    let visited = frontier
+    let parents: u64 = 0
+    while frontier != 0 {
+        let next: u64 = 0
+        for source: u64 in 0..(rows + columns) {
+            if (frontier & (1u64 << source)) == 0 { continue }
+            let edges = scan_neighbors(rows, columns, forward, reverse, source)
+            for target: u64 in 0..(rows + columns) {
+                let bit = 1u64 << target
+                if (edges & bit) == 0 || (visited & bit) != 0 { continue }
+                parents = parents | (source << (target * 4))
+                if target == goal { return unwind_scan_route(parents, row - 1, goal) }
+                visited = visited | bit
+                next = next | bit
+            }
+        }
+        frontier = next
+    }
+    0
+}

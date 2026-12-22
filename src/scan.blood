@@ -100,15 +100,18 @@ fn scan_command(path: str, action: str) -> str needs { std.sys.Fs, std.sys.Env }
     let labels: Vec<str> = []
     let first: u64 = 3
     let fault = ScanFault {}
-    if action == "inject" {
-        let kind = std.sys.Env.arg(3) ?? fail Invalid { why: usage() }
-        let target = std.sys.Env.arg(4) ?? fail Invalid { why: usage() }
+    if action == "explain" && (std.sys.Env.arg(3) ?? "") == "--fault" { first = 4 }
+    if action == "inject" || first == 4 {
+        let kind = std.sys.Env.arg(first) ?? fail Invalid { why: usage() }
+        let target = std.sys.Env.arg(first + 1) ?? fail Invalid { why: usage() }
         fault = select_fault(grid, kind, target)?
-        first = 5
+        first += 2
     }
     for i: u64 in first..(first + 37) {
         let key = std.sys.Env.arg(i) ?? break
         labels.push(key)
     }
-    fault_report(grid, pressed_mask(grid, labels)?, fault)?
+    let pressed = pressed_mask(grid, labels)?
+    if action == "explain" { return explain_scan(grid, pressed, fault)? }
+    fault_report(grid, pressed, fault)?
 }
