@@ -36,6 +36,8 @@ class Workshop:
         assert profile["clearance"] == rules["min_clearance"]
         assert profile["via_drill"] >= rules["min_through_hole_diameter"]
         assert profile["via_diameter"] >= rules["min_via_diameter"]
+        if len(settings["net_settings"]["classes"]) > 1:
+            run(0, "ruledeck", source, pcb.with_suffix(".kicad_dru"))
         return pcb
 
     def drc(self, board):

@@ -55,3 +55,6 @@ run = "python3 tools/pack.py"
 
 [tasks.transfer]
 run = "python3 tools/transfer.py"
+
+[tasks.classes]
+run = "python3 tools/classes.py"
