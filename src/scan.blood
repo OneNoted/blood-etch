@@ -1,0 +1,97 @@
+namespace etch
+
+@export("scan")
+fn scan_bits(rows: u64, columns: u64, forward: u64, reverse: u64) -> u64 {
+    let invalid = 1u64 << 62u64
+    if rows < 1 || rows > 6 || columns < 1 || columns > 6 { return invalid }
+    if ((forward | reverse) >> (rows * columns)) != 0 { return invalid }
+    if reverse == 0 { return forward }
+    let mask = (1u64 << columns) - 1
+    let bits = forward
+    for via: u64 in 0..rows {
+        let linked = (reverse >> (via * columns)) & mask
+        let extra = (bits >> (via * columns)) & mask
+        if linked == 0 || extra == 0 { continue }
+        for i: u64 in 0..rows {
+            let shift = i * columns
+            if ((bits >> shift) & linked) != 0 {
+                bits = bits | (extra << shift)
+            }
+        }
+    }
+    bits
+}
+
+fn cell_bit(grid: Matrix, row: u64, column: u64) -> u64 {
+    1u64 << ((row - 1) * grid.columns + column - 1)
+}
+
+fn key_bit(grid: Matrix, label: str) -> u64 fails { Invalid } {
+    for k in grid.keys {
+        if k.label == label { return cell_bit(grid, k.row, k.column) }
+    }
+    fail Invalid { why: "unknown key $label" }
+}
+
+fn pressed_mask(grid: Matrix, labels: Vec<str>) -> u64 fails { Invalid } {
+    let pressed: u64 = 0
+    for label in labels {
+        let bit = key_bit(grid, label)?
+        if (pressed & bit) != 0 { fail Invalid { why: "repeated key $label" } }
+        pressed = pressed | bit
+    }
+    pressed
+}
+
+fn matrix_label(grid: Matrix, row: u64, column: u64) -> str {
+    for key in grid.keys {
+        if key.row == row && key.column == column { return key.label }
+    }
+    ""
+}
+
+fn sense_row(grid: Matrix, bits: u64, row: u64) -> str {
+    let text = ""
+    for i: u64 in 0..grid.columns {
+        if (bits & cell_bit(grid, row, i + 1)) == 0 { text.push("0") }
+        else { text.push("1") }
+    }
+    text
+}
+
+fn scan_report(grid: Matrix, pressed: u64) -> str fails { Findings } {
+    let reverse = if grid.isolated { 0u64 } else { pressed }
+    let actual = scan_bits(grid.rows, grid.columns, pressed, reverse)
+    let text = "row\tlow\tkeys"
+    for r: u64 in 0..grid.rows {
+        let row = r + 1
+        text.push("\nR$row\t${sense_row(grid, actual, row)}\t")
+        let first = true
+        for c: u64 in 0..grid.columns {
+            let column = c + 1
+            let flag = cell_bit(grid, row, column)
+            if (actual & flag) == 0 { continue }
+            if !first { text.push(", ") }
+            first = false
+            let label = matrix_label(grid, row, column)
+            if label == "" { text.push("hole R$row C$column") }
+            else if (pressed & flag) == 0 { text.push("ghost $label") }
+            else { text.push(label) }
+        }
+        if first { text.push("-") }
+    }
+    if pressed != actual { fail Findings { text } }
+    text
+}
+
+fn scan_command(path: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, Findings, std.sys.IoError } {
+    let recipe = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
+    let grid = read_matrix(read_text(recipe)?)?
+    verify_matrix(parse_board(read_text(path)?)?, grid)?
+    let labels: Vec<str> = []
+    for i: u64 in 3..40 {
+        let key = std.sys.Env.arg(i) ?? break
+        labels.push(key)
+    }
+    scan_report(grid, pressed_mask(grid, labels)?)?
+}

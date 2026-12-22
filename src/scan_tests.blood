@@ -1,0 +1,37 @@
+namespace etch
+
+fn keypad_scan(mode: str, keys: Vec<str>) -> str {
+    try {
+        let grid = read_matrix(keypad_source(mode))?
+        scan_report(grid, pressed_mask(grid, keys)?)?
+    } catch { Invalid { why } => "invalid: $why", Findings { text } => "finding: $text" }
+}
+
+test "active low scan distinguishes real ghost labels and empty intersections" {
+    let extra = keypad_scan("plain", ["UP", "LT", "RT"])
+    assert extra.contains("finding:") && extra.contains("ghost GO") && extra.contains("R1\t101")
+    let hole = keypad_scan("plain", ["UP", "LT", "DN"])
+    assert hole.contains("hole R1 C2") && !hole.contains("ghost GO")
+}
+
+test "series diodes block return paths and two keys alone cannot ghost" {
+    let keys = keypad_scan("isolated", ["UP", "LT", "DN", "RT"])
+    assert !keys.contains("finding:") && keys.contains("R1\t100") && keys.contains("R2\t111")
+    assert !keypad_scan("plain", ["UP", "RT"]).contains("finding:")
+    assert keypad_scan("plain", []).contains("R2\t000")
+}
+
+test "scan rejects duplicate keys, missing labels and invalid mask geometry" {
+    assert keypad_scan("plain", ["UP", "UP"]).contains("invalid:")
+    assert keypad_scan("isolated", ["DOWN"]).contains("invalid:")
+    assert scan_bits(2, 2, 16, 0) > (1u64 << 36u64)
+    assert scan_bits(0, 3, 0, 0) > (1u64 << 36u64)
+    assert scan_bits(6, 6, 1u64 << 35u64, 0) == 1u64 << 35u64
+}
+
+test "directed chains through several rows respect missing reverse edges" {
+    let steps: u64 = 273
+    let turns: u64 = 136
+    assert scan_bits(3, 3, steps, turns) == 311
+    assert scan_bits(3, 3, steps, 8) == 275
+}
