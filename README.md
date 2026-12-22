@@ -92,6 +92,32 @@ mise run surface
 
 The optional `surface` task compares both CSV selections to KiCad, checks counts and DRC and compares aperture sizes, positions and forms with KiCad paste Gerbers.
 
+## Route named pins
+
+[Keys](examples/keys.etch) is a nine-button scan matrix with three front rows, three rear columns and headers for an external controller. Both pins on each side of a switch are explicitly joined. This study assumes a normally open switch connecting the two sides. There are no isolation diodes. Multiple simultaneous presses can give ambiguous readings.
+
+```text
+node NAME NET F|B X Y
+stitch NAME NET X Y DIAMETER DRILL
+route F|B WIDTH REF.PIN ... END
+length NET MAX
+skew NET NET MAX
+```
+
+`node` defines a location on a face. `stitch` creates a through via. Refer to either as `@NAME`. Routes start and end on a pin or named point and inherit the starting net. Intermediate points can also be `X,Y` pairs. Direct legs follow axes or 45 degree diagonals. Insert `xy`, `yx`, `diag` or `axis` before a point to approach it by horizontal first, vertical first, diagonal first or diagonal last. For example, `route B 0.35 J2.2 diag SW2.2 SW2.4`.
+
+```sh
+mise run run -- check examples/keys.etch examples/keys.wires
+mise run run -- lengths examples/keys.etch
+mise run run -- airwires examples/keys.etch
+mise run run -- svg examples/keys.etch keys.svg ratsnest
+mise run routing
+```
+
+Remove a route in a working copy to see missing connections. The ratsnest links disconnected pin groups by minimum total straight-line distance between pin centers. Pink lines or rings indicate required face changes. Obstacles and copper groups without named pins do not participate. At most 262,144 inter-island pin pairs may be considered. The optional KiCad test compares the plan with independent spanning trees.
+
+`length` caps the total planar centerline length of a net. `skew` caps the absolute difference between two totals. `check` compares exact sums before rounding to 0.001 mm for display. Totals include all branches and repeated segments, excluding pad interiors beyond trace endpoints and vertical via barrels. They do not measure delay.
+
 ## Review a layout
 
 ```sh
@@ -125,6 +151,6 @@ With optional KiCad CLI 10.0.9 on PATH, run `mise run interop`. The suite uses t
 
 ## Limits
 
-Dimensions up to 500 mm, 512 nets, 256 footprint definitions with up to 128 terminals each, 512 placements, 4096 copper features including individual track segments, 512 KiB per UTF-8 input, 8192 source lines and 4096 bytes per line. Only regular files are accepted. Rule checks stop with an error above 524,288 sweep comparisons or 32,768 nearby pairs. Reports count every failure and show the first 64.
+Dimensions up to 500 mm, 512 nets, 256 footprint definitions with up to 128 terminals each, 512 placements, 2048 nodes, 512 length constraints, 4096 copper features including individual track segments, 512 KiB per UTF-8 input, 8192 source lines and 4096 bytes per line. Only regular files are accepted. Rule checks stop with an error above 524,288 sweep comparisons or 32,768 nearby pairs. Reports count every failure and show the first 64.
 
 [Release notes](docs/releases)
