@@ -34,3 +34,6 @@ run = "python3 tools/routing.py"
 
 [tasks.paths]
 run = "python3 tools/pathfinding.py"
+
+[tasks.weaving]
+run = "python3 tools/weaving.py"
