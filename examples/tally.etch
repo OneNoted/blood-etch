@@ -1,0 +1,42 @@
+board Tally 56 30
+rules 0.25 0.5 0.2 0.3 0.15
+
+mount H1 3 3 2.2 5
+mount H2 53 3 2.2 5
+mount H3 3 27 2.2 5
+mount H4 53 27 2.2 5
+
+net NORTH
+net EAST
+net SOUTH
+net WEST
+net COMMON
+
+footprint Row5
+body -6.35 -1.27 6.35 1.27 0.4
+hole 1 -5.08 0 1.8 1
+hole 2 -2.54 0 1.8 1
+hole 3 0 0 1.8 1
+hole 4 2.54 0 1.8 1
+hole 5 5.08 0 1.8 1
+end
+
+footprint Contact
+body -3 -3.2 3 3.2 0.5
+hole 1 0 -3 1.8 1
+hole 2 0 3 1.8 1
+end
+
+place SW1 Contact NO F 10 12 0 NORTH COMMON
+place SW2 Contact NO F 22 12 0 EAST COMMON
+place SW3 Contact NO F 34 12 0 SOUTH COMMON
+place SW4 Contact NO F 46 12 0 WEST COMMON
+place J1 Row5 Header F 28 24.5 0 NORTH EAST SOUTH WEST COMMON
+
+route B 0.6 SW1.2 SW2.2 SW3.2 SW4.2
+route B 0.6 J1.5 yx SW3.2
+
+route F 0.4 SW1.1 14,13 14,17 diag J1.1
+route F 0.4 SW2.1 diag J1.2
+route F 0.4 SW3.1 diag J1.3
+route F 0.4 SW4.1 42,13 42,17 36.5,22.5 32.54,22.5 J1.4
