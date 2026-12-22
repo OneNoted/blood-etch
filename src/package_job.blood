@@ -65,13 +65,17 @@ fn package_job(name: str, files: Vec<PlotFile>) -> std.bytes.Bytes fails { Inval
     bytes
 }
 
-fn pack_command(path: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, Findings, std.sys.IoError } {
+fn pack_command(path: str, compare: bool) -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, Findings, std.sys.IoError } {
     let target = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
     if (std.sys.Env.arg(4) ?? "") != "" { fail Invalid { why: usage() } }
     let board = parse_board(read_text(path)?)?
     let schedule = optional_schedule(std.sys.Env.arg(3) ?? "")?
     let files = production_files(board, schedule)?
     let archive = package_job(board.name, files)?
+    if compare {
+        recheck_file(target, files, archive.view_of())?
+        return "$target matches the checked job (${archive.len()} bytes)"
+    }
     save_bytes(target, archive.view_of())?
     "Wrote $target (${archive.len()} bytes)\n${job_table(files)}"
 }
