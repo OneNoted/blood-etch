@@ -84,10 +84,14 @@ fn scan_report(grid: Matrix, pressed: u64) -> str fails { Findings } {
     text
 }
 
-fn scan_command(path: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, Findings, std.sys.IoError } {
+fn scan_command(path: str, action: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, Findings, std.sys.IoError } {
     let recipe = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
     let grid = read_matrix(read_text(recipe)?)?
     verify_matrix(parse_board(read_text(path)?)?, grid)?
+    if action == "ghosts" {
+        if (std.sys.Env.arg(3) ?? "") != "" { fail Invalid { why: usage() } }
+        return ghost_table(grid)?
+    }
     let labels: Vec<str> = []
     for i: u64 in 3..40 {
         let key = std.sys.Env.arg(i) ?? break
