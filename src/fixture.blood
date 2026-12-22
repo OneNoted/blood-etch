@@ -70,8 +70,7 @@ fn fixture_table(board: Board, fixture: Fixture) -> str {
     for i: u64 in 0..fixture.contacts.len() {
         let site = fixture.contacts[i]
         let pad = board.copper[fixture.features[i]]
-        let x = site.at.x
-        if site.face == 2 { x = board.width - site.at.x }
+        let x = viewed_point(board, site.face, site.at).x
         text.push("\n${i + 1}\t${pad.pin}\t${board.nets[pad.net]}\t${face_name(site.face)}\t${site.side}")
         text.push("\t${mm(site.at.x)}\t${mm(site.at.y)}\t${mm(x)}")
     }
