@@ -1,74 +1,5 @@
 namespace etch
 
-fn usage() -> str {
-    let text = "Etch | two-layer printed circuit workshop\n"
-    text.push("  decoder BOARD RECIPE SETTLE_MS GAP_MS OUT.mjs   export a live decoder after mise run kernel\n")
-    text.push("  filter BOARD RECIPE CAPTURE   replay debounced switch events\n")
-    text.push("  decode BOARD RECIPE ROWS   infer certain and possible key presses\n")
-    text.push("  lab BOARD RECIPE OUT.html   interactive scans after mise run kernel\n")
-    text.push("  vectors BOARD RECIPE   plan idle, solo and diode return checks\n")
-    text.push("  diagnose BOARD RECIPE SAMPLES   fit one fault and suggest another chord\n")
-    text.push("  explain BOARD RECIPE [--fault KIND TARGET] [KEY ...]   trace sensed lows\n")
-    text.push("  inject BOARD RECIPE FAULT TARGET [KEY ...]   simulate one matrix fault\n")
-    text.push("  ghosts BOARD RECIPE   enumerate three-contact return paths\n")
-    text.push("  scan BOARD RECIPE [KEY ...]   simulate active-low rows and report ghosts\n")
-    text.push("  keymap BOARD RECIPE   print switch and header assignments\n")
-    text.push("  overlay BOARD RECIPE OUT.svg   proof switch positions at full size\n")
-    text.push("  matrix RECIPE OUT.etch   build and check a routed keypad\n")
-    text.push("  matrix-wires RECIPE OUT.wires   map key positions to switch and diode terminals\n")
-    text.push("  info BOARD   inspect dimensions, rules and feature counts\n")
-    text.push("  legend BOARD OUT.svg front|back   proof silkscreen artwork\n")
-    text.push("  template BOARD OUT.svg front|back   print a full-scale mounting guide\n")
-    text.push("  mounts BOARD  list unplated drill and hardware sizes\n")
-    text.push("  bodies BOARD  report declared body and courtyard bounds\n")
-    text.push("  positions BOARD OUT.csv [smd|all]   write placement coordinates in mm\n")
-    text.push("  bom BOARD    group parts by footprint and value\n")
-    text.push("  parts BOARD  list component origins and pad bounds\n")
-    text.push("  jigmap BOARD FILE.jig F|B OUT.svg [PINOUT.wires]   print probe centers\n")
-    text.push("  bench BOARD FILE.jig OUT.html [PINOUT.wires]   record bare-board observations offline\n")
-    text.push("  pending BOARD FILE.jig OBSERVATIONS [PINOUT.wires]   plan remaining comparisons\n")
-    text.push("  grade BOARD FILE.jig OBSERVATIONS [PINOUT.wires]   check recorded outcomes\n")
-    text.push("  sequence BOARD FILE.jig [PINOUT.wires]   schedule lead pairs and expected states\n")
-    text.push("  fixture BOARD FILE.jig [PINOUT.wires]   assign one probe per terminal\n")
-    text.push("  access BOARD F|B TIP ERROR   list bare-board probe sites\n")
-    text.push("  pins BOARD   list terminal geometry, offsets and nets\n")
-    text.push("  lengths BOARD   measure planar copper centerlines by net and face\n")
-    text.push("  margins BOARD WINDOW   locate tight tracks and gaps within a clearance window\n")
-    text.push("  classes BOARD   inspect effective copper rules by net\n")
-    text.push("  nets BOARD   list per-net pads, vias and segments as TSV\n")
-    text.push("  check BOARD [PINOUT.wires]   check rules, continuity and assignments\n")
-    text.push("  edit BOARD SCRIPT [OUT.etch|-] [PINOUT.wires]   preview or save a placement revision\n")
-    text.push("  rip BOARD OUT.etch NET ...   remove routing from selected nets\n")
-    text.push("  weave BOARD WIDTH PITCH OUT.etch [nets|reverse|short|long|best]   connect all pins\n")
-    text.push("  path BOARD F|B|both WIDTH PITCH FROM TO [OUT.etch]   route one pin pair\n")
-    text.push("  airwires BOARD   list a shortest tree of missing pin connections\n")
-    text.push("  islands BOARD   group connected features and list pins\n")
-    text.push("  rules BOARD  check dimensions, spacing and shorts\n")
-    text.push("  project BOARD OUT.kicad_pro   export rules beside OUT.kicad_pcb\n")
-    text.push("  ruledeck BOARD OUT.kicad_dru   enforce class track widths in KiCad\n")
-    text.push("  adopt BOARD FILE.kicad_pcb OUT.etch [PINOUT.wires]   transfer edited routes\n")
-    text.push("  match BOARD FILE.kicad_pcb   compare pad geometry and assignments\n")
-    text.push("  traces FILE.kicad_pcb   print tracks and through vias as Etch statements\n")
-    text.push("  kicad BOARD OUT.kicad_pcb [draft|checked]   write an editable layout\n")
-    text.push("  recheck BOARD INPUT.zip [PINOUT.wires]   compare an Etch ZIP byte for byte\n")
-    text.push("  pack BOARD OUT.zip [PINOUT.wires]   bundle a checked fabrication job\n")
-    text.push("  job BOARD [PINOUT.wires]   preview checked layer sizes and checksums\n")
-    text.push("  plot BOARD LAYER FILE   write checked X2 Gerber or combined metric drill\n")
-    text.push("  audit BOARD STEM [PINOUT.wires]   check the KiCad fabrication set\n")
-    text.push("  compare BOARD LAYER FILE   check geometry and attributes against source\n")
-    text.push("  expect BOARD LAYER [tools|objects]   project fabrication features\n")
-    text.push("  drill FILE [tools|objects]   inspect absolute metric Excellon hits\n")
-    text.push("  gerber FILE [tools|objects]   inspect metric Gerber artwork\n")
-    text.push("  paste BOARD OUT.svg front|back   inspect paste apertures\n")
-    text.push("  assembly BOARD OUT.svg front|back   print a mounting guide\n")
-    text.push("  studio BOARD OUT.html [PINOUT.wires]   plan placements offline after mise run kernel\n")
-    text.push("  viewer BOARD OUT.html [PINOUT.wires]   explore routes and findings offline\n")
-    text.push("  scene BOARD OUT.json [PINOUT.wires]   write inspection geometry in microns\n")
-    text.push("  svg BOARD OUT.svg [both|front|back|ratsnest]   draw a new board proof\n")
-    text.push("Use millimeters with up to three decimal places. Try examples/bridge.etch")
-    text
-}
-
 fn read_text(path: str) -> str needs { std.sys.Fs } fails { Invalid, std.sys.IoError } {
     let meta = std.sys.Fs.stat(path)?
     if !(meta.kind is .File) || meta.len > 524288 { fail Invalid { why: "expected a regular file up to 512 KiB" } }
@@ -94,8 +25,27 @@ fn save_bytes(output: str, bytes: [u8]) needs { std.sys.Fs } fails { std.sys.IoE
 
 fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid, std.sys.IoError } {
     let action = std.sys.Env.arg(0) ?? ""
-    if action == "--help" || action == "-h" { return usage() }
-    let path = std.sys.Env.arg(1) ?? fail Invalid { why: usage() }
+    if help_flag(action) || action == "help" {
+        if (std.sys.Env.arg(2) ?? "") != "" { fail Invalid { why: "Expected help TOPIC|COMMAND|all" } }
+        return help_text(std.sys.Env.arg(1) ?? "")?
+    }
+    if action == "" { fail Invalid { why: usage() } }
+    let hint = command_hint(action)?
+    let path = std.sys.Env.arg(1) ?? fail Invalid { why: hint }
+    if help_flag(path) { return help_text(action)? }
+    for i: u64 in 1..516 {
+        let arg = std.sys.Env.arg(i) ?? break
+        if arg == "" || i == 515 { fail Invalid { why: hint } }
+    }
+    try {
+        execute(action, path)?
+    } catch { Invalid { why } => {
+        if why == usage() { fail Invalid { why: hint } }
+        fail Invalid { why }
+    } }
+}
+
+fn execute(action: str, path: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid, std.sys.IoError } {
     if action == "decoder" { return decoder_command(path)? }
     if action == "decode" || action == "filter" { return decode_command(path, action)? }
     if action == "lab" { return lab_command(path)? }

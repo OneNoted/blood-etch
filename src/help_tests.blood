@@ -1,0 +1,33 @@
+namespace etch
+
+test "help index includes every action exactly once with topic and syntax" {
+    let topics = manual()
+    let names: Map<str, str> = Map.new()
+    let index = help_index(topics)
+    for topic in topics {
+        assert index.contains(topic.name)
+        assert topic.demo.contains("mise run") && topic.commands.len() > 0
+        for c in topic.commands {
+            assert c.summary.len > 0 && c.syntax.len > 0 && index.contains(c.name)
+            assert !names.contains_key(c.name)
+            names.insert(c.name, topic.name)
+        }
+    }
+    assert names.len() >= 60
+}
+
+test "individual command help excludes unrelated commands and links topic example" {
+    let text = try { help_text("path")? } catch { _ => "" }
+    assert text.contains("path BOARD F|B|both WIDTH PITCH FROM TO")
+    assert text.contains("routing") && text.contains("examples/slalom.etch")
+    assert !text.contains("decoder BOARD")
+    let full = try { help_text("all")? } catch { _ => "" }
+    assert full.contains("decoder BOARD") && full.contains("path BOARD") && full.contains("edit BOARD")
+}
+
+test "topic help and invalid command hints are available before any board is loaded" {
+    let text = try { help_text("probing")? } catch { _ => "" }
+    assert text.contains("fixture BOARD") && text.contains("bench BOARD") && !text.contains("plot BOARD")
+    let bad = try { help_text("none")? } catch { Invalid { why } => why }
+    assert bad.contains("Unknown") && bad.contains("help")
+}
