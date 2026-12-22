@@ -1,0 +1,135 @@
+namespace etch
+
+struct Plotter {
+    art: Artwork = Artwork { format: "Gerber" },
+    attrs: Attributes = Attributes {},
+    tool: str = "",
+    decimals: u64 = 0,
+    metric: bool = false,
+    linear: bool = false,
+    positioned: bool = false,
+    done: bool = false,
+    point: Nano = Nano {}
+}
+
+fn extended(mut plot: Plotter, command: str) fails { Invalid } {
+    if command.starts_with("T") {
+        gerber_attribute(mut plot.art, mut plot.attrs, command)?
+    } else if command == "MOMM" {
+        if plot.metric { fail Invalid { why: "duplicate unit command" } }
+        plot.metric = true
+    } else if command == "FSLAX46Y46" || command == "FSLAX45Y45" {
+        if plot.decimals != 0 { fail Invalid { why: "duplicate coordinate format" } }
+        plot.decimals = 6
+        if command == "FSLAX45Y45" { plot.decimals = 5 }
+    } else if command.starts_with("ADD") {
+        if !plot.metric { fail Invalid { why: "declare metric units before tools" } }
+        let tool = gerber_tool(command, plot.attrs.role)?
+        declare_tool(mut plot.art, tool)?
+    } else if command != "LPD" {
+        fail Invalid { why: "unsupported extended Gerber command" }
+    }
+}
+
+fn plot_point(plot: Plotter, fields: str) -> Nano fails { Invalid } {
+    let p = plot.point
+    let i: u64 = 0
+    let x = false
+    let y = false
+    if fields.starts_with("X") {
+        i = 1
+        while i < fields.len && fields[i] != 89 { i += 1 }
+        p.x = coordinate_nm(fields[1..i], plot.decimals)?
+        x = true
+    }
+    if i < fields.len && fields[i] == 89 {
+        p.y = coordinate_nm(fields[i + 1..fields.len], plot.decimals)?
+        y = true
+    }
+    if !x && !y { fail Invalid { why: "expected Gerber coordinates" } }
+    if !plot.positioned && (!x || !y) { fail Invalid { why: "initial position needs both axes" } }
+    p
+}
+
+fn operation(mut plot: Plotter, command: str, line: u64) fails { Invalid } {
+    if command.len < 5 { fail Invalid { why: "incomplete plot operation" } }
+    let cut = command.len - 3
+    let op = command[cut..command.len]
+    let stop = plot_point(plot, command[0..cut])?
+    if op != "D02" {
+        let index = tool_index(plot.art, plot.tool)?
+        let kind = "flash"
+        let start = stop
+        if op == "D01" {
+            if !plot.positioned || !plot.linear { fail Invalid { why: "draw needs G01 and a current point" } }
+            if plot.art.tools[index].form != "C" { fail Invalid { why: "draw needs a circular aperture" } }
+            kind = "draw"
+            start = plot.point
+        } else if op != "D03" { fail Invalid { why: "unsupported plot operation" } }
+        let component = plot.attrs.component
+        if plot.attrs.pin_ref != "" {
+            if component != "" && component != plot.attrs.pin_ref {
+                fail Invalid { why: "component and pin attributes disagree" }
+            }
+            component = plot.attrs.pin_ref
+        }
+        let mark = Mark {
+            kind, start, stop, tool: index, line, net: plot.attrs.net,
+            component, pin: plot.attrs.pin
+        }
+        add_mark(mut plot.art, mark)?
+    }
+    plot.point = stop
+    plot.positioned = true
+}
+
+fn plot_command(mut plot: Plotter, command: str, parameter: bool, line: u64) fails { Invalid } {
+    if plot.done { fail Invalid { why: "command after M02" } }
+    if parameter { extended(mut plot, command)?; return }
+    if command.starts_with("G04") { return }
+    if !plot.metric || plot.decimals == 0 { fail Invalid { why: "expected absolute 4.5 or 4.6 format and metric units" } }
+    if command == "G01" { plot.linear = true }
+    else if command == "M02" { plot.done = true }
+    else if command.starts_with("D") {
+        let key = tool_code("D", command[1..command.len])?
+        let _ = tool_index(plot.art, key)?
+        plot.tool = key
+    } else if command.starts_with("X") || command.starts_with("Y") {
+        operation(mut plot, command, line)?
+    } else { fail Invalid { why: "unsupported Gerber command" } }
+}
+
+fn gerber(text: str) -> Artwork fails { Invalid } {
+    if text.len > 524288 { fail Invalid { why: "Gerber exceeds 512 KiB" } }
+    let plot = Plotter {}
+    let i: u64 = 0
+    let line: u64 = 1
+    let count: u64 = 0
+    while i < text.len {
+        let c = text[i]
+        if c == 10 { line += 1; i += 1; continue }
+        if c == 13 || c == 32 || c == 9 { i += 1; continue }
+        let parameter = c == 37
+        if parameter { i += 1 }
+        let start = i
+        while i < text.len && text[i] != 42 {
+            if text[i] < 32 || text[i] > 126 || text[i] == 37 || i - start >= 4096 {
+                fail Invalid { why: "line $line: invalid character or overlong command" }
+            }
+            i += 1
+        }
+        if i == text.len || start == i { fail Invalid { why: "line $line: missing command or terminator" } }
+        let command = text[start..i]
+        i += 1
+        if parameter {
+            if i == text.len || text[i] != 37 { fail Invalid { why: "line $line: expected closing percent" } }
+            i += 1
+        }
+        count += 1
+        if count > 32768 { fail Invalid { why: "more than 32768 Gerber commands" } }
+        try { plot_command(mut plot, command, parameter, line)? }
+            catch { Invalid { why } => fail Invalid { why: "line $line: $why" } }
+    }
+    if !plot.done { fail Invalid { why: "missing Gerber M02" } }
+    plot.art
+}

@@ -1,0 +1,65 @@
+namespace etch
+
+fn plot_fixture() -> str {
+    "%FSLAX46Y46*%\n%MOMM*%\n%ADD10C,0.250001*%\nG01*D10*\n"
+}
+
+fn plot_error(text: str, reason: str) -> bool {
+    try { let _ = gerber(text)?; false } catch { Invalid { why } => why.contains(reason) }
+}
+
+test "Gerber linear plotting preserves modal coordinates, line numbers and aperture precision" {
+    let source = "${plot_fixture()}X2000000Y-125000D02*\r\nX5000000D01*Y+600000D01*\nM02*"
+    let ok = try {
+        let art = gerber(source)?
+        art.draws == 2 && art.tools[0].width == 250001 && art.marks[0].line == 6 &&
+        art.marks[0].stop.y == 0 - 125000 && art.marks[1].stop.x == 5000000 &&
+        art.marks[1].start.y == 0 - 125000 && art.marks[1].stop.y == 600000
+    } catch { _ => false }
+    assert ok
+}
+
+test "tool attributes freeze on declaration and object attributes clear independently" {
+    let source = "%TF.FileFunction,Copper,L2,Bot*%%TF.FilePolarity,Positive*%\n%FSLAX45Y45*%%MOMM*%"
+    source.push("%TA.AperFunction,SMDPad,CuDef*%%ADD10R,1.4X0.8*%%TD*%%ADD11O,0.5X1*%")
+    source.push("D10*%TO.C,R1*%%TO.P,R1,1*%%TO.N,A*%X123456Y-22D03*%TD.P*%X234567D03*")
+    source.push("%TD*%D11*X1Y2D03*M02*")
+    let ok = try {
+        let art = gerber(source)?
+        art.purpose == "Copper,L2,Bot" && art.polarity == "Positive" && art.tools[0].role == "SMDPad,CuDef" &&
+        art.tools[1].role == "" && art.tools[1].form == "O" && art.tools[0].height == 800000 &&
+        art.marks[0].start.x == 1234560 && art.marks[0].pin == "1" &&
+        art.marks[1].component == "R1" && art.marks[1].pin == "" && art.marks[1].net == "A" &&
+        art.marks[2].net == "" && art.marks[2].component == ""
+    } catch { _ => false }
+    assert ok
+}
+
+test "unsupported regions, polarity, units or tool macros are explicit errors" {
+    let head = plot_fixture()
+    assert plot_error("${head}G36*M02*", "unsupported")
+    assert plot_error("${head}%LPC*%M02*", "unsupported")
+    assert plot_error("%MOIN*%M02*", "unsupported")
+    assert plot_error("${head}%AMBLOCK*%M02*", "unsupported")
+    assert plot_error("${head}%ADD12C,1X0.2*%M02*", "solid")
+}
+
+test "require initialized state and report command location" {
+    let head = plot_fixture()
+    assert plot_error("${head}D99*M02*", "line 5: undefined")
+    assert plot_error("${head}X1Y2D01*M02*", "current point")
+    assert plot_error("${head}Y1D03*M02*", "both axes")
+    assert plot_error("${head}%ADD10C,1*%M02*", "duplicate tool")
+    assert plot_error("${head}%TO.P,J1,1*%%TO.C,J2*%X1Y1D03*M02*", "disagree")
+    assert plot_error("%FSLAX46Y46*%%MOMM*%X1Y2D03*M02*", "before tool")
+}
+
+test "truncated and overlong command streams fail closed" {
+    let head = plot_fixture()
+    assert plot_error("${head}X1Y1D03*", "missing Gerber M02")
+    assert plot_error("${head}M02*D10*", "after M02")
+    assert plot_error("${head}M02", "terminator")
+    assert plot_error("${head}%TO.N,ABC*", "closing percent")
+    assert plot_error("${head}X12345678901Y0D03*M02*", "field length")
+    assert plot_error("${head}X1Y2D03*\tX2\nD03*", "invalid character")
+}
