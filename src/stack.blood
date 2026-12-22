@@ -22,11 +22,24 @@ fn layer_stack() -> Vec<Film> {
     ]
 }
 
+fn extended_stack(include_legend: bool) -> Vec<Film> {
+    let stack = layer_stack()
+    if include_legend {
+        stack.push(Film { name: "F.SilkS", suffix: "-F_Silkscreen.gto", kind: "legend", layer: 1u8, purpose: "Legend,Top" })
+        stack.push(Film { name: "B.SilkS", suffix: "-B_Silkscreen.gbo", kind: "legend", layer: 2u8, purpose: "Legend,Bot" })
+    }
+    stack
+}
+
+fn production_stack(board: Board) -> Vec<Film> {
+    extended_stack(board.ink_count > 0)
+}
+
 fn film_by_name(name: str) -> Film fails { Invalid } {
-    for film in layer_stack() {
+    for film in extended_stack(true) {
         if film.name == name { return film }
     }
-    fail Invalid { why: "expected F.Cu, B.Cu, F.Mask, B.Mask, F.Paste, B.Paste, Edge.Cuts or drill" }
+    fail Invalid { why: "expected F.Cu, B.Cu, F.Mask, B.Mask, F.Paste, B.Paste, F.SilkS, B.SilkS, Edge.Cuts or drill" }
 }
 
 fn includes_item(film: Film, item: Copper) -> bool {

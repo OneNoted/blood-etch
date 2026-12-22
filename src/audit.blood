@@ -46,9 +46,8 @@ fn audit_set(board: Board, stem: str) -> str needs { std.sys.Fs } fails { Findin
     if stem.len == 0 || stem[stem.len - 1] == 47 {
         fail Invalid { why: "expected a file stem including the design basename" }
     }
-    if board.ink_count > 0 { fail Invalid { why: "legend output requires silkscreen layers" } }
     let audit = Audit {}
-    for layer in layer_stack() { audit_file(mut audit, board, layer, stem) }
+    for layer in production_stack(board) { audit_file(mut audit, board, layer, stem) }
     audit_result(board.name, audit)?
 }
 

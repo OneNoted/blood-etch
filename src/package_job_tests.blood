@@ -12,7 +12,7 @@ test "directory points to every local header and agrees on byte counts" {
     let ok = try {
         let board = transition_board()?
         let files = production_files(board, Schedule {})?
-        let archive = package_job(board.name, files)?
+        let archive = package_job(board, files)?
         let raw = archive.view_of()
         let end = raw.len - 22
         let valid = zip_number(raw, end) == 0x06054b50u64
@@ -36,7 +36,7 @@ test "only verified names in the complete stack can enter the job" {
         let board = transition_board()?
         let files = production_files(board, Schedule {})?
         files[3].name = "wrong.gts"
-        let _ = package_job(board.name, files)?
+        let _ = package_job(board, files)?
         false
     } catch { Invalid { why } => why.contains("unexpected file"), _ => false }
     assert ok

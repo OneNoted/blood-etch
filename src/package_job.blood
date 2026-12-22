@@ -44,9 +44,10 @@ fn close_directory(mut bytes: std.bytes.Bytes, count: u64, start: u64) {
     bytes.push_u16_le(0u16)
 }
 
-fn package_job(name: str, files: Vec<PlotFile>) -> std.bytes.Bytes fails { Invalid } {
+fn package_job(board: Board, files: Vec<PlotFile>) -> std.bytes.Bytes fails { Invalid } {
+    let name = board.name
     token(name)?
-    let layers = layer_stack()
+    let layers = production_stack(board)
     if layers.len() != files.len() { fail Invalid { why: "incomplete fabrication job" } }
     let bytes = std.bytes.Bytes.new()
     let offsets: Vec<u64> = []
@@ -71,7 +72,7 @@ fn pack_command(path: str, compare: bool) -> str needs { std.sys.Fs, std.sys.Env
     let board = parse_board(read_text(path)?)?
     let schedule = optional_schedule(std.sys.Env.arg(3) ?? "")?
     let files = production_files(board, schedule)?
-    let archive = package_job(board.name, files)?
+    let archive = package_job(board, files)?
     if compare {
         recheck_file(target, files, archive.view_of())?
         return "$target matches the checked job (${archive.len()} bytes)"

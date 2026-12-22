@@ -1,0 +1,32 @@
+namespace etch
+
+test "legend layers use each exact stroke without electrical attributes" {
+    let ok = try {
+        let board = parse_board(lettering_example())?
+        let front = project_layer(board, "F.SilkS")?
+        let back = project_layer(board, "B.SilkS")?
+        let text = checked_plot(back)?
+        front.draws + back.draws == board.ink_count && front.flashes == 0 &&
+        back.draws == 2 && back.tools[0].width == 200000 && back.marks[0].line == 3 &&
+        text.contains("Legend,Bot") && !text.contains("TO.N") &&
+        text.contains("X2000000Y-3000000D02*\nX5000000Y-6000000D01*")
+    } catch { _ => false }
+    assert ok
+}
+
+test "KiCad uses board graphics with correct faces and stroke widths" {
+    let text = try { pcb_file(parse_board(lettering_example())?, "draft")? } catch { _ => "" }
+    assert text.contains("(gr_line (start 2 3) (end 5 6) (stroke (width 0.2) (type default)) (layer \"B.SilkS\"))")
+    assert text.contains("(width 0.15) (type default)) (layer \"F.SilkS\"))")
+}
+
+test "one marked side extends a job by a pair of silk layers" {
+    let ok = try {
+        let board = parse_board("${hop_source()}label F 10 2 0 0.2 0.15 HI")?
+        let files = production_files(board, Schedule {})?
+        let archive = package_job(board, files)?
+        files.len() == 10 && files[8].name == "pcb-Hop-F_Silkscreen.gto" &&
+        files[8].objects == 6 && files[9].objects == 0 && archive.len() > 0
+    } catch { _ => false }
+    assert ok
+}
