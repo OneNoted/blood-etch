@@ -94,6 +94,23 @@ A jig file starts with `fixture NAME F|B|both TIP ERROR PITCH`. The name must ma
 
 The search covers discrete sites only. It stops at 128 pads, 64 exclusions, 4,096 branches or one million bore or pitch comparisons. No solution means the given menu could not meet these constraints. An exhausted budget is inconclusive. The model omits components, moving mechanics, individual spring tolerances, material and contact behavior. The optional `mise run fixtures` uses KiCad CLI, rsvg-convert and Poppler.
 
+## Record bare-board observations
+
+```sh
+mise run run -- sequence examples/lantern.etch examples/lantern.jig examples/lantern.wires
+mise run run -- bench examples/lantern.etch examples/lantern.jig bench.html examples/lantern.wires
+mise run run -- pending examples/lantern.etch examples/lantern.jig examples/lantern.readings
+mise run run -- grade examples/lantern.etch examples/lantern.jig examples/lantern.readings
+```
+
+Open `bench.html` locally. Record observed states using J and A, move with the arrow keys, clear mistakes, save and resume the downloaded sheet. Bench requires the trusted `bench/` assets when exporting. It hides expected outcomes and only resumes files using its scheduled pairs. Save before closing and check the download. There is no automatic storage or instrument interface.
+
+For hand-written logs, begin with `observe NAME` and enter one `join REF.PIN REF.PIN` or `apart REF.PIN REF.PIN` per observed pair. Use consistent binary criteria on an unpowered, unpopulated board and keep each board revision, fixture and specimen separate. Files check board name and pad identifiers only. Probe numbers follow the current fixture.
+
+The supplied synthetic log is intentionally incomplete. Expect exit 1 with 112 unresolved pairs. `grade` accepts alternative pairs, propagates joins and tests separation between connected groups. It returns 0 only for a complete match, 1 for a mismatch or incomplete observations and 2 for invalid logs, including inconsistent evidence. Mismatches count terminal pairs, including inferred pairs. `pending` plans a minimum completion assuming all remaining tests agree with the design. Both `pending` and `sequence` include expected outcomes. Keep those distinct from readings.
+
+Run `mise run evidence` for an independent graph check and `mise run bench` for a Chromium download and resume test.
+
 ## Letter an indicator board
 
 ```sh
