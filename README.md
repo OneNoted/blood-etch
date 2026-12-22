@@ -39,6 +39,34 @@ track NET F|B WIDTH X Y X Y ...
 
 Begin with one rectangular board. Optionally state minimum copper separation, edge clearance, track width, hole diameter and radial annular ring before the first copper. Defaults are `0.2 0.5 0.2 0.3 0.15`. Declare each case-sensitive net before use. Names, references and pin numbers allow ASCII letters, digits, `+`, `-` and `_` up to 40 characters. A through pad has a unique pin name. A via has no pin. Each joins front to back. Track points form a continuous polyline with round ends. Every step must be horizontal, vertical or diagonal at 45 degrees.
 
+## Reuse a footprint
+
+[Axis](examples/axis.etch) uses a four-way header on opposite faces.
+
+```text
+footprint Row4
+body -5.08 -1.27 5.08 1.27 0.25
+hole 1 -3.81 0 1.8 1
+hole 2 -1.27 0 1.8 1
+hole 3 1.27 0 1.8 1
+hole 4 3.81 0 1.8 1
+end
+
+place J1 Row4 Header F 5 10 90 P CLK DATA GND
+place J2 Row4 Header B 29 10 270 P CLK DATA GND
+```
+
+`hole PIN X Y DIAMETER DRILL` accepts signed local coordinates. Optional `body LEFT TOP RIGHT BOTTOM MARGIN` describes a rectangle in the same frame. `place REF FOOTPRINT VALUE F|B X Y ANGLE NET ...` binds pins in declaration order. The underside reflects local X before a clockwise rotation of 0, 90, 180 or 270 degrees. Finally the origin moves to X,Y on the board. Reference and value use the same alphabet as net names. Keep loose pads and placements on separate references.
+
+```sh
+mise run run -- bom examples/axis.etch
+mise run run -- bodies examples/axis.etch
+mise run run -- assembly examples/axis.etch axis.svg back
+mise run placements
+```
+
+A declared body enables a courtyard around the union of body and pad bounds with the requested margin. Etch checks containment and same-face courtyard overlap. Parts with no body skip these tests. The assembly guide shows the selected face, all visible plated holes, a red ring at each first declared pin and dotted courtyards. The optional KiCad test exercises all eight mounting transforms. Use `bom` for quantities by pattern and value. Tables are tab-separated text. Import reference fields as plain text in spreadsheet software.
+
 ## Review a layout
 
 ```sh
@@ -50,7 +78,7 @@ mise run oracle
 
 `rules` checks edge clearance to the rectangular outline, drill diameter, radial annular ring, width, shorts and minimum spacing. GAP applies between different nets on a common layer and between any two drill edges. An exact minimum passes. `check` also requires at least one net, two named pads per net, a single connected island per net, connected track ends and a single-layer connection on each face of every via. `islands` prints each physically connected same-net group.
 
-Connectivity uses positive overlap of copper shapes on a shared face. Through connections act as solid disks. The model omits material removed from holes, solder mask, tolerances, component bodies and electrical behavior. These are layout studies for low-voltage hobby use. No example has been verified on hardware.
+Connectivity uses positive overlap of copper shapes on a shared face. Through connections act as solid disks. The model omits material removed from holes, solder mask, tolerances, three-dimensional part shapes and electrical behavior. These are layout studies for low-voltage hobby use. No example has been verified on hardware.
 
 `mise run oracle` uses Python rational geometry to check 11,040 feature pairs and exercises SVG parsing and CLI failures. Etch returns 0 on success, 1 for rule violations, 2 for invalid input or exceeded budgets, 3 for file errors.
 
@@ -64,14 +92,14 @@ mise run run -- kicad examples/detour.etch detour.kicad_pcb checked
 mise run run -- project examples/detour.etch detour.kicad_pro
 ```
 
-Detour crosses two signals using a pair of vias. The [wiring schedule](examples/detour.wires) lists one net and its two or more pins per line. Supply this optional independent file to `check` to flag wrong, missing or extra assignments. Keep a single occurrence of each net and pin. The table from `pins` gives absolute and local positions in millimeters, `parts` gives pad bounds. The first declared pad per reference anchors the footprint.
+Detour crosses two signals using a pair of vias. The [wiring schedule](examples/detour.wires) lists one net and its two or more pins per line. Supply this optional independent file to `check` to flag wrong, missing or extra assignments. Keep a single occurrence of each net and pin. The table from `pins` gives absolute and local positions in millimeters, `parts` gives pad bounds. A placement supplies the anchor for reusable parts. For loose pads the first declared pad per reference anchors the footprint.
 
-`kicad` defaults to `draft` for work in progress. `checked` requires a passing Etch check on the layout alone. Both modes write an editable [KiCad board](https://dev-docs.kicad.org/en/file-formats/sexpr-pcb/) with embedded [footprints](https://dev-docs.kicad.org/en/file-formats/sexpr-intro/), 1.6 mm nominal thickness and reference text on F.Fab. Use the same stem for the companion project to load the design rules. Schematic, manufacturing stackup, courtyard and 3D models are outside this exchange.
+`kicad` defaults to `draft` for work in progress. `checked` requires a passing Etch check on the layout alone. Both modes write an editable [KiCad board](https://dev-docs.kicad.org/en/file-formats/sexpr-pcb/) with embedded [footprints](https://dev-docs.kicad.org/en/file-formats/sexpr-intro/), 1.6 mm nominal thickness and reference text on F.Fab. Use the same stem for the companion project to load the design rules. Schematic, manufacturing stackup and 3D models are outside this exchange.
 
 With optional KiCad CLI 10.0.9 on PATH, run `mise run interop`. The suite uses temporary configuration directories, checks both exported boards with KiCad DRC, compares physical statistics and IPC-D-356 probe data, then verifies rejection cases. Open and inspect exports before relying on them.
 
 ## Limits
 
-Dimensions up to 500 mm, 512 nets, 4096 copper features including individual track segments, 512 KiB per UTF-8 input, 8192 source lines and 4096 bytes per line. Only regular files are accepted. Rule checks stop with an error above 524,288 sweep comparisons or 32,768 nearby pairs. Reports count every failure and show the first 64.
+Dimensions up to 500 mm, 512 nets, 256 footprint definitions with up to 128 terminals each, 512 placements, 4096 copper features including individual track segments, 512 KiB per UTF-8 input, 8192 source lines and 4096 bytes per line. Only regular files are accepted. Rule checks stop with an error above 524,288 sweep comparisons or 32,768 nearby pairs. Reports count every failure and show the first 64.
 
 [Release notes](docs/releases)
