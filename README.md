@@ -198,6 +198,23 @@ Inventories give tool shape, sizes and usage. `objects` reports source lines and
 * The Excellon profile requires M48, METRIC, decimal tool sizes and XY fields, G90, G05 and M30. Drill routes, slots, inch units and suppressed decimal points are unsupported.
 * Use printable ASCII, at most 512 KiB per file, 4096 bytes per command or drill line, 32,768 commands or lines, 512 tools and 8192 objects. These readers cover a restricted exchange profile and do not certify files. `mise run fabrication` compares both KiCad plot precisions and combined and separate drills.
 
+## Audit a KiCad job
+
+Run `mise run run -- compare examples/fab/testpoint.etch F.Cu examples/fab/testpoint.gbr` for a standalone comparison. `expect BOARD LAYER [tools|objects]` lists the source projection. Supported layers are `F.Cu`, `B.Cu`, `F.Mask`, `B.Mask`, `F.Paste`, `B.Paste`, `Edge.Cuts` and `drill`.
+
+For a complete check, start in the repository root with a fresh output directory and KiCad CLI on PATH. The CLI writes to the selected directory, so choose an unused job name.
+
+```sh
+mkdir lantern-job
+mise run run -- kicad examples/lantern.etch lantern-job/lantern.kicad_pcb checked
+mise run run -- project examples/lantern.etch lantern-job/lantern.kicad_pro
+kicad-cli pcb export gerbers --layers F.Cu,B.Cu,F.Mask,B.Mask,F.Paste,B.Paste,Edge.Cuts -o lantern-job lantern-job/lantern.kicad_pcb
+kicad-cli pcb export drill -o lantern-job lantern-job/lantern.kicad_pcb
+mise run run -- audit examples/lantern.etch lantern-job/lantern examples/lantern.wires
+```
+
+Keep the default absolute origin, X2 and net attributes, Protel extensions and combined decimal metric drill output. The stem is the path through the common basename. All eight files must match, even if a layer is empty. The comparison counts exact drawing operations and relevant attributes while ignoring record order, tool numbers and stroke direction. Splitting one stroke or dropping attributes changes the result. Unused tools and unrelated files, including legends and job manifests, are outside this check. `mise run audit` exercises the real export flow with three layouts and six simultaneous discrepancies.
+
 ## Limits
 
 Dimensions up to 500 mm, 512 nets, 256 footprint definitions with up to 128 terminals each, 512 placements, 2048 nodes, 512 length constraints, 4096 copper features including individual track segments, 512 KiB per UTF-8 input, 8192 source lines and 4096 bytes per line. Only regular files are accepted. Rule checks stop with an error above 524,288 sweep comparisons or 32,768 nearby pairs. Reports count every failure and show the first 64.
