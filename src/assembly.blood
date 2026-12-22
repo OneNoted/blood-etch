@@ -15,6 +15,7 @@ fn check_assembly(board: Board, mut report: Report) {
     for part in components(board) {
         if !part.housing.present { continue }
         let bounds = courtyard(part)
+        check_fasteners(board, part, bounds, mut report)
         let first = part.pads[0].feature
         if extends_past(board, bounds) {
             raise_issue(mut report, Issue {

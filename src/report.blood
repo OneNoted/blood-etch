@@ -5,7 +5,8 @@ struct Findings { text: str }
 struct Issue {
     code: str,
     why: str,
-    features: Vec<u64> = []
+    features: Vec<u64> = [],
+    mounts: Vec<u64> = []
 }
 
 struct Report {

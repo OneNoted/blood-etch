@@ -1,0 +1,65 @@
+namespace etch
+
+fn mount_limits(board: Board, index: u64, mut report: Report) {
+    let m = board.mounts[index]
+    let name = "line ${m.line} ${m.ref}"
+    if m.hole < board.rules.drill {
+        raise_issue(mut report, Issue {
+            code: "mount-drill", why: "$name drill below ${mm(board.rules.drill)} mm", mounts: [index]
+        })
+    }
+    let rim = larger(m.head, m.hole + 2 * board.rules.edge)
+    let dx = smaller(m.center.x, board.width - m.center.x)
+    let dy = smaller(m.center.y, board.height - m.center.y)
+    if 2 * smaller(dx, dy) < rim {
+        raise_issue(mut report, Issue {
+            code: "mount-edge", why: "$name needs ${half_mm(rim)} mm from center to edge", mounts: [index]
+        })
+    }
+    for i: u64 in 0..index {
+        let other = board.mounts[i]
+        let d = 4 * points_squared(m.center, other.center)
+        if d < squared(m.hole + other.hole + 2 * board.rules.gap) {
+            raise_issue(mut report, Issue {
+                code: "web", why: "$name too close to drill ${other.ref}", mounts: [i, index]
+            })
+        }
+        if d < squared(m.head + other.head) {
+            raise_issue(mut report, Issue {
+                code: "hardware", why: "$name overlaps hardware ${other.ref}", mounts: [i, index]
+            })
+        }
+    }
+}
+
+fn inside_relief(center: Point, width: i64, item: Copper) -> bool {
+    point_core16(center, item) < 4 * squared(width + diameter(item))
+}
+
+fn check_mounts(board: Board, mut report: Report) {
+    if board.mounts.len() == 0 { return }
+    for i: u64 in 0..board.mounts.len() {
+        mount_limits(board, i, mut report)
+        let m = board.mounts[i]
+        let width = relief_diameter(board, m)
+        for j: u64 in 0..board.copper.len() {
+            if !inside_relief(m.center, width, board.copper[j]) { continue }
+            raise_issue(mut report, Issue {
+                code: "mount", why: "copper inside ${mm(width)} mm exclusion around ${m.ref} on line ${m.line}",
+                mounts: [i], features: [j]
+            })
+        }
+    }
+}
+
+fn check_fasteners(board: Board, part: Component, yard: Bounds, mut report: Report) {
+    for i: u64 in 0..board.mounts.len() {
+        let m = board.mounts[i]
+        if box_point4(yard, twice(m.center)) < 4 * squared(m.head) {
+            raise_issue(mut report, Issue {
+                code: "mount-yard", why: "${part.ref} courtyard conflicts with ${m.ref} on line ${m.line}",
+                mounts: [i], features: [part.pads[0].feature]
+            })
+        }
+    }
+}

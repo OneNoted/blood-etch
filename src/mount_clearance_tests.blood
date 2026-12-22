@@ -1,0 +1,40 @@
+namespace etch
+
+fn mount_review(extra: str) -> str {
+    let source = "board Test 20 20\nnet N\nmount M1 10 10 2 4\n$extra"
+    try {
+        let board = parse_board(source)?
+        diagnostic(board, rules_report(board)?)
+    } catch { _ => "invalid" }
+}
+
+test "exact tangency clears raised hardware on both faces" {
+    for layer in ["F", "B"] {
+        let ok = mount_review("track N $layer 0.4 4 7.8 16 7.8")
+        let clash = mount_review("track N $layer 0.4 4 7.801 16 7.801")
+        assert ok.contains("0 violations")
+        assert clash.contains("[mount]") && clash.contains("M1") && clash.contains("line 4")
+    }
+}
+
+test "distinguish hardware overlaps from inadequate drill spacing" {
+    assert mount_review("mount M2 14 10 2 4").contains("0 violations")
+    assert mount_review("mount M2 13.999 10 2 4").contains("[hardware]")
+    assert mount_review("mount M2 12.1 10 2 2").contains("[web]")
+    assert mount_review("mount M2 0.8 0.8 1 1").contains("[mount-edge]")
+    assert mount_review("mount M2 2 1 0.1 1").contains("[mount-drill]")
+}
+
+test "narrow hardware still leaves the specified edge clearance around the hole" {
+    let source = "mount M2 3 2 2 2\n"
+    assert mount_review("${source}pad P.1 N 5 2 1 0.4").contains("0 violations")
+    assert mount_review("${source}pad P.1 N 4.999 2 1 0.4").contains("[mount]")
+}
+
+test "rectangle corners follow the exclusion circle and a rotated body has its own check" {
+    let source = "footprint A\nland 1 0 0 2 2 rect\nend\n"
+    assert mount_review("${source}place X A One B 12.2 12.6 0 N").contains("0 violations")
+    assert mount_review("${source}place X A One B 12.2 12.599 0 N").contains("[mount]")
+    let large = "footprint B\nbody -4 -1 4 1 0.5\nland 1 0 0 2 2 oval\nend\nplace J B Part B 10 15 90 N"
+    assert mount_review(large).contains("[mount-yard]")
+}
