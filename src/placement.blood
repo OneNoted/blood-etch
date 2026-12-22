@@ -28,7 +28,7 @@ fn place_part(mut board: Board, f: Vec<str>, line: u64) fails { Invalid } {
     let ref = f[1]
     token(ref)?
     token(f[3])?
-    if board.refs.contains_key(ref) { fail Invalid { why: "reference $ref already in use" } }
+    if board.refs.contains_key(ref) || board.hardware.contains_key(ref) { fail Invalid { why: "reference $ref already in use" } }
     let pattern = board.patterns.get(f[2]) ?? fail Invalid { why: "unknown footprint ${f[2]}" }
     let count = pattern.terminals.len()
     if f.len() != 8 + count { fail Invalid { why: "${f[2]} needs $count net assignments" } }

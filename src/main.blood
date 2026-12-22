@@ -3,6 +3,7 @@ namespace etch
 fn usage() -> str {
     let text = "Etch | two-layer printed circuit workshop\n"
     text.push("  info BOARD   inspect dimensions, rules and feature counts\n")
+    text.push("  mounts BOARD  list unplated drill and hardware sizes\n")
     text.push("  bodies BOARD  report declared body and courtyard bounds\n")
     text.push("  positions BOARD OUT.csv [smd|all]   write placement coordinates in mm\n")
     text.push("  bom BOARD    group parts by footprint and value\n")
@@ -139,6 +140,7 @@ fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid
     if action == "airwires" { return wire_table(board)? }
     if action == "islands" { return island_table(board)? }
     if action == "rules" { return result_text(board, rules_report(board)?)? }
+    if action == "mounts" { return mount_table(board) }
     if action == "info" { return summary(board) }
     if action == "lengths" { return length_table(board) }
     if action == "nets" { return net_table(board) }

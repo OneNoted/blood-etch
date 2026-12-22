@@ -20,6 +20,7 @@ fn summary(board: Board) -> str {
     let out = "${board.name}   ${mm(board.width)} x ${mm(board.height)} mm   two copper layers"
     out.push("\n${board.nets.len()} nets, ${total.pins} pads, ${total.vias} vias")
     out.push("\nTrack segments   ${total.front} front, ${total.back} back")
+    if board.mounts.len() != 0 { out.push("\n${board.mounts.len()} mounting holes") }
     let rule = board.rules
     out.push("\nMinimums (mm)    gap ${mm(rule.gap)}  edge ${mm(rule.edge)}  track ${mm(rule.track)}")
     out.push("  drill ${mm(rule.drill)}  ring ${mm(rule.ring)}")

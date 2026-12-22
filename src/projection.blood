@@ -66,6 +66,7 @@ fn plot_profile(board: Board, mut art: Artwork) fails { Invalid } {
 }
 
 fn projection(board: Board, film: Film) -> Artwork fails { Invalid } {
+    if board.mounts.len() != 0 { fail Invalid { why: "cannot project unplated mounts yet" } }
     let art = Artwork { format: "Gerber", purpose: film.purpose, polarity: film.polarity }
     if film.kind == "profile" { plot_profile(board, mut art)?; return art }
     if film.kind == "drill" { art.format = "Excellon" }

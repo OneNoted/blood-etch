@@ -64,6 +64,8 @@ fn board_line(mut board: Board, f: Vec<str>, line: u64) fails { Invalid } {
         if board.nets.len() >= 512 { fail Invalid { why: "more than 512 nets" } }
         board.signals.insert(f[1], board.nets.len())
         board.nets.push(f[1])
+    } else if op == "mount" {
+        read_mount(mut board, f, line)?
     } else if op == "pad" || op == "via" {
         drilled(mut board, f, line)?
     } else if op == "place" {

@@ -1,0 +1,39 @@
+namespace etch
+
+struct Mount {
+    ref: str,
+    center: Point,
+    hole: i64,
+    head: i64,
+    line: u64
+}
+
+fn read_mount(mut board: Board, fields: Vec<str>, line: u64) fails { Invalid } {
+    if fields.len() != 6 { fail Invalid { why: "expected mount REF X Y DRILL HEAD" } }
+    if board.mounts.len() >= 64 { fail Invalid { why: "more than 64 mounting holes" } }
+    let ref = fields[1]
+    token(ref)?
+    if board.refs.contains_key(ref) || board.hardware.contains_key(ref) {
+        fail Invalid { why: "reference $ref already in use" }
+    }
+    let center = point(fields, 2)?
+    let hole = positive(fields[4])?
+    let head = positive(fields[5])?
+    if !inside(board, center) { fail Invalid { why: "mounting center outside board outline" } }
+    if head < hole { fail Invalid { why: "hardware diameter smaller than hole" } }
+    board.hardware.insert(ref, board.mounts.len())
+    board.mounts.push(Mount { ref, center, hole, head, line })
+}
+
+fn relief_diameter(board: Board, mount: Mount) -> i64 {
+    larger(mount.head, mount.hole + 2 * larger(board.rules.edge, board.rules.gap))
+}
+
+fn mount_table(board: Board) -> str {
+    let text = "ref\tx_mm\ty_mm\tnpth_mm\thardware_mm\tcopper_exclusion_mm\tline"
+    for m in board.mounts {
+        text.push("\n${m.ref}\t${mm(m.center.x)}\t${mm(m.center.y)}\t${mm(m.hole)}\t${mm(m.head)}")
+        text.push("\t${mm(relief_diameter(board, m))}\t${m.line}")
+    }
+    text
+}
