@@ -18,6 +18,7 @@ fn usage() -> str {
     text.push("  rules BOARD  check dimensions, spacing and shorts\n")
     text.push("  project BOARD OUT.kicad_pro   export rules beside OUT.kicad_pcb\n")
     text.push("  kicad BOARD OUT.kicad_pcb [draft|checked]   write an editable layout\n")
+    text.push("  drill FILE [tools|objects]   inspect absolute metric Excellon hits\n")
     text.push("  gerber FILE [tools|objects]   inspect metric Gerber artwork\n")
     text.push("  paste BOARD OUT.svg front|back   inspect paste apertures\n")
     text.push("  assembly BOARD OUT.svg front|back   print a mounting guide\n")
@@ -49,13 +50,10 @@ fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid
     let action = std.sys.Env.arg(0) ?? ""
     if action == "--help" || action == "-h" { return usage() }
     let path = std.sys.Env.arg(1) ?? fail Invalid { why: usage() }
-    if action == "gerber" {
+    if action == "gerber" || action == "drill" {
         let mode = std.sys.Env.arg(2) ?? "tools"
         if (std.sys.Env.arg(3) ?? "") != "" { fail Invalid { why: usage() } }
-        let art = gerber(read_text(path)?)?
-        if mode == "objects" { return object_table(art) }
-        if mode == "tools" { return art_summary(art) }
-        fail Invalid { why: "expected tools or objects" }
+        return inspect_artwork(action, read_text(path)?, mode)?
     }
     if action == "weave" { return weave_command(path)? }
     if action == "path" { return path_command(path)? }

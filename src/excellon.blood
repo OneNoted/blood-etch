@@ -1,0 +1,102 @@
+namespace etch
+
+struct DrillReader {
+    art: Artwork = Artwork { format: "Excellon" },
+    attrs: Attributes = Attributes {},
+    tool: str = "",
+    started: bool = false,
+    metric: bool = false,
+    body: bool = false,
+    absolute: bool = false,
+    drilling: bool = false,
+    ended: bool = false
+}
+
+fn declare_drill(mut reader: DrillReader, text: str) fails { Invalid } {
+    if !reader.metric { fail Invalid { why: "declare METRIC before the tool list" } }
+    let parts = text[1..text.len].split("C")
+    if parts.len() != 2 || !parts[1].contains(".") {
+        fail Invalid { why: "expected a decimal drill diameter" }
+    }
+    let code = tool_code("T", parts[0])?
+    let size = tool_size(parts[1])?
+    let bit = Aperture { code, form: "C", width: size, height: size, role: reader.attrs.role }
+    declare_tool(mut reader.art, bit)?
+    reader.attrs.role = ""
+}
+
+fn hit_position(text: str) -> Nano fails { Invalid } {
+    let parts = text[1..text.len].split("Y")
+    if parts.len() != 2 || !parts[0].contains(".") || !parts[1].contains(".") {
+        fail Invalid { why: "expected decimal X and Y coordinates" }
+    }
+    Nano { x: metric_nm(parts[0])?, y: metric_nm(parts[1])? }
+}
+
+fn drill_header(mut reader: DrillReader, text: str) fails { Invalid } {
+    if text == "METRIC" && !reader.metric { reader.metric = true; return }
+    if text == "FMAT,2" && !reader.metric { return }
+    if text.starts_with("T") { declare_drill(mut reader, text)?; return }
+    if text == "%" && reader.metric { reader.body = true; return }
+    fail Invalid { why: "expected metric decimal header, tool declaration or %" }
+}
+
+fn drill_line(mut reader: DrillReader, text: str, line: u64) fails { Invalid } {
+    if reader.ended { fail Invalid { why: "unexpected content after M30" } }
+    if !reader.started {
+        if text != "M48" { fail Invalid { why: "expected M48" } }
+        reader.started = true
+        return
+    }
+    if text.starts_with(";") {
+        if text.starts_with("; #@! ") {
+            let attribute = text[6..text.len]
+            gerber_attribute(mut reader.art, mut reader.attrs, attribute)?
+        }
+        return
+    }
+    if !reader.body { drill_header(mut reader, text)?; return }
+    if text == "G90" { reader.absolute = true; return }
+    if text == "G05" { reader.drilling = true; return }
+    if !reader.absolute || !reader.drilling { fail Invalid { why: "expected G90 and G05" } }
+    if text == "M30" { reader.ended = true; return }
+    if text.starts_with("T") {
+        let code = tool_code("T", text[1..text.len])?
+        let _ = tool_index(reader.art, code)?
+        reader.tool = code
+        return
+    }
+    if !text.starts_with("X") || text.contains("G") {
+        fail Invalid { why: "only round drill hits are supported" }
+    }
+    let p = hit_position(text)?
+    let tool = tool_index(reader.art, reader.tool)?
+    add_mark(mut reader.art, Mark { kind: "hit", start: p, stop: p, tool, line })?
+}
+
+fn excellon(text: str) -> Artwork fails { Invalid } {
+    if text.len > 524288 { fail Invalid { why: "drill file exceeds 512 KiB" } }
+    let lines = text.split("\n")
+    if lines.len() > 32769 { fail Invalid { why: "too many drill lines" } }
+    let reader = DrillReader {}
+    for i: u64 in 0..lines.len() {
+        let line = i + 1
+        let record = lines[i].trim()
+        if record.len == 0 { continue }
+        if record.len > 4096 { fail Invalid { why: "line $line: drill record exceeds 4096 bytes" } }
+        for j: u64 in 0..record.len {
+            if record[j] < 32 || record[j] > 126 { fail Invalid { why: "line $line: expected printable ASCII" } }
+        }
+        try { drill_line(mut reader, record, line)? }
+            catch { Invalid { why } => fail Invalid { why: "line $line: $why" } }
+    }
+    if !reader.ended { fail Invalid { why: "missing drill M30" } }
+    reader.art
+}
+
+fn inspect_artwork(action: str, source: str, mode: str) -> str fails { Invalid } {
+    let art = if action == "drill" { excellon(source)? } else { gerber(source)? }
+    if mode == "objects" { return object_table(art) }
+    if mode == "tools" { return art_summary(art) }
+    fail Invalid { why: "expected tools or objects" }
+}
