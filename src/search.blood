@@ -6,52 +6,56 @@ struct Solution {
     effort: Effort
 }
 
-fn recover_steps(grid: Grid, queue: Frontier, run: RunSpec) -> Vec<Copper> fails { Invalid } {
-    let reverse: Vec<Point> = []
-    let current = grid.target
-    while true {
-        let p = grid_point(grid, current)
+fn recover_steps(space: Space, queue: Frontier, destination: u64) -> Vec<Copper> fails { Invalid } {
+    let reverse: Vec<Copper> = []
+    let current = destination
+    let run = space.run
+    while queue.visits[current].from != current {
+        let previous = queue.visits[current].from
+        let a = grid_point(space.grid, previous % space.grid.count)
+        let b = grid_point(space.grid, current % space.grid.count)
         let n = reverse.len()
-        if n >= 2 && orientation(reverse[n - 2], reverse[n - 1], p) == 0 {
-            reverse[n - 1] = p
-        } else { reverse.push(p) }
-        if reverse.len() > 513 { fail Invalid { why: "route exceeds 512 segments" } }
-        if current == grid.source { break }
-        current = queue.visits[current].from
+        run.layer = state_layer(space, current)
+        if same_point(a, b) {
+            reverse.push(routing_via(space.vias, run.net, a))
+        } else if n > 0 && reverse[n - 1].kind == "track" && orientation(a, b, reverse[n - 1].b) == 0 {
+            reverse[n - 1].a = a
+        } else {
+            reverse.push(segment(run, a, b))
+        }
+        if reverse.len() > 512 { fail Invalid { why: "route exceeds 512 features" } }
+        current = previous
     }
     let steps: Vec<Copper> = []
-    let index = reverse.len() - 1
+    let index = reverse.len()
     while index > 0 {
-        steps.push(segment(run, reverse[index], reverse[index - 1]))
         index -= 1
+        steps.push(reverse[index])
     }
     steps
 }
 
-fn planar_path(board: Board, start: Point, end: Point, run: RunSpec, pitch: i64) -> Solution fails { Invalid } {
-    if same_point(start, end) { fail Invalid { why: "identical path endpoints" } }
-    let grid = routing_grid(board, start, end, run.width, pitch)?
-    let tiles = obstacle_tiles(board, grid, run.width)?
-    let queue = new_frontier(grid.count)
+fn search_path(board: Board, start: Anchor, end: Anchor, run: RunSpec, pitch: i64) -> Solution fails { Invalid } {
+    if same_point(start.at, end.at) && common_face(start.layers, end.layers) {
+        fail Invalid { why: "identical path endpoints" }
+    }
+    let grid = routing_grid(board, start.at, end.at, run.width, pitch)?
+    let width = run.width
+    if run.layer == 3 { width = larger(width, board.vias.width) }
+    let tiles = obstacle_tiles(board, grid, width)?
+    let space = Space { grid, tiles, run, destination: end, vias: board.vias }
+    let queue = initial_frontier(space, start)
     let effort = Effort {}
-    enqueue(mut queue, grid.source, grid.source, 0, octile(start, end))
     while queue.queued > 0 {
         let current = settle(mut queue)
-        let distance = queue.visits[current].cost
-        if current == grid.target {
-            return Solution { steps: recover_steps(grid, queue, run)?, cost: distance, effort }
+        if current % grid.count == grid.target && common_face(state_layer(space, current), end.layers) {
+            let steps = recover_steps(space, queue, current)?
+            return Solution { steps, cost: queue.visits[current].cost, effort }
         }
         effort.expanded += 1
         if effort.expanded > 32768 { fail Invalid { why: "route search exceeds 32768 expansions" } }
-        let a = grid_point(grid, current)
-        for next in grid_steps(grid, current) {
-            let b = grid_point(grid, next)
-            let cost = distance + octile(a, b)
-            if !can_improve(queue.visits[next], cost) { continue }
-            let trace = segment(run, a, b)
-            if !clear_trace(board, tiles, current, trace, mut effort)? { continue }
-            enqueue(mut queue, next, current, cost, octile(b, end))
-        }
+        converge_on_face(board, space, mut queue, current, mut effort)?
+        if run.layer == 3 { explore_via(board, space, mut queue, current, mut effort)? }
     }
-    fail Invalid { why: "no path on ${face_name(run.layer)} at ${mm(pitch)} mm pitch" }
+    fail Invalid { why: "no path on ${copper_faces(run.layer)} at ${mm(pitch)} mm pitch" }
 }

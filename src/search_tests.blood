@@ -20,6 +20,12 @@ test "priority queue supports decreases and reuses space without reopening settl
     assert queue.queued == 0
 }
 
+fn planar_path(board: Board, start: Point, end: Point, run: RunSpec, pitch: i64) -> Solution fails { Invalid } {
+    let a = Anchor { at: start, net: run.net, layers: run.layer }
+    let b = Anchor { at: end, net: run.net, layers: run.layer }
+    search_path(board, a, b, run, pitch)?
+}
+
 test "empty-board A star returns a compact octile path" {
     let ok = try {
         let b = Board { width: 20000, height: 10000 }

@@ -28,8 +28,13 @@ fn route_text(board: Board, steps: Vec<Copper>) -> str {
     let text = ""
     for item in steps {
         if text.len > 0 { text.push("\n") }
-        text.push("track ${board.nets[item.net]} ${face_name(item.layers)} ${mm(item.width)}")
-        text.push(" ${mm(item.a.x)} ${mm(item.a.y)} ${mm(item.b.x)} ${mm(item.b.y)}")
+        let net = board.nets[item.net]
+        if item.kind == "via" {
+            text.push("via $net ${mm(item.a.x)} ${mm(item.a.y)} ${mm(item.width)} ${mm(item.hole)}")
+        } else {
+            text.push("track $net ${face_name(item.layers)} ${mm(item.width)}")
+            text.push(" ${mm(item.a.x)} ${mm(item.a.y)} ${mm(item.b.x)} ${mm(item.b.y)}")
+        }
     }
     text
 }
@@ -52,7 +57,7 @@ fn solve_pair(board: Board, links: Links, request: Request) -> Solution fails { 
         fail Invalid { why: "terminals are already connected" }
     }
     let spec = RunSpec { net: a.net, layer: request.layer, width: request.width, line: 0 }
-    planar_path(board, a.at, b.at, spec, request.pitch)?
+    search_path(board, a, b, spec, request.pitch)?
 }
 
 fn solve_source(source: str, request: Request) -> Revision fails { Invalid, Findings } {
@@ -75,7 +80,7 @@ fn path_command(path: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Inva
     let start = std.sys.Env.arg(5) ?? fail Invalid { why: usage() }
     let end = std.sys.Env.arg(6) ?? fail Invalid { why: usage() }
     if (std.sys.Env.arg(8) ?? "") != "" { fail Invalid { why: usage() } }
-    let request = Request { layer: layer_id(face)?, width: positive(width)?, pitch: positive(pitch)?, start, end }
+    let request = Request { layer: routing_layer(face)?, width: positive(width)?, pitch: positive(pitch)?, start, end }
     let revision = solve_source(read_text(path)?, request)?
     let output = std.sys.Env.arg(7) ?? return revision.snippet
     save_text(output, revision.source)?
