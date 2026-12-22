@@ -6,7 +6,7 @@ import re
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_STORED, ZipFile
 
-from audit import production
+from audit import LAYERS, production
 from interop import Workshop
 from oracle import run
 
@@ -73,13 +73,15 @@ def drill(text):
 def verify(shop, name):
     source = Path("examples") / (name + ".etch")
     pinout = source.with_suffix(".wires")
-    stem = production(shop, source)
+    legend = name == "beacon"
+    layers = LAYERS + (",F.SilkS,B.SilkS" if legend else "")
+    stem = production(shop, source, layers=layers)
     archive = stem.with_suffix(".zip")
     preview = run(0, "job", source, pinout)
     result = run(0, "pack", source, archive, pinout)
     assert result.split("\n", 1)[1] == preview
     expected = list(csv.DictReader(preview.splitlines(), delimiter="\t"))
-    assert len(expected) == 8
+    assert len(expected) == (10 if legend else 8)
     board = source.read_text().split()[1]
     with ZipFile(archive) as job:
         assert job.testzip() is None
@@ -117,13 +119,13 @@ def verify(shop, name):
             assert reason in run(1, "recheck", source, mutation)
     run(3, "pack", source, again)
     assert again.read_bytes() == blob
-    print(f"{board}: all eight stored members agree with independent KiCad plots")
+    print(f"{board}: all {len(expected)} stored members agree with independent KiCad plots")
 
 
 if __name__ == "__main__":
     with TemporaryDirectory() as work:
         shop = Workshop(work)
-        for design in ["lantern", "keys", "tally"]:
+        for design in ["lantern", "keys", "tally", "beacon"]:
             verify(shop, design)
         target = shop.path / "unchecked.zip"
         run(1, "pack", "examples/loom.etch", target)

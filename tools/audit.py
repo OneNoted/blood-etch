@@ -8,9 +8,9 @@ from oracle import run
 LAYERS = "F.Cu,B.Cu,F.Mask,B.Mask,F.Paste,B.Paste,Edge.Cuts"
 
 
-def production(shop, source, precision="6"):
+def production(shop, source, precision="6", layers=LAYERS):
     board = shop.export(source)
-    shop.cli("pcb", "export", "gerbers", "--layers", LAYERS, "--precision", precision, "-o", shop.path, board)
+    shop.cli("pcb", "export", "gerbers", "--layers", layers, "--precision", precision, "-o", shop.path, board)
     shop.cli("pcb", "export", "drill", "-o", shop.path, board)
     return board.with_suffix("")
 

@@ -23,9 +23,11 @@ def roundtrip(shop, name):
         assert run(0, "pins", dest) == run(0, "pins", design)
     drc = shop.drc(pcb)
     assert drc["unconnected_items"] == drc["violations"] == []
-    shop.cli("pcb", "export", "gerbers", "--layers", LAYERS, "-o", shop.path, pcb)
+    layers = LAYERS + (",F.SilkS,B.SilkS" if name == "beacon" else "")
+    shop.cli("pcb", "export", "gerbers", "--layers", layers, "-o", shop.path, pcb)
     shop.cli("pcb", "export", "drill", "-o", shop.path, pcb)
-    assert "8/8 files match" in run(0, "audit", dest, pcb.with_suffix(""), pins)
+    count = len(layers.split(",")) + 1
+    assert f"{count}/{count} files match" in run(0, "audit", dest, pcb.with_suffix(""), pins)
     print(f"{name} routes match after Etch export, KiCad save and reimport")
     return pcb
 
@@ -64,6 +66,6 @@ def edits(shop, pcb):
 if __name__ == "__main__":
     with TemporaryDirectory() as work:
         shop = Workshop(work)
-        for name in ["keys", "lantern", "tally", "bridge", "axis"]:
+        for name in ["keys", "lantern", "tally", "bridge", "beacon", "axis"]:
             pcb = roundtrip(shop, name)
         edits(shop, pcb)
