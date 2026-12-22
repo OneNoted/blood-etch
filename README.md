@@ -27,7 +27,7 @@ Select a pin to inspect its net, source line and connected copper. Search by pin
 
 Drag to pan and use the wheel or `+` and `-` to zoom. `F` fits the board. `1`, `2` and `3` show both layers, front and mirrored back. `A` and `P` toggle airwires and parts. Press `M` and pick two points to measure. Pads and vias snap to center unless Alt is held. Escape leaves measure mode or clears selection. Dimensions and cursor positions always use front coordinates. Free picks are approximate. Labels are positioned clear of their own pads where space permits, and may overlap neighboring parts.
 
-The `scene` command exports the same data as JSON. Coordinates are integer microns with the top-left origin. Net, copper and island indices start at zero. `routing` follows `nets` order. `islands` partitions `copper` by connectivity, and airwire endpoints and finding feature lists refer to copper indices. Source line numbers start at one. Only the first 64 findings have details. `mise run viewer` exercises HTML and JSON exports in a temporary Chromium profile with Node 26 and Chromium on PATH.
+The `scene` command exports the same data as JSON. Coordinates are integer microns with the top-left origin. Net, copper and island indices start at zero. `routing` and `classes` follow `nets` order. `islands` partitions `copper` by connectivity, and airwire endpoints and finding feature lists refer to copper indices. Source line numbers start at one. Only the first 64 findings have details. `mise run viewer` exercises HTML and JSON exports in a temporary Chromium profile with Node 26 and Chromium on PATH.
 
 ## Letter an indicator board
 
@@ -89,6 +89,31 @@ track NET F|B WIDTH X Y X Y ...
 ```
 
 Begin with one rectangular board. Optionally state minimum copper separation, edge clearance, track width, hole diameter and radial annular ring before the first copper. Defaults are `0.2 0.5 0.2 0.3 0.15`. Declare each case-sensitive net before use. Names, references and pin numbers allow ASCII letters, digits, `+`, `-` and `_` up to 40 characters. A through pad has a unique pin name. A via has no pin. Each joins front to back. Track points form a continuous polyline with round ends. Every step must be horizontal, vertical or diagonal at 45 degrees.
+
+## Set clearance and routing rules by net
+
+```text
+net GND
+net VIN
+class Supply 0.4 0.5 GND VIN
+router Supply 0.9 0.4 10
+```
+
+Write `class NAME GAP TRACK NET ...` after `rules` and the named nets, before copper. The two minima must meet or exceed the board defaults. Assign each net once at most. Up to 64 names are allowed, distinct ignoring case and excluding `Default`. Spell class references exactly. The larger gap of two nets applies to their copper on a shared face. Land sizes, edge clearance and drill webs retain board limits. These are geometric choices. They give no current rating.
+
+The optional `router CLASS VIA DRILL COST` replaces the board router policy for the class. This controls newly routed vias only. `weave` increases each requested width where needed. `path` requires the requested width to meet the net minimum.
+
+```sh
+mise run run -- classes examples/beacon.etch
+mise run run -- margins examples/beacon.etch 0.4
+mise run run -- kicad examples/beacon.etch beacon.kicad_pcb checked
+mise run run -- project examples/beacon.etch beacon.kicad_pro
+mise run run -- ruledeck examples/beacon.etch beacon.kicad_dru
+```
+
+`margins BOARD WINDOW` reports the narrowest track and the least clearance slack per net in millimeters, with source lines. Only pairs separated by at most their required gap plus WINDOW compete. Contacts take precedence. Dashes mark missing data. Measurements round down to microns and ties prefer earlier lines. This report is informational. Use `check` to enforce limits.
+
+Search a class name under Nets in the viewer or inspect `classes` in scene JSON. For KiCad keep all three exports together. The project carries clearance assignments and preferred sizes, and the [custom rules](https://docs.kicad.org/10.0/en/pcbnew/pcbnew.html) enforce class track minima. `mise run classes` checks assignments, routing and failing examples in KiCad CLI and compares margin measurements with Python.
 
 ## Reuse a footprint
 
