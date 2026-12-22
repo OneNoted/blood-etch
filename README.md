@@ -29,6 +29,21 @@ Drag to pan and use the wheel or `+` and `-` to zoom. `F` fits the board. `1`, `
 
 The `scene` command exports the same data as JSON. Coordinates are integer microns with the top-left origin. Net, copper and island indices start at zero. `routing` follows `nets` order. `islands` partitions `copper` by connectivity, and airwire endpoints and finding feature lists refer to copper indices. Source line numbers start at one. Only the first 64 findings have details. `mise run viewer` exercises HTML and JSON exports in a temporary Chromium profile with Node 26 and Chromium on PATH.
 
+## Fit a switch panel
+
+```sh
+mise run run -- check examples/tally.etch examples/tally.wires
+mise run run -- mounts examples/tally.etch
+mise run run -- viewer examples/tally.etch tally.html examples/tally.wires
+mise run run -- template examples/tally.etch mounting.svg front
+```
+
+[Tally](examples/tally.etch) is a four-contact panel with a common return. The example uses idealized two-pin contacts on 6 mm centers. Check actual component dimensions before use. `mount H1 3 3 2.2 5` places an unplated hole at (3, 3) with a 2.2 mm drill and 5 mm diameter reserved for hardware on **both** faces. Mount references share the component namespace. Up to 64 are allowed. The hole uses the minimum drill, web and edge rules. The hardware circle must stay on the board, clear courtyards and avoid other hardware. Etch excludes copper to the larger of that circle and the hole plus a radial clearance equal to the larger of the gap and edge minimums. A* routing observes that exclusion.
+
+The mounting template requires physical checks to pass. Select `front` or `back` and print at 100%. Verify the 20 mm scale bar. The table measures from the displayed top left, so back X equals board width minus front X. Larger boards may need oversize media. Check reference text on crowded layouts. The viewer keeps front coordinates in all views and snaps distance measurements to mounting centers.
+
+KiCad exports holes without pins, nets, BOM lines or placement entries. Drill files distinguish plated and non-plated tools. Hardware circles are fabrication graphics. Recheck hardware clearances after any changes in KiCad. `mise run mechanics` uses KiCad CLI, rsvg-convert, pdfinfo and pdftotext to verify the example and one deliberate collision.
+
 ## Try the signal crossover
 
 ```sh
