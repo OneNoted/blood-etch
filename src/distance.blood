@@ -42,27 +42,35 @@ fn to_segment4(p: Point, a: Point, b: Point) -> i64 {
     2 * squared(x + y)
 }
 
-fn axis_squared4(lhs: Copper, rhs: Copper) -> i64 {
-    let a = lhs.a
-    let b = lhs.b
-    let c = rhs.a
-    let d = rhs.b
-    if lhs.kind != "track" { return to_segment4(a, c, d) }
-    if rhs.kind != "track" { return to_segment4(c, a, b) }
+fn segment_squared4(a: Point, b: Point, c: Point, d: Point) -> i64 {
+    if a.x == b.x && a.y == b.y { return to_segment4(a, c, d) }
+    if c.x == d.x && c.y == d.y { return to_segment4(c, a, b) }
     if spans(a, b, c, d) && spans(c, d, a, b) { return 0 }
     let left = smaller(to_segment4(a, c, d), to_segment4(b, c, d))
     let right = smaller(to_segment4(c, a, b), to_segment4(d, a, b))
     smaller(left, right)
 }
 
-fn required4(lhs: Copper, rhs: Copper, gap: i64) -> i64 {
-    squared(lhs.width + rhs.width + 2 * gap)
+fn box_distance4(a: Bounds, b: Bounds) -> i64 {
+    let dx = larger(0, larger(a.left - b.right, b.left - a.right))
+    let dy = larger(0, larger(a.top - b.bottom, b.top - a.bottom))
+    4 * (squared(dx) + squared(dy))
 }
 
-fn under_gap(lhs: Copper, rhs: Copper, gap: i64) -> bool {
-    axis_squared4(lhs, rhs) < required4(lhs, rhs, gap)
+fn box_point4(box: Bounds, p: Point) -> i64 {
+    box_distance4(box, Bounds { left: p.x, right: p.x, top: p.y, bottom: p.y })
 }
 
-fn tangent_or_closer(lhs: Copper, rhs: Copper, gap: i64) -> bool {
-    axis_squared4(lhs, rhs) <= required4(lhs, rhs, gap)
+fn box_segment4(box: Bounds, a: Point, b: Point) -> i64 {
+    let near = box_point4(box, a)
+    if near == 0 || (a.x == b.x && a.y == b.y) { return near }
+    let far = box_point4(box, b)
+    if far == 0 { return 0 }
+    let nw = Point { x: box.left, y: box.top }
+    let ne = Point { x: box.right, y: box.top }
+    let sw = Point { x: box.left, y: box.bottom }
+    let se = Point { x: box.right, y: box.bottom }
+    let vertical = smaller(segment_squared4(a, b, nw, sw), segment_squared4(a, b, ne, se))
+    let horizontal = smaller(segment_squared4(a, b, nw, ne), segment_squared4(a, b, sw, se))
+    smaller(vertical, horizontal)
 }

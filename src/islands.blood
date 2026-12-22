@@ -34,9 +34,9 @@ fn join(mut links: Links, a: u64, b: u64) {
 
 fn record_contact(mut contact: Contact, subject: Copper, other: Copper) {
     if subject.kind == "track" {
-        let touching = required4(subject, other, 0)
-        if to_segment4(subject.a, other.a, other.b) < touching { contact.start = true }
-        if to_segment4(subject.b, other.a, other.b) < touching { contact.end = true }
+        let touching = required16(subject, other, 0)
+        if point_core16(subject.a, other) < touching { contact.start = true }
+        if point_core16(subject.b, other) < touching { contact.end = true }
     }
     if subject.kind == "via" {
         if other.layers == 1 { contact.front = true }
@@ -56,7 +56,7 @@ fn trace_links(board: Board, pairs: Vec<Neighbor>) -> Links {
         let j = pair.second
         let a = board.copper[i]
         let b = board.copper[j]
-        if a.net != b.net || pair.distance4 >= required4(a, b, 0) { continue }
+        if a.net != b.net || !positive_overlap(a, b, pair.distance16) { continue }
         join(mut links, i, j)
         record_contact(mut links.contacts[i], a, b)
         record_contact(mut links.contacts[j], b, a)

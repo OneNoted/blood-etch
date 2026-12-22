@@ -8,11 +8,12 @@ copy struct Bounds {
 }
 
 fn envelope(item: Copper) -> Bounds {
+    let height = physical_height(item)
     Bounds {
         left: 2 * smaller(item.a.x, item.b.x) - item.width,
         right: 2 * larger(item.a.x, item.b.x) + item.width,
-        top: 2 * smaller(item.a.y, item.b.y) - item.width,
-        bottom: 2 * larger(item.a.y, item.b.y) + item.width
+        top: 2 * smaller(item.a.y, item.b.y) - height,
+        bottom: 2 * larger(item.a.y, item.b.y) + height
     }
 }
 

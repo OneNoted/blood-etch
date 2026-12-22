@@ -1,0 +1,74 @@
+namespace etch
+
+copy struct Axis {
+    a: Point,
+    b: Point
+}
+
+fn physical_height(c: Copper) -> i64 {
+    if c.height == 0 { return c.width }
+    c.height
+}
+
+fn diameter(c: Copper) -> i64 {
+    if c.shape == "rect" { return 0 }
+    smaller(c.width, physical_height(c))
+}
+
+fn twice(p: Point) -> Point {
+    Point { x: 2 * p.x, y: 2 * p.y }
+}
+
+fn core_axis(c: Copper) -> Axis {
+    let a = twice(c.a)
+    let b = twice(c.b)
+    if c.shape == "oval" {
+        let d = diameter(c)
+        let dx = c.width - d
+        let dy = c.height - d
+        a.x -= dx
+        b.x += dx
+        a.y -= dy
+        b.y += dy
+    }
+    Axis { a, b }
+}
+
+fn point_core16(p: Point, c: Copper) -> i64 {
+    if c.shape == "rect" { return box_point4(envelope(c), twice(p)) }
+    let axis = core_axis(c)
+    to_segment4(twice(p), axis.a, axis.b)
+}
+
+fn core_squared16(lhs: Copper, rhs: Copper) -> i64 {
+    if lhs.shape == "rect" && rhs.shape == "rect" {
+        return box_distance4(envelope(lhs), envelope(rhs))
+    }
+    if lhs.shape == "rect" {
+        let line = core_axis(rhs)
+        return box_segment4(envelope(lhs), line.a, line.b)
+    }
+    let first = core_axis(lhs)
+    if rhs.shape == "rect" { return box_segment4(envelope(rhs), first.a, first.b) }
+    let second = core_axis(rhs)
+    segment_squared4(first.a, first.b, second.a, second.b)
+}
+
+fn required16(lhs: Copper, rhs: Copper, gap: i64) -> i64 {
+    4 * squared(diameter(lhs) + diameter(rhs) + 2 * gap)
+}
+
+fn positive_overlap(lhs: Copper, rhs: Copper, distance16: i64) -> bool {
+    if lhs.shape == "rect" && rhs.shape == "rect" { return overlaps(envelope(lhs), envelope(rhs)) }
+    distance16 < required16(lhs, rhs, 0)
+}
+
+fn under_gap(lhs: Copper, rhs: Copper, gap: i64) -> bool {
+    let distance = core_squared16(lhs, rhs)
+    if gap == 0 { return positive_overlap(lhs, rhs, distance) }
+    distance < required16(lhs, rhs, gap)
+}
+
+fn tangent_or_closer(lhs: Copper, rhs: Copper, gap: i64) -> bool {
+    core_squared16(lhs, rhs) <= required16(lhs, rhs, gap)
+}

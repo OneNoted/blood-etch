@@ -12,7 +12,7 @@ copy struct Span {
 copy struct Neighbor {
     first: u64,
     second: u64,
-    distance4: i64
+    distance16: i64
 }
 
 fn sort_spans(spans: Vec<Span>) -> Vec<Span> {
@@ -90,9 +90,9 @@ fn neighbors(board: Board, gap: i64) -> Vec<Neighbor> fails { Invalid } {
             if candidates > 32768 { fail Invalid { why: "more than 32768 nearby copper pairs" } }
             let lhs = board.copper[a.index]
             let rhs = board.copper[b.index]
-            let distance4 = axis_squared4(lhs, rhs)
-            if distance4 <= required4(lhs, rhs, gap) {
-                pairs.push(Neighbor { first: a.index, second: b.index, distance4 })
+            let distance16 = core_squared16(lhs, rhs)
+            if distance16 <= required16(lhs, rhs, gap) {
+                pairs.push(Neighbor { first: a.index, second: b.index, distance16 })
             }
         }
     }

@@ -16,6 +16,8 @@ struct Copper {
     a: Point,
     b: Point,
     width: i64,
+    height: i64 = 0,
+    shape: str = "circle",
     hole: i64 = 0,
     line: u64
 }
