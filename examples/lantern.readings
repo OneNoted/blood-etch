@@ -1,0 +1,6 @@
+observe Lantern
+join R2.1 D2.A
+join D2.K D3.K
+join J1.4 D1.K
+apart D3.K R2.1
+apart R3.2 R1.2

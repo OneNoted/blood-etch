@@ -86,3 +86,6 @@ run = "python3 tools/fixtures.py"
 
 [tasks.bench]
 run = "node tools/bench.mjs"
+
+[tasks.evidence]
+run = "python3 tools/evidence.py"
