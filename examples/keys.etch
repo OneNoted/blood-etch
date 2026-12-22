@@ -1,0 +1,58 @@
+board Keys 52 51
+rules 0.25 0.5 0.2 0.3 0.15
+
+net R1
+net R2
+net R3
+net C1
+net C2
+net C3
+
+footprint Row3
+body -3.81 -1.27 3.81 1.27 0.25
+hole 1 -2.54 0 1.8 1
+hole 2 0 0 1.8 1
+hole 3 2.54 0 1.8 1
+end
+
+footprint Button
+body -3 -3 3 3 0.5
+hole 1 -3.25 -2.25 1.8 1
+hole 2 3.25 -2.25 1.8 1
+hole 3 -3.25 2.25 1.8 1
+hole 4 3.25 2.25 1.8 1
+end
+
+place J1 Row3 Rows F 4 28 90 R1 R2 R3
+place J2 Row3 Cols F 28 4 0 C1 C2 C3
+
+place SW1 Button NO F 14 14 0 R1 C1 R1 C1
+place SW2 Button NO F 28 14 0 R1 C2 R1 C2
+place SW3 Button NO F 42 14 0 R1 C3 R1 C3
+place SW4 Button NO F 14 28 0 R2 C1 R2 C1
+place SW5 Button NO F 28 28 0 R2 C2 R2 C2
+place SW6 Button NO F 42 28 0 R2 C3 R2 C3
+place SW7 Button NO F 14 42 0 R3 C1 R3 C1
+place SW8 Button NO F 28 42 0 R3 C2 R3 C2
+place SW9 Button NO F 42 42 0 R3 C3 R3 C3
+
+node A R1 F 10.75 9
+node B R1 F 24.75 9
+node C R2 F 10.75 23
+node D R2 F 24.75 23
+node E R3 F 10.75 37
+node F R3 F 24.75 37
+
+route F 0.35 J1.1 yx @A @B xy SW3.1 SW3.3
+route F 0.35 @A SW1.1 SW1.3
+route F 0.35 @B SW2.1 SW2.3
+route F 0.35 J1.2 6,26 6,23 @C @D xy SW6.1 SW6.3
+route F 0.35 @C SW4.1 SW4.3
+route F 0.35 @D SW5.1 SW5.3
+route F 0.35 J1.3 6,32.54 6,37 @E @F xy SW9.1 SW9.3
+route F 0.35 @E SW7.1 SW7.3
+route F 0.35 @F SW8.1 SW8.3
+
+route B 0.35 J2.1 xy SW1.2 SW1.4 SW4.2 SW4.4 SW7.2 SW7.4
+route B 0.35 J2.2 diag SW2.2 SW2.4 SW5.2 SW5.4 SW8.2 SW8.4
+route B 0.35 J2.3 xy SW3.2 SW3.4 SW6.2 SW6.4 SW9.2 SW9.4
