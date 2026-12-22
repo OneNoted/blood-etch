@@ -78,10 +78,12 @@ fn neighbors(board: Board, gap: i64) -> Vec<Neighbor> fails { Invalid } {
 }
 
 fn rule_pairs(board: Board) -> Vec<Neighbor> fails { Invalid } {
-    sweep_pairs(board, larger(board.rules.gap, board.max_gap), board.classes.len() != 0)?
+    sweep_pairs(board, 0, true)?
 }
 
-fn sweep_pairs(board: Board, gap: i64, classes: bool) -> Vec<Neighbor> fails { Invalid } {
+fn sweep_pairs(board: Board, window: i64, classes: bool) -> Vec<Neighbor> fails { Invalid } {
+    let gap = window
+    if classes { gap += larger(board.rules.gap, board.max_gap) }
     let active = sweep_axis(board)
     let pairs: Vec<Neighbor> = []
     let scans: u64 = 0
@@ -97,8 +99,8 @@ fn sweep_pairs(board: Board, gap: i64, classes: bool) -> Vec<Neighbor> fails { I
             let lhs = board.copper[a.index]
             let rhs = board.copper[b.index]
             let target = gap
-            if classes {
-                target = net_gap(board, lhs.net, rhs.net)
+            if classes && board.classes.len() != 0 {
+                target = window + net_gap(board, lhs.net, rhs.net)
                 let delta = 2 * target
                 if b.start > a.stop + delta || b.low > a.high + delta || a.low > b.high + delta { continue }
             }

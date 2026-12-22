@@ -12,6 +12,7 @@ fn usage() -> str {
     text.push("  parts BOARD  list component origins and pad bounds\n")
     text.push("  pins BOARD   list terminal geometry, offsets and nets\n")
     text.push("  lengths BOARD   measure planar copper centerlines by net and face\n")
+    text.push("  margins BOARD WINDOW   locate tight tracks and gaps within a clearance window\n")
     text.push("  classes BOARD   inspect effective copper rules by net\n")
     text.push("  nets BOARD   list per-net pads, vias and segments as TSV\n")
     text.push("  check BOARD [PINOUT.wires]   check rules, continuity and assignments\n")
@@ -71,6 +72,11 @@ fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid
     let action = std.sys.Env.arg(0) ?? ""
     if action == "--help" || action == "-h" { return usage() }
     let path = std.sys.Env.arg(1) ?? fail Invalid { why: usage() }
+    if action == "margins" {
+        let window = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
+        if (std.sys.Env.arg(3) ?? "") != "" { fail Invalid { why: usage() } }
+        return margin_table(parse_board(read_text(path)?)?, microns(window)?)?
+    }
     if action == "adopt" { return adopt_command(path)? }
     if action == "match" {
         let pcb = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }

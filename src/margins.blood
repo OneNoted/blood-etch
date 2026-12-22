@@ -1,0 +1,98 @@
+namespace etch
+
+copy struct GapMargin {
+    line: u64 = 0,
+    other: u64 = 0,
+    other_line: u64 = 0,
+    measured: i64 = 0,
+    minimum: i64 = 0,
+    contact: bool = false
+}
+
+copy struct NetMargin {
+    track_width: i64 = 0,
+    track_line: u64 = 0,
+    gap: GapMargin = GapMargin {}
+}
+
+fn clearance_floor(a: Copper, b: Copper, distance16: i64, limit: i64) -> i64 {
+    let low: i64 = 0
+    let high = limit + 1
+    while low + 1 < high {
+        let mid = (low + high) / 2
+        if required16(a, b, mid) <= distance16 { low = mid }
+        else { high = mid }
+    }
+    low
+}
+
+fn tighter_gap(a: GapMargin, b: GapMargin) -> bool {
+    if b.line == 0 { return true }
+    if a.contact != b.contact { return a.contact }
+    let left = a.measured - a.minimum
+    let right = b.measured - b.minimum
+    if left != right { return left < right }
+    if a.line != b.line { return a.line < b.line }
+    a.other_line < b.other_line
+}
+
+fn record_gap(mut margins: Vec<NetMargin>, a: Copper, b: Copper, reading: GapMargin) {
+    let candidate = reading
+    candidate.line = a.line
+    candidate.other = b.net
+    candidate.other_line = b.line
+    let row = margins[a.net]
+    if tighter_gap(candidate, row.gap) {
+        row.gap = candidate
+        margins[a.net] = row
+    }
+}
+
+fn measure_margins(board: Board, window: i64) -> Vec<NetMargin> fails { Invalid } {
+    let rows: Vec<NetMargin> = []
+    for _name in board.nets { rows.push(NetMargin {}) }
+    for item in board.copper {
+        if item.kind != "track" { continue }
+        let row = rows[item.net]
+        if row.track_line == 0 || item.width < row.track_width {
+            row.track_width = item.width
+            row.track_line = item.line
+            rows[item.net] = row
+        }
+    }
+    for pair in sweep_pairs(board, window, true)? {
+        let a = board.copper[pair.first]
+        let b = board.copper[pair.second]
+        if a.net == b.net { continue }
+        let minimum = net_gap(board, a.net, b.net)
+        let contact = pair.distance16 <= required16(a, b, 0)
+        let measured = clearance_floor(a, b, pair.distance16, minimum + window)
+        let gap = GapMargin { contact, measured, minimum }
+        record_gap(mut rows, a, b, gap)
+        record_gap(mut rows, b, a, gap)
+    }
+    rows
+}
+
+fn margin_table(board: Board, window: i64) -> str fails { Invalid } {
+    let rows = measure_margins(board, window)?
+    let text = "net\tclass\ttrack_mm\ttrack_extra_mm\ttrack_line\tgap_mm\trequired_mm\tgap_extra_mm\tline\tnear\tnear_line"
+    for i: u64 in 0..rows.len() {
+        let row = rows[i]
+        let profile = net_class(board, i)
+        text.push("\n${board.nets[i]}\t${profile.name}")
+        if row.track_line == 0 { text.push("\t-\t-\t-") }
+        else {
+            text.push("\t${mm(row.track_width)}\t${mm(row.track_width - profile.track)}\t${row.track_line}")
+        }
+        let gap = row.gap
+        if gap.line == 0 {
+            text.push("\t-\t-\t-\t-\t-\t-")
+            continue
+        }
+        if gap.contact { text.push("\tcontact\t${mm(gap.minimum)}\t-") }
+        else { text.push("\t${mm(gap.measured)}\t${mm(gap.minimum)}\t${mm(gap.measured - gap.minimum)}") }
+        text.push("\t${gap.line}\t${board.nets[gap.other]}\t${gap.other_line}")
+    }
+    text
+}
