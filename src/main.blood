@@ -3,6 +3,7 @@ namespace etch
 fn usage() -> str {
     let text = "Etch | two-layer printed circuit workshop\n"
     text.push("  info BOARD   inspect dimensions, rules and feature counts\n")
+    text.push("  bodies BOARD  report declared body and courtyard bounds\n")
     text.push("  bom BOARD    group parts by footprint and value\n")
     text.push("  parts BOARD  list component origins and pad bounds\n")
     text.push("  pins BOARD   list terminal geometry, offsets and nets\n")
@@ -72,6 +73,7 @@ fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid
     }
     if (std.sys.Env.arg(2) ?? "") != "" { fail Invalid { why: usage() } }
     let board = parse_board(read_text(path)?)?
+    if action == "bodies" { return body_table(board) }
     if action == "bom" { return materials(board) }
     if action == "parts" { return component_table(board) }
     if action == "pins" { return pin_table(board) }

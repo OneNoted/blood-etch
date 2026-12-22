@@ -1,0 +1,61 @@
+namespace etch
+
+copy struct Housing {
+    present: bool = false,
+    a: Point = Point { x: 0, y: 0 },
+    b: Point = Point { x: 0, y: 0 },
+    margin: i64 = 0
+}
+
+fn read_body(f: Vec<str>) -> Housing fails { Invalid } {
+    if f.len() != 6 { fail Invalid { why: "expected body LEFT TOP RIGHT BOTTOM MARGIN" } }
+    let a = offset_point(f, 1)?
+    let b = offset_point(f, 3)?
+    if a.x >= b.x || a.y >= b.y { fail Invalid { why: "body requires increasing corners" } }
+    Housing { present: true, a, b, margin: microns(f[5])? }
+}
+
+fn fitted_body(part: Placement, pattern: Pattern) -> Housing {
+    let box = pattern.body
+    if !box.present { return box }
+    Housing {
+        present: true, a: placed_point(part, box.a), b: placed_point(part, box.b), margin: box.margin
+    }
+}
+
+fn body_bounds(housing: Housing) -> Bounds {
+    Bounds {
+        left: 2 * smaller(housing.a.x, housing.b.x), right: 2 * larger(housing.a.x, housing.b.x),
+        top: 2 * smaller(housing.a.y, housing.b.y), bottom: 2 * larger(housing.a.y, housing.b.y)
+    }
+}
+
+fn round_up2(value: i64) -> i64 {
+    value + magnitude(value % 2)
+}
+
+fn courtyard(part: Component) -> Bounds {
+    let box = union_bounds(part.extent, body_bounds(part.housing))
+    let margin = 2 * part.housing.margin
+    Bounds {
+        left: 0 - round_up2(0 - box.left) - margin,
+        top: 0 - round_up2(0 - box.top) - margin,
+        right: round_up2(box.right) + margin,
+        bottom: round_up2(box.bottom) + margin
+    }
+}
+
+fn bounds_fields(box: Bounds) -> str {
+    "${half_mm(box.left)}\t${half_mm(box.top)}\t${half_mm(box.right)}\t${half_mm(box.bottom)}"
+}
+
+fn body_table(board: Board) -> str {
+    let text = "ref\tface\tleft_mm\ttop_mm\tright_mm\tbottom_mm"
+    text.push("\tyard_left_mm\tyard_top_mm\tyard_right_mm\tyard_bottom_mm")
+    for part in components(board) {
+        if !part.housing.present { continue }
+        text.push("\n${part.ref}\t${face_name(part.face)}\t${bounds_fields(body_bounds(part.housing))}")
+        text.push("\t${bounds_fields(courtyard(part))}")
+    }
+    text
+}

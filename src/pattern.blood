@@ -9,6 +9,7 @@ struct PinSpec {
 
 struct Pattern {
     name: str = "",
+    body: Housing = Housing {},
     terminals: Vec<PinSpec> = [],
     numbers: Map<str, u64> = Map.new()
 }
@@ -51,9 +52,12 @@ fn layout_line(mut board: Board, mut draft: Pattern, f: Vec<str>, line: u64) fai
             if draft.terminals.len() == 0 { fail Invalid { why: "empty footprint ${draft.name}" } }
             board.patterns.insert(draft.name, draft)
             draft = Pattern {}
+        } else if f[0] == "body" {
+            if draft.body.present { fail Invalid { why: "duplicate footprint body" } }
+            draft.body = read_body(f)?
         } else if f[0] == "hole" {
             define_pin(mut draft, f)?
-        } else { fail Invalid { why: "expected hole or end inside footprint" } }
+        } else { fail Invalid { why: "expected body, hole or end inside footprint" } }
         return
     }
     if f[0] == "footprint" && board.name != "" {

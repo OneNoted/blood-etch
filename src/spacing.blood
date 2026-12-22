@@ -30,6 +30,7 @@ fn physical_report(board: Board, pairs: Vec<Neighbor>) -> Report {
     let report = Report {}
     check_limits(board, mut report)
     check_spacing(board, pairs, mut report)
+    check_assembly(board, mut report)
     report
 }
 

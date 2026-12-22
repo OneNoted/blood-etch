@@ -14,6 +14,7 @@ struct Component {
     pattern: str,
     value: str,
     pads: Vec<Terminal> = [],
+    housing: Housing = Housing {},
     extent: Bounds
 }
 
@@ -35,9 +36,10 @@ fn component(board: Board, ref: str, pad: Copper) -> Component {
         return Component { ref, origin: pad.a, pattern: name, value: name, extent: envelope(pad) }
     }
     let part = board.placements[n - 1]
+    let pattern = board.patterns.get(part.pattern) ?? Pattern {}
     Component {
         ref, origin: part.anchor, face: part.face, angle: part.angle, pattern: part.pattern,
-        value: part.value, extent: envelope(pad)
+        housing: fitted_body(part, pattern), value: part.value, extent: envelope(pad)
     }
 }
 

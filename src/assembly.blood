@@ -1,0 +1,35 @@
+namespace etch
+
+fn overlaps(a: Bounds, b: Bounds) -> bool {
+    a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+}
+
+fn extends_past(board: Board, box: Bounds) -> bool {
+    box.left < 0 || box.top < 0 || box.right > 2 * board.width || box.bottom > 2 * board.height
+}
+
+fn check_assembly(board: Board, mut report: Report) {
+    if board.placements.len() == 0 { return }
+    let active: Vec<Component> = []
+    let yards: Vec<Bounds> = []
+    for part in components(board) {
+        if !part.housing.present { continue }
+        let bounds = courtyard(part)
+        let first = part.pads[0].feature
+        if extends_past(board, bounds) {
+            raise_issue(mut report, Issue {
+                code: "overhang", why: "${part.ref} courtyard extends beyond the board", features: [first]
+            })
+        }
+        for i: u64 in 0..active.len() {
+            if active[i].face != part.face || !overlaps(yards[i], bounds) { continue }
+            let other = active[i]
+            raise_issue(mut report, Issue {
+                code: "courtyard", why: "${other.ref} and ${part.ref} overlap on ${face_name(part.face)}",
+                features: [other.pads[0].feature, first]
+            })
+        }
+        active.push(part)
+        yards.push(bounds)
+    }
+}

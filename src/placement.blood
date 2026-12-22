@@ -24,6 +24,7 @@ fn placed_point(part: Placement, offset: Point) -> Point {
 
 fn place_part(mut board: Board, f: Vec<str>, line: u64) fails { Invalid } {
     if f.len() < 9 { fail Invalid { why: "expected place REF FOOTPRINT VALUE F|B X Y ANGLE NET ..." } }
+    if board.placements.len() >= 512 { fail Invalid { why: "more than 512 placements" } }
     let ref = f[1]
     token(ref)?
     token(f[3])?
