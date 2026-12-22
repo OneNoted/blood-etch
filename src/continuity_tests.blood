@@ -1,0 +1,63 @@
+namespace etch
+
+fn continuity(text: str) -> str {
+    try {
+        let board = parse_board("board A 20 10\nnet N\n$text")?
+        diagnostic(board, check_board(board)?)
+    } catch { Invalid { why } => why }
+}
+
+fn endpoints() -> str {
+    "pad A.1 N 2 5 1 0.4\npad B.1 N 18 5 1 0.4\n"
+}
+
+test "a midspan tap connects a third pad without splitting the run" {
+    let source = "${endpoints()}pad C.1 N 10 2 1 0.4\ntrack N F 0.2 2 5 18 5\ntrack N F 0.2 10 2 10 5"
+    assert continuity(source) == "A   0 violations"
+}
+
+test "a layer change needs plated copper at the junction" {
+    let source = "${endpoints()}track N F 0.2 2 5 10 5\ntrack N B 0.2 10 5 18 5"
+    let text = continuity(source)
+    assert text.contains("3 violations") && text.contains("[open]")
+    assert text.contains("unconnected end") && text.contains("unconnected start")
+    assert continuity("$source\nvia N 10 5 0.8 0.4") == "A   0 violations"
+}
+
+test "a redundant via needs both faces" {
+    let source = "${endpoints()}track N F 0.2 2 5 18 5\nvia N 10 5 0.8 0.4"
+    assert continuity(source).contains("[via]")
+}
+
+test "kissing track caps alone do not count as a bridge" {
+    let source = "${endpoints()}track N F 0.2 2 5 10 5\ntrack N F 0.2 10.2 5 18 5"
+    assert continuity(source).contains("[open]")
+    let overlap = "${endpoints()}track N F 0.2 2 5 10 5\ntrack N F 0.2 10.199 5 18 5"
+    assert continuity(overlap) == "A   0 violations"
+}
+
+test "nets need terminals even when copper forms a loop" {
+    let text = continuity("track N F 0.3 2 2 4 2 4 4 2 4 2 2")
+    assert text.contains("[terminals] N has 0 named pads")
+    assert !text.contains("[stub]")
+    assert continuity("pad K.1 N 3 3 1 0.4").contains("1 named pads")
+}
+
+test "shorts do not electrically merge unrelated islands" {
+    let ok = try {
+        let source = "board X 20 10\nnet N\nnet M\n${endpoints()}track M F 0.2 2 5 18 5"
+        let b = parse_board(source)?
+        let table = island_table(b)?
+        let text = diagnostic(b, check_board(b)?)
+        table.contains("N\t4\t1\tA.1\nN\t5\t1\tB.1\nM\t6\t1\t-") && text.contains("[open]") && text.contains("[short]")
+    } catch { _ => false }
+    assert ok
+}
+
+test "empty layouts are not complete circuits" {
+    let ok = try {
+        let b = parse_board("board A 5 5")?
+        diagnostic(b, check_board(b)?).contains("[empty]")
+    } catch { _ => false }
+    assert ok
+}
