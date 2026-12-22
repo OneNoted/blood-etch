@@ -1,0 +1,82 @@
+namespace etch
+
+struct PlotFile {
+    name: str,
+    layer: str,
+    text: str,
+    crc: u64,
+    objects: u64
+}
+
+fn crc_table() -> Vec<u64> {
+    let table: Vec<u64> = []
+    for value: u64 in 0..256 {
+        let c = value
+        for bit: u64 in 0..8 {
+            if (c & 1u64) == 1 { c = (c >> 1u64) ^ 0xedb88320u64 }
+            else { c = c >> 1u64 }
+        }
+        table.push(c)
+    }
+    table
+}
+
+fn zip_check(text: str, table: Vec<u64>) -> u64 {
+    let crc = 0xffffffffu64
+    for i: u64 in 0..text.len {
+        let index = (crc ^ text[i].to_u64()) & 255u64
+        crc = (crc >> 8u64) ^ table[index]
+    }
+    crc ^ 0xffffffffu64
+}
+
+fn crc_field(crc: u64) -> str {
+    let alphabet = "0123456789ABCDEF"
+    let out = ""
+    for i: u64 in 0..8 {
+        let index = (crc >> (28u64 - 4u64 * i)) & 15u64
+        out.push(alphabet[index..index + 1])
+    }
+    out
+}
+
+fn production_check(board: Board, schedule: Schedule) fails { Invalid, Findings } {
+    let report = check_board(board)?
+    if schedule.expected.len() != 0 { verify_pins(board, schedule, mut report) }
+    let _ = result_text(board, report)?
+}
+
+fn production_files(board: Board, schedule: Schedule) -> Vec<PlotFile> fails { Invalid, Findings } {
+    production_check(board, schedule)?
+    let table = crc_table()
+    let files: Vec<PlotFile> = []
+    for film in layer_stack() {
+        let expected = projection(board, film)?
+        let text = checked_plot(expected)?
+        let name = "pcb-${board.name}${film.suffix}"
+        files.push(PlotFile {
+            name, layer: film.name, text, crc: zip_check(text, table), objects: expected.marks.len()
+        })
+    }
+    files
+}
+
+fn job_table(files: Vec<PlotFile>) -> str {
+    let out = "layer\tobjects\tbytes\tcrc32\tfile"
+    for file in files {
+        out.push("\n${file.layer}\t${file.objects}\t${file.text.len}\t${crc_field(file.crc)}\t${file.name}")
+    }
+    out
+}
+
+fn optional_schedule(path: str) -> Schedule needs { std.sys.Fs } fails { Invalid, std.sys.IoError } {
+    if path == "" { return Schedule {} }
+    wiring(read_text(path)?)?
+}
+
+fn job_command(path: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, Findings, std.sys.IoError } {
+    if (std.sys.Env.arg(3) ?? "") != "" { fail Invalid { why: usage() } }
+    let board = parse_board(read_text(path)?)?
+    let schedule = optional_schedule(std.sys.Env.arg(2) ?? "")?
+    job_table(production_files(board, schedule)?)
+}

@@ -59,8 +59,11 @@ fn check_round_trip(expected: Artwork, parsed: Artwork) fails { Invalid } {
 }
 
 fn plot_layer(board: Board, film: Film) -> str fails { Invalid } {
-    let expected = projection(board, film)?
-    if film.kind == "drill" {
+    checked_plot(projection(board, film)?)?
+}
+
+fn checked_plot(expected: Artwork) -> str fails { Invalid } {
+    if expected.format == "Excellon" {
         let hits = write_excellon(expected)?
         check_round_trip(expected, excellon(hits)?)?
         return hits

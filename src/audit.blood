@@ -56,8 +56,6 @@ fn audit_command(path: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Fin
     if (std.sys.Env.arg(4) ?? "") != "" { fail Invalid { why: usage() } }
     let board = parse_board(read_text(path)?)?
     let wires = std.sys.Env.arg(3) ?? ""
-    let report = check_board(board)?
-    if wires != "" { verify_pins(board, wiring(read_text(wires)?)?, mut report) }
-    let _ = result_text(board, report)?
+    production_check(board, optional_schedule(wires)?)?
     audit_set(board, stem)?
 }

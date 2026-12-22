@@ -1,0 +1,29 @@
+namespace etch
+
+test "job CRCs include leading zeroes and agree with the ZIP reference vector" {
+    let table = crc_table()
+    assert crc_field(zip_check("123456789", table)) == "CBF43926"
+    assert crc_field(zip_check("", table)) == "00000000"
+    assert crc_field(15) == "0000000F"
+}
+
+test "all eight job files carry the same checked origin and empty films remain explicit" {
+    let ok = try {
+        let board = transition_board()?
+        let files = production_files(board, Schedule {})?
+        let rows = job_table(files)
+        files.len() == 8 && files[0].objects == 4 && files[7].objects == 3 &&
+        rows.contains("pcb-${board.name}-F_Cu.gtl") && rows.contains("F.Paste\t0\t") &&
+        rows.contains("pcb-${board.name}.drl")
+    } catch { _ => false }
+    assert ok
+}
+
+test "reject the entire fabrication set on an independent assignment error" {
+    let text = try {
+        let board = transition_board()?
+        let files = production_files(board, wiring("N J1.1 J2.1")?)?
+        job_table(files)
+    } catch { Findings { text } => text, _ => "" }
+    assert text.contains("wiring line 1") && !text.contains("crc32")
+}
