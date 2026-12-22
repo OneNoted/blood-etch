@@ -1,0 +1,26 @@
+namespace etch
+
+test "placement module travels as hex bytes without a script delimiter" {
+    let code: [u8; 12] = [0,97,115,109,1,0,0,0,255,60,62,1]
+    let text = try { studio_data("{}", code[0..12])? } catch { _ => "" }
+    assert text == "{\"model\":{},\"kernel\":\"0061736d01000000ff3c3e01\"}"
+}
+
+test "reject short, mismatched and future Wasm modules" {
+    let code: [u8; 12] = [0,97,115,109,1,0,0,0,0,0,0,0]
+    assert try { let _ = studio_data("{}", code[0..7])?; false } catch { _ => true }
+    for i: u64 in 0..8 {
+        let changed = code
+        changed[i] = 99
+        assert try { let _ = studio_data("{}", changed[0..12])?; false } catch { _ => true }
+    }
+}
+
+test "studio preserves source guards alongside the ordinary inspection scene" {
+    let code: [u8; 8] = [0,97,115,109,1,0,0,0]
+    let html = try {
+        let data = scene(revision_board(), Schedule {})?
+        viewer_document(sample_viewer(), studio_data(data, code[0..8])?)?
+    } catch { _ => "" }
+    assert html.contains("place J1 Mix In F 6 4 0 A B") && html.contains("\"kernel\":\"0061736d01000000\"")
+}

@@ -1,0 +1,36 @@
+namespace etch
+
+fn hex_digit(value: u8) -> u32 {
+    if value < 10 { return 48 + value.to_u32() }
+    87 + value.to_u32()
+}
+
+fn studio_data(data: str, kernel: [u8]) -> str fails { Invalid } {
+    let header: [u8; 8] = [0,97,115,109,1,0,0,0]
+    if kernel.len < 8 || kernel.len > 262144 { fail Invalid { why: "expected a placement module up to 256 KiB" } }
+    for i: u64 in 0..8 {
+        if kernel[i] != header[i] { fail Invalid { why: "invalid placement WebAssembly header" } }
+    }
+    let text = "{\"model\":$data,\"kernel\":\""
+    for byte in kernel {
+        text.push_char(hex_digit(byte / 16))
+        text.push_char(hex_digit(byte % 16))
+    }
+    text.push("\"}")
+    text
+}
+
+fn studio_document(data: str) -> str needs { std.sys.Fs } fails { Invalid, std.sys.IoError } {
+    let path = "build/placement.wasm"
+    let meta = std.sys.Fs.stat(path)?
+    if !(meta.kind is .File) || meta.len > 262144 {
+        fail Invalid { why: "run mise run kernel to build placement.wasm" }
+    }
+    let fd = std.sys.Fs.open(path, .Read)?
+    defer { let _ = try std.sys.Fs.close(move fd) }
+    let kernel = std.bytes.Bytes.new()
+    let got = std.sys.Fs.read_at(fd, 0, meta.len, mut kernel)?
+    if got != meta.len { fail Invalid { why: "incomplete WebAssembly module" } }
+    let viewer = read_viewer("studio", ["kernel", "model", "canvas", "studio"])?
+    viewer_document(viewer, studio_data(data, kernel.view_of())?)?
+}

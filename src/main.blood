@@ -40,6 +40,7 @@ fn usage() -> str {
     text.push("  gerber FILE [tools|objects]   inspect metric Gerber artwork\n")
     text.push("  paste BOARD OUT.svg front|back   inspect paste apertures\n")
     text.push("  assembly BOARD OUT.svg front|back   print a mounting guide\n")
+    text.push("  studio BOARD OUT.html [PINOUT.wires]   plan placements offline after mise run kernel\n")
     text.push("  viewer BOARD OUT.html [PINOUT.wires]   explore routes and findings offline\n")
     text.push("  scene BOARD OUT.json [PINOUT.wires]   write inspection geometry in microns\n")
     text.push("  svg BOARD OUT.svg [both|front|back|ratsnest]   draw a new board proof\n")
@@ -91,7 +92,7 @@ fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid
         if (std.sys.Env.arg(2) ?? "") != "" { fail Invalid { why: usage() } }
         return trace_snippet(read_text(path)?)?
     }
-    if action == "scene" || action == "viewer" { return export_inspection(path, action == "viewer")? }
+    if action == "scene" || action == "viewer" || action == "studio" { return export_inspection(path, action)? }
     if action == "pack" || action == "recheck" { return pack_command(path, action == "recheck")? }
     if action == "job" { return job_command(path)? }
     if action == "plot" { return plot_command_line(path)? }

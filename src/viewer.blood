@@ -6,12 +6,12 @@ struct Viewer {
     script: str
 }
 
-fn read_viewer() -> Viewer needs { std.sys.Fs } fails { Invalid, std.sys.IoError } {
-    let template = read_text("viewer/index.html")?
-    let style = read_text("viewer/style.css")?
+fn read_viewer(folder: str, modules: Vec<str>) -> Viewer needs { std.sys.Fs } fails { Invalid, std.sys.IoError } {
+    let template = read_text("$folder/index.html")?
+    let style = read_text("$folder/style.css")?
     let script = ""
-    for module in ["board", "inspect", "controls"] {
-        script.push(read_text("viewer/$module.js")?)
+    for module in modules {
+        script.push(read_text("$folder/$module.js")?)
         script.push("\n")
     }
     Viewer { template, style, script }
@@ -33,14 +33,15 @@ fn viewer_document(viewer: Viewer, data: str) -> str fails { Invalid } {
     html
 }
 
-fn export_inspection(path: str, as_html: bool) -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, std.sys.IoError } {
+fn export_inspection(path: str, action: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, std.sys.IoError } {
     let output = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
     if (std.sys.Env.arg(4) ?? "") != "" { fail Invalid { why: usage() } }
     let wires = std.sys.Env.arg(3) ?? ""
-    let schedule = Schedule {}
-    if wires != "" { schedule = wiring(read_text(wires)?)? }
-    let data = scene(read_text(path)?, schedule)?
-    if as_html { data = viewer_document(read_viewer()?, data)? }
+    let data = scene(read_text(path)?, optional_schedule(wires)?)?
+    if action == "viewer" {
+        data = viewer_document(read_viewer("viewer", ["board", "inspect", "controls"])?, data)?
+    }
+    if action == "studio" { data = studio_document(data)? }
     save_text(output, data)?
     "saved $output"
 }

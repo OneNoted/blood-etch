@@ -72,3 +72,11 @@ run = "python3 tools/live.py"
 [tasks.planning]
 depends = ["kernel"]
 run = "node tools/planning.mjs"
+
+[tasks.studio]
+depends = ["kernel"]
+run = "transfusion run -- studio"
+
+[tasks.studio-test]
+depends = ["kernel"]
+run = "node tools/studio.mjs"
