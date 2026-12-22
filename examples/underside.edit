@@ -1,0 +1,4 @@
+revise Beacon 92 44
+expect R4 Chip 1k F 42 16 90 LED4 IN4
+move R4 B 43.5 10 270
+connect 0.3 0.5 best
