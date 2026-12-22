@@ -1,0 +1,38 @@
+namespace etch
+
+test "reversed KiCad legend lines keep the source artwork during route transfer" {
+    let ok = try {
+        let source = "${hop_source()}silk B 0.2 4 2 9 2"
+        let pcb = pcb_file(parse_board(source)?, "checked")?
+        let reversed = replace_once(pcb, "(start 4 2) (end 9 2)", "(start 9 2) (end 4 2)")
+        let text = import_traces(source, reversed, Schedule {})?
+        text.contains("silk B 0.2 4 2 9 2")
+    } catch { _ => false }
+    assert ok
+}
+
+test "wrong layer, dash, width and moved endpoint stop adoption" {
+    let source = "${hop_source()}silk B 0.2 4 2 9 2"
+    let ok = try {
+        let pcb = pcb_file(parse_board(source)?, "checked")?
+        let valid = true
+        for to in ["0.25) (type default)) (layer \"B.SilkS\"", "0.2) (type dash)) (layer \"B.SilkS\"",
+            "0.2) (type default)) (layer \"F.SilkS\"", "0.2) (type default)) (layer \"B.Cu\""] {
+            let modified = replace_once(pcb, "0.2) (type default)) (layer \"B.SilkS\"", to)
+            let why = try { import_traces(source, modified, Schedule {})? } catch { Invalid { why } => why, _ => "" }
+            if !(why.contains("matched") || why.contains("style") || why.contains("unexpected drawing")) { valid = false }
+        }
+        let offset = replace_once(pcb, "(start 4 2)", "(start 4.001 2)")
+        let why = try { import_traces(source, offset, Schedule {})? } catch { Invalid { why } => why, _ => "" }
+        valid && why.contains("missing layout line")
+    } catch { _ => false }
+    assert ok
+}
+
+test "an omitted legend cannot silently reappear after transfer" {
+    let text = try {
+        let source = "${hop_source()}label F 7 2 0 0.2 0.15 SW"
+        import_traces(source, pcb_file(transition_board()?, "checked")?, Schedule {})?
+    } catch { Invalid { why } => why, _ => "" }
+    assert text.contains("silkscreen strokes, found 0")
+}

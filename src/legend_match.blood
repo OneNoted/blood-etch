@@ -1,0 +1,34 @@
+namespace etch
+
+fn read_pcb_line(tree: PcbTree, graphic: Expr) -> Legend fails { Invalid } {
+    let name = pcb_scalar(tree, graphic, "layer")?
+    if name != "F.SilkS" && name != "B.SilkS" {
+        fail Invalid { why: "line ${graphic.line}: unexpected drawing on $name" }
+    }
+    let layer = if name == "F.SilkS" { 1u8 } else { 2u8 }
+    let stroke = pcb_child(tree, graphic, "stroke")?
+    let style = pcb_scalar(tree, stroke, "type")?
+    if style != "default" && style != "solid" {
+        fail Invalid { why: "line ${graphic.line}: unsupported line style $style" }
+    }
+    let width = pcb_dimension(tree, stroke, "width")?
+    let a = pcb_position(tree, graphic, "start")?
+    let b = pcb_position(tree, graphic, "end")?
+    check_step(a, b)?
+    Legend { line: graphic.line, layer, width, strokes: [Axis { a, b }] }
+}
+
+fn match_legend(board: Board, tree: PcbTree) fails { Invalid } {
+    let ids = children_named(tree, tree.nodes[1], "gr_line")
+    if ids.len() != board.ink_count {
+        fail Invalid { why: "expected ${board.ink_count} silkscreen strokes, found ${ids.len()}" }
+    }
+    if ids.len() == 0 { return }
+    let donor = Board {}
+    for id in ids { donor.legends.push(read_pcb_line(tree, tree.nodes[id])?) }
+    for name in ["F.SilkS", "B.SilkS"] {
+        let film = film_by_name(name)?
+        let diff = compare_artwork(projection(board, film)?, projection(donor, film)?)
+        if difference_count(diff) > 0 { fail Invalid { why: diff_text(film, diff) } }
+    }
+}

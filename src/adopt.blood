@@ -27,13 +27,14 @@ fn compatible_profile(board: Board, tree: PcbTree) fails { Invalid } {
         larger(a.x, b.x) != board.width || larger(a.y, b.y) != board.height {
         fail Invalid { why: "profile does not match the Etch outline" }
     }
+    match_legend(board, tree)?
     for id in root.children {
         let child = tree.nodes[id]
         let key = child.head
         if key == "footprint" { inspect_pcb_footprint(tree, child)?; continue }
         if key == "version" || key == "generator" || key == "generator_version" || key == "general" { continue }
         if key == "title_block" || key == "paper" || key == "layers" || key == "setup" { continue }
-        if key == "segment" || key == "via" || key == "net" || key == "gr_rect" || key == "embedded_fonts" { continue }
+        if key == "segment" || key == "via" || key == "net" || key == "gr_rect" || key == "gr_line" || key == "embedded_fonts" { continue }
         fail Invalid { why: "line ${child.line}: unsupported board item $key" }
     }
 }
