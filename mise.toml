@@ -19,3 +19,6 @@ run = "transfusion run --"
 
 [tasks.oracle]
 run = "python3 tools/oracle.py"
+
+[tasks.interop]
+run = "python3 tools/interop.py"
