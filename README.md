@@ -118,6 +118,22 @@ Remove a route in a working copy to see missing connections. The ratsnest links 
 
 `length` caps the total planar centerline length of a net. `skew` caps the absolute difference between two totals. `check` compares exact sums before rounding to 0.001 mm for display. Totals include all branches and repeated segments, excluding pad interiors beyond trace endpoints and vertical via barrels. They do not measure delay.
 
+## Find a path
+
+[Slalom](examples/slalom.etch) deliberately leaves its signal open. Find a path around three barriers, preview the track statements, then save them with a copy of the input.
+
+```sh
+mise run run -- path examples/slalom.etch F 0.3 0.5 J1.1 J2.1
+mise run run -- path examples/slalom.etch F 0.3 0.5 J1.1 J2.1 routed.etch
+mise run run -- check routed.etch examples/slalom.wires
+mise run run -- svg routed.etch route.svg front
+mise run paths
+```
+
+`path BOARD F|B WIDTH PITCH FROM TO [OUT.etch]` requires separate pins on the same net and selected face. The input must pass `rules`. A* searches a bounded grid augmented with exact terminal rows, columns and board edge limits. Diagonals require equal spans in both axes. Grid costs use 1000 per axial micrometer and 1414 per micrometer of diagonal projection. All steps check the complete swept width against other nets. Etch reparses the revised text and verifies placement, clearance and connectivity of the chosen pair before writing. Run `check` separately for remaining routes and budgets.
+
+The grid allows 65,536 points with up to 2048 regular pitch intervals on either axis. One path allows 131,072 tile entries, 32,768 vertex expansions, 1,500,000 candidate probes, 100,000 exact tests and 512 compacted segments. A finer pitch can reveal narrow passages but uses more memory. No path on one grid says nothing about routability at other pitches. `mise run paths` uses Python Dijkstra and KiCad CLI to check solutions independently.
+
 ## Review a layout
 
 ```sh
