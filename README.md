@@ -13,6 +13,23 @@ mise run test
 mise run run -- --help
 ```
 
+## Build a keypad
+
+```sh
+mise run run -- matrix examples/relay.matrix relay.etch
+mise run run -- matrix-wires examples/relay.matrix relay.wires
+mise run run -- keymap relay.etch examples/relay.matrix
+mise run run -- overlay relay.etch examples/relay.matrix front.svg
+mise run run -- viewer relay.etch relay.html relay.wires
+mise run run -- fixture relay.etch examples/relay.jig relay.wires
+```
+
+Write `matrix NAME plain|isolated PITCH_X PITCH_Y` and two to six `row` lines of two to six keys each. Use unique labels of one to four uppercase letters or digits and `-` for an absent position. Every row and column needs a key. Pitches are 16 to 25 mm. See [Relay](examples/relay.matrix) and [Compass](examples/compass.matrix).
+
+A key at row 2 column 3 uses SW23, with terminals 2 and 4 tied to column C3 on J2.3. In plain mode terminals 1 and 3 go to R2 on J1.2. In isolated mode they go to D23.A and the cathode D23.K goes to R2. The silkscreen bar marks the cathode. Both headers are on 2.54 mm centers. These low-voltage examples assume ideal normally open contacts. Check the switch contact pairs, package dimensions, diode behavior and electronics independently.
+
+Keymap and overlay verify board name and recipe pin assignments, using actual front placement anchors with the supplied recipe labels. Keep the correct revision. Changed labels alone cannot be detected from wiring. The 12 mm circles are paper guides. Print at 100% and check the scale. Run `mise run keypads` for KiCad, rsvg-convert and Poppler checks.
+
 ## Move parts offline
 
 ```sh
