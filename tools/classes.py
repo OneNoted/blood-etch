@@ -1,5 +1,7 @@
 from collections import Counter
 import json
+from math import isqrt
+from random import Random
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -48,6 +50,44 @@ route F 0.3 J1.2 J2.2
         assert report["unconnected_items"] == []
 
 
+def review(shop):
+    random = Random(501)
+    source = shop.path / "review.etch"
+    candidates = []
+    lines = ["board Grid 160 160"]
+    for i in range(90):
+        name = f"N{i}"
+        x, y = 4100 + i % 10 * 15000, 4300 + i // 10 * 15000
+        dx, dy = random.randrange(100, 4200), random.randrange(250, 3600)
+        a, b = random.randrange(800, 1400), random.randrange(800, 1400)
+        width = random.randrange(200, 980)
+        lines.extend([f"net {name}", f"net B{i}"])
+        if i < 50:
+            lines.append(f"class R{i} {width/1000} 0.3 {name}")
+        candidates.append((x, y, dx, dy, a, b, width if i < 50 else 200))
+    for i, (x, y, dx, dy, a, b, _) in enumerate(candidates):
+        lines.append(f"pad P{i}.1 N{i} {x/1000} {y/1000} {a/1000} 0.4")
+        lines.append(f"pad P{i}.2 B{i} {(x+dx)/1000} {(y+dy)/1000} {b/1000} 0.4")
+    source.write_text("\n".join(lines))
+    for window in (0, 1000, 5000):
+        table = run(0, "margins", source, str(window/1000)).splitlines()[1:]
+        assert len(table) == len(candidates) * 2
+        for index, row in enumerate(table):
+            i = index // 2
+            _, _, dx, dy, a, b, rule = candidates[i]
+            square = 4 * (dx ** 2 + dy ** 2)
+            fields = row.split("\t")
+            if square > (a + b + 2 * (rule + window)) ** 2:
+                assert fields[5:] == ["-"] * 6
+                continue
+            assert fields[9] == (f"N{i}" if index % 2 else f"B{i}")
+            if square <= (a + b) ** 2:
+                assert fields[5] == "contact"
+                continue
+            gap = (isqrt(square) - a - b) // 2
+            assert [round(float(f) * 1000) for f in fields[5:8]] == [gap, rule, gap - rule]
+
+
 def guided(shop):
     loom = Path("examples/loom.etch").read_text()
     classes = "class Supply 0.32 0.55 A D\nrouter Supply 1.1 0.5 12\n"
@@ -77,4 +117,5 @@ if __name__ == "__main__":
         expect_classes(bench)
         probes(bench)
         guided(bench)
+        review(bench)
         print("KiCad matched class assignments, width and clearance findings, plus a two-layer route with two via sizes")
