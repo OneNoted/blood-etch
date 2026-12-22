@@ -1,0 +1,79 @@
+namespace etch
+
+fn json_string(value: str) -> str {
+    let digits = "0123456789abcdef"
+    let text = "\""
+    for cp in value.chars() {
+        if cp < 32 || cp == 34 || cp == 92 || cp == 60 || cp == 62 || cp == 38 {
+            let code = cp.to_u64()
+            let hi = code / 16
+            let lo = code % 16
+            text.push("\\u00${digits[hi..hi+1]}${digits[lo..lo+1]}")
+        } else {
+            text.push_char(cp)
+        }
+    }
+    text.push("\"")
+    text
+}
+
+fn scene_header(board: Board) -> str {
+    let rules = board.rules
+    let out = "{\"schema\":1,\"units\":\"um\",\"board\":${json_string(board.name)}"
+    out.push(",\"width\":${board.width},\"height\":${board.height}")
+    out.push(",\"rules\":{\"gap\":${rules.gap},\"edge\":${rules.edge},\"track\":${rules.track}")
+    out.push(",\"drill\":${rules.drill},\"ring\":${rules.ring}}")
+    out
+}
+
+fn scene_item(item: Copper) -> str {
+    let text = "{\"kind\":${json_string(item.kind)},\"pin\":${json_string(item.pin)},\"net\":${item.net}"
+    text.push(",\"layers\":${item.layers},\"shape\":${json_string(item.shape)},\"line\":${item.line}")
+    text.push(",\"a\":[${item.a.x},${item.a.y}],\"b\":[${item.b.x},${item.b.y}]")
+    text.push(",\"width\":${item.width},\"height\":${item.height},\"hole\":${item.hole}")
+    if item.height > 0 && item.paste.enabled { text.push(",\"inset\":${item.paste.inset}") }
+    text.push("}")
+    text
+}
+
+fn scene_part(board: Board, part: Placement) -> str fails { Invalid } {
+    let pattern = board.patterns.get(part.pattern) ?? fail Invalid { why: "unknown footprint ${part.pattern}" }
+    let body = fitted_body(part, pattern)
+    let out = "{\"ref\":${json_string(part.ref)},\"pattern\":${json_string(part.pattern)}"
+    out.push(",\"value\":${json_string(part.value)},\"face\":${part.face},\"angle\":${part.angle}")
+    out.push(",\"anchor\":[${part.anchor.x},${part.anchor.y}],\"line\":${part.line}")
+    if body.present {
+        let bounds = body_bounds(body)
+        out.push(",\"bounds\":[${bounds.left / 2},${bounds.top / 2},${bounds.right / 2},${bounds.bottom / 2}]")
+        out.push(",\"margin\":${body.margin}")
+    }
+    out.push("}")
+    out
+}
+
+fn scene_geometry(board: Board) -> str fails { Invalid } {
+    let out = ",\"copper\":["
+    for i: u64 in 0..board.copper.len() {
+        if i > 0 { out.push(",") }
+        out.push(scene_item(board.copper[i]))
+    }
+    out.push("],\"parts\":[")
+    for j: u64 in 0..board.placements.len() {
+        if j > 0 { out.push(",") }
+        out.push(scene_part(board, board.placements[j])?)
+    }
+    out.push("]")
+    out
+}
+
+fn scene(board: Board) -> str fails { Invalid } {
+    let out = scene_header(board)
+    out.push(scene_geometry(board)?)
+    out.push(",\"nets\":[")
+    for i: u64 in 0..board.nets.len() {
+        if i > 0 { out.push(",") }
+        out.push(json_string(board.nets[i]))
+    }
+    out.push("]}\n")
+    out
+}

@@ -1,0 +1,26 @@
+namespace etch
+
+test "JSON strings cannot escape an inline script or open markup" {
+    let s = json_string("</script>&\"\t\n\\£")
+    assert s == "\"\\u003c/script\\u003e\\u0026\\u0022\\u0009\\u000a\\u005c£\""
+}
+
+test "surface pads keep mounting and pin coordinates in board space" {
+    let ok = try {
+        let text = scene(parse_board(smd_fixture())?)?
+        text.contains("\"parts\":[{\"ref\":\"D1\"") && text.contains("\"anchor\":[8000,6000]") &&
+        text.contains("\"a\":[8000,5000]") && text.contains("\"width\":1200,\"height\":801") &&
+        text.contains("\"pin\":\"D1.K\",\"net\":1") && text.contains("\"inset\":0")
+    } catch { _ => false }
+    assert ok
+}
+
+test "expose normalized body bounds after flipping and rotating" {
+    let ok = try {
+        let source = "board Reel 20 20\nnet N\nfootprint Test\nbody -2 -1 3 4 0.1\nhole 1 0 0 2 1\nend\nplace J1 Test Lug B 10 10 90 N"
+        let text = scene(parse_board(source)?)?
+        text.contains("\"bounds\":[6000,7000,11000,12000],\"margin\":100") && text.contains("\"hole\":1000") &&
+        !text.contains("\"inset\"")
+    } catch { _ => false }
+    assert ok
+}
