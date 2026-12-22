@@ -229,6 +229,20 @@ Inventories give tool shape, sizes and usage. `objects` reports source lines and
 * The Excellon profile requires M48, METRIC, decimal tool sizes and XY fields, G90, G05 and M30. Drill routes, slots, inch units and suppressed decimal points are unsupported.
 * Use printable ASCII, at most 512 KiB per file, 4096 bytes per command or drill line, 32,768 commands or lines, 512 tools and 8192 objects. These readers cover a restricted exchange profile and do not certify files. `mise run fabrication` compares both KiCad plot precisions and combined and separate drills.
 
+## Plot and pack
+
+```sh
+mise run run -- job examples/lantern.etch examples/lantern.wires
+mise run run -- plot examples/lantern.etch F.Cu lantern.gtl
+mise run run -- plot examples/lantern.etch drill lantern.drl
+mise run run -- pack examples/lantern.etch lantern.zip examples/lantern.wires
+mise run run -- recheck examples/lantern.etch lantern.zip examples/lantern.wires
+```
+
+`job` previews all eight checked files, including empty layers. `pack` writes the same set to one new [stored ZIP](https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT) with a fixed date and `pcb-BOARD` filename stem. The seven [X2 Gerbers](https://www.ucamco.com/en/gerber/downloads) use absolute 4.6 mm coordinates. The combined metric Excellon file distinguishes plated, via and non-plated tools using KiCad-style machine attributes. No separate plating files, silkscreen, manifest, BOM, placement data or source are included. Artwork contains pin, net and component names. Check the recipient's file requirements and inspect the plots before sharing. Empty layers are intentional and may need to be omitted for some workflows.
+
+Etch parses each plot and verifies its object list before writing. `recheck` rebuilds the job and compares bytes, without unpacking or modifying input. Renaming a file inside the archive, changing timestamps or recompressing it breaks the comparison. A match only confirms the same fabrication bytes. Source changes that do not alter the files can pass. Use `audit` to compare an unpacked job by geometry and attributes. `mise run pack` verifies ZIP fields, repeatability, rejection of changes and agreement with independent KiCad plots for Lantern, Tally and Keys.
+
 ## Audit a KiCad job
 
 Run `mise run run -- compare examples/fab/testpoint.etch F.Cu examples/fab/testpoint.gbr` for a standalone comparison. `expect BOARD LAYER [tools|objects]` lists the source projection. Supported layers are `F.Cu`, `B.Cu`, `F.Mask`, `B.Mask`, `F.Paste`, `B.Paste`, `Edge.Cuts` and `drill`.
