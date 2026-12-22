@@ -1,0 +1,61 @@
+namespace etch
+
+fn revision_board() -> str {
+    let source = "board Test 30 18\nnet A\nnet B\n"
+    source.push("footprint Mix\nbody -1 -1 4 1 0.1\nhole 1 0 0 1.6 0.8\nland 2 3 0 1 1.3 rect\nend\n")
+    source.push("place J1 Mix In F 6 4 0 A B\nplace J2 Mix Out F 6 14 0 A B\n")
+    source.push("route F 0.4 J1.1 J2.1\nroute F 0.3 J1.2 J2.2\n")
+    source
+}
+
+fn trial_edit(script: str) -> str {
+    try { edit_layout(revision_board(), "revise Test 30 18\n$script")?.source }
+        catch { Invalid { why } => why, Findings { text } => text }
+}
+
+test "flip preserves anchor through pad and separate net routing" {
+    let text = trial_edit("move J1 B 6 4 0\nvalue J1 Debug")
+    assert text.contains("place J1 Mix Debug B 6 4 0 A B")
+    assert text.contains("route F 0.4 J1.1 J2.1")
+    assert !text.contains("route F 0.3")
+    let ok = try { airwires(parse_board(text)?)?.len() == 1 } catch { _ => false }
+    assert ok
+}
+
+test "two simultaneous moves can trade places while a collision alone fails" {
+    assert trial_edit("move J1 F 6 14 0").contains("[web]")
+    let text = trial_edit("move J1 F 6 14 0\nmove J2 F 6 4 0")
+    assert text.contains("place J1 Mix In F 6 14 0 A B")
+    assert text.contains("place J2 Mix Out F 6 4 0 A B")
+    assert !text.contains("route ")
+}
+
+test "generated guard checks original identity and assignments independent of operation order" {
+    let guard = "expect J1 Mix In F 6 4 0 A B"
+    let text = trial_edit("value J1 Probe\n$guard\nrip A")
+    assert text.contains("place J1 Mix Probe F 6 4 0 A B")
+    assert text.contains("route F 0.3") && !text.contains("route F 0.4")
+    assert trial_edit("expect J1 Mix In F 6 4 0 B A\nvalue J1 Probe").contains("stale")
+    assert trial_edit("expect J1 Mix In F 6 4 0 A\nvalue J1 Probe").contains("stale")
+}
+
+test "invalid edit plans fail with their command line" {
+    for s in ["move J1 F 3 2 35", "move J3 B 3 4 0", "value J2 +!", "move J1 F 3 2", "rip Q", "run"] {
+        assert trial_edit(s).contains("edit line 2")
+    }
+    for s in ["value J1 X\nvalue J1 Y", "move J2 F 3 2 0\nmove J2 F 6 2 0", "rip A\nrip A"] {
+        assert trial_edit(s).contains("edit line 3")
+    }
+    for s in ["revise Other 30 18", "revise Test 31 18", "value J1 Test", "", "revise Test 30 18\nmove J1 F 6 4 0"] {
+        assert try { let _ = edit_layout(revision_board(), s)?; false } catch { _ => true }
+    }
+}
+
+test "a quarter turn changes dimensions even when a rectangular land center is fixed" {
+    let source = "board Turn 20 20\nnet A\nfootprint Pad\nland 1 0 0 1 2 rect\nend\nplace J Pad X F 4 4 0 A\ntrack A F 0.25 4 4 8 4"
+    let ok = try {
+        let result = edit_layout(source, "revise Turn 20 20\nmove J F 4 4 90")?
+        result.removed == 1 && result.source.contains("place J Pad X F 4 4 90 A")
+    } catch { _ => false }
+    assert ok
+}

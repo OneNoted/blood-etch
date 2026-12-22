@@ -1,0 +1,84 @@
+namespace etch
+
+struct EditPlan {
+    named: bool = false,
+    moves: Map<str, Placement> = Map.new(),
+    values: Map<str, str> = Map.new(),
+    guards: Map<str, u64> = Map.new(),
+    clear: Map<str, u64> = Map.new()
+}
+
+fn guarded_part(fields: Vec<str>, original: str) -> bool {
+    let source = original.split_whitespace()
+    if fields.len() != source.len() { return false }
+    for i: u64 in 1..source.len() {
+        if fields[i] != source[i] { return false }
+    }
+    true
+}
+
+fn identify_layout(board: Board, fields: Vec<str>) fails { Invalid } {
+    if fields.len() != 4 || fields[0] != "revise" { fail Invalid { why: "expected revise NAME WIDTH HEIGHT" } }
+    if fields[1] != board.name || microns(fields[2])? != board.width || microns(fields[3])? != board.height {
+        fail Invalid { why: "expected revise ${board.name} ${mm(board.width)} ${mm(board.height)}" }
+    }
+}
+
+fn edit_instruction(mut plan: EditPlan, board: Board, original: Vec<str>, fields: Vec<str>) fails { Invalid } {
+    if !plan.named {
+        identify_layout(board, fields)?
+        plan.named = true
+        return
+    }
+    let op = fields[0]
+    if op == "rip" {
+        if fields.len() < 2 { fail Invalid { why: "expected rip NET ..." } }
+        for i: u64 in 1..fields.len() {
+            let name = fields[i]
+            if plan.clear.contains_key(name) { fail Invalid { why: "duplicate rip target $name" } }
+            plan.clear.insert(name, lookup(board, name)?)
+        }
+        return
+    }
+    if fields.len() < 2 || (op != "move" && op != "value" && op != "expect") {
+        fail Invalid { why: "expected move, value, expect or rip" }
+    }
+    let ref = fields[1]
+    let id = board.refs.get(ref) ?? 0u64
+    if id == 0 { fail Invalid { why: "no placement for $ref" } }
+    let part = board.placements[id - 1]
+    if op == "expect" {
+        if plan.guards.contains_key(ref) { fail Invalid { why: "duplicate guard for $ref" } }
+        if !guarded_part(fields, original[part.line - 1]) { fail Invalid { why: "stale placement for $ref" } }
+        plan.guards.insert(ref, part.line)
+    } else if op == "value" {
+        if fields.len() != 3 { fail Invalid { why: "expected value REF VALUE" } }
+        if plan.values.contains_key(ref) { fail Invalid { why: "duplicate value for $ref" } }
+        token(fields[2])?
+        plan.values.insert(ref, fields[2])
+    } else {
+        if fields.len() != 6 { fail Invalid { why: "expected move REF F|B X Y ANGLE" } }
+        if plan.moves.contains_key(ref) { fail Invalid { why: "duplicate move for $ref" } }
+        part.face = layer_id(fields[2])?
+        part.anchor = point(fields, 3)?
+        part.angle = quarter_turn(fields[5])?
+        if !inside(board, part.anchor) { fail Invalid { why: "placement origin outside board" } }
+        plan.moves.insert(ref, part)
+    }
+}
+
+fn parse_edits(board: Board, original: Vec<str>, script: str) -> EditPlan fails { Invalid } {
+    let plan = EditPlan {}
+    let lines = script.split("\n")
+    if lines.len() > 2049 { fail Invalid { why: "edit plan exceeds 2048 lines" } }
+    for i: u64 in 0..lines.len() {
+        let n = i + 1
+        if lines[i].len > 4096 { fail Invalid { why: "edit line $n: more than 4096 bytes" } }
+        let fields = lines[i].split_whitespace()
+        if fields.len() == 0 { continue }
+        try { edit_instruction(mut plan, board, original, fields)? }
+            catch { Invalid { why } => fail Invalid { why: "edit line $n: $why" } }
+    }
+    if !plan.named { fail Invalid { why: "expected revise NAME WIDTH HEIGHT" } }
+    plan
+}

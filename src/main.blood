@@ -16,6 +16,7 @@ fn usage() -> str {
     text.push("  classes BOARD   inspect effective copper rules by net\n")
     text.push("  nets BOARD   list per-net pads, vias and segments as TSV\n")
     text.push("  check BOARD [PINOUT.wires]   check rules, continuity and assignments\n")
+    text.push("  edit BOARD SCRIPT [OUT.etch]   preview or save a placement revision\n")
     text.push("  rip BOARD OUT.etch NET ...   remove routing from selected nets\n")
     text.push("  weave BOARD WIDTH PITCH OUT.etch [nets|reverse|short|long|best]   connect all pins\n")
     text.push("  path BOARD F|B|both WIDTH PITCH FROM TO [OUT.etch]   route one pin pair\n")
@@ -73,6 +74,7 @@ fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid
     let action = std.sys.Env.arg(0) ?? ""
     if action == "--help" || action == "-h" { return usage() }
     let path = std.sys.Env.arg(1) ?? fail Invalid { why: usage() }
+    if action == "edit" { return edit_command(path)? }
     if action == "rip" { return rip_command(path)? }
     if action == "margins" {
         let window = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }

@@ -18,7 +18,10 @@ fn routing_net(board: Board, fields: Vec<str>) -> str fails { Invalid } {
 }
 
 fn strip_routes(board: Board, source: str, targets: Map<str, u64>) -> Stripped fails { Invalid } {
-    let lines = source.split("\n")
+    strip_lines(board, source.split("\n"), targets)?
+}
+
+fn strip_lines(board: Board, lines: Vec<str>, targets: Map<str, u64>) -> Stripped fails { Invalid } {
     let result = Stripped {}
     for i: u64 in 0..lines.len() {
         let signal = routing_net(board, lines[i].split_whitespace())?
