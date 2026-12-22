@@ -1,0 +1,49 @@
+namespace etch
+
+fn route_fixture() -> str {
+    "board Bus 20 10\nnet N\n${endpoints()}"
+}
+
+test "named plated stitch carries a change of layer" {
+    let text = "${route_fixture()}stitch mid N 10 5 0.8 0.4\nroute F 0.3 A.1 @mid\nroute B 0.3 @mid B.1"
+    let ok = try {
+        let board = parse_board(text)?
+        check_board(board)?.violations == 0 && board.copper.len() == 5 && board.copper[2].kind == "via"
+    } catch { _ => false }
+    assert ok
+}
+
+test "a repeated layer node creates a named branch without a hole" {
+    let text = "${route_fixture()}node tap N F 10 5\npad C.1 N 10 2 1 0.4\nroute F 0.3 A.1 @tap B.1\nroute F 0.3 @tap C.1"
+    let ok = try {
+        let board = parse_board(text)?
+        board.copper.len() == 6 && board.copper[3].kind == "track" &&
+        board.copper[5].a.x == 10000 && !diagnostic(board, check_board(board)?).contains("[stub]")
+    } catch { _ => false }
+    assert ok
+}
+
+test "inner explicit coordinates preserve named endpoints" {
+    let text = "${route_fixture()}route B 0.3 A.1 3,4 17,4 B.1"
+    let ok = try {
+        let board = parse_board(text)?
+        board.copper.len() == 5 && board.copper[4].b.x == 18000 && board.copper[2].layers == 2
+    } catch { _ => false }
+    assert ok
+}
+
+test "invalid anchors and net changes fail before drawing" {
+    let source = "${route_fixture()}net M\nnode tap N B 10 5\nnode other M B 11 5\n"
+    assert rejects_board("${source}route F 0.25 A.1 @tap", "unavailable on F")
+    assert rejects_board("${source}route B 0.25 A.1 @other", "belongs to M")
+    assert rejects_board("${source}route B 0.25 A.1 @unknown", "unknown route node")
+    assert rejects_board("${source}route B 0.25 A.2 @tap", "unknown pin")
+    assert rejects_board("${source}route B 0.25 A.1 2,3", "named point")
+    assert rejects_board("${source}route B 0.25 A.1 3,7 B.1", "45 degree")
+    assert rejects_board("${source}stitch tap N 10 5 0.8 0.4", "duplicate route node")
+    assert rejects_board("${source}node edge N F 2 20", "outside board")
+}
+
+test "surface pads cannot be targeted on the wrong side" {
+    assert rejects_board("${smd_fixture()}route F 0.3 D1.A D1.K", "unavailable on F")
+}

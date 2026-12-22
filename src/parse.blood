@@ -23,12 +23,12 @@ fn route_line(mut board: Board, f: Vec<str>, line: u64) fails { Invalid } {
     let net = lookup(board, f[1])?
     let layers = layer_id(f[2])?
     let width = positive(f[3])?
+    let run = RunSpec { net, layer: layers, width, line }
     let a = point(f, 4)?
     let i: u64 = 6
     while i < f.len() {
         let b = point(f, i)?
-        check_step(a, b)?
-        add_copper(mut board, Copper { kind: "track", net, layers, a, b, width, line })?
+        draw_step(mut board, run, a, b)?
         a = b
         i += 2
     }
@@ -64,6 +64,10 @@ fn board_line(mut board: Board, f: Vec<str>, line: u64) fails { Invalid } {
         drilled(mut board, f, line)?
     } else if op == "place" {
         place_part(mut board, f, line)?
+    } else if op == "node" || op == "stitch" {
+        declare_anchor(mut board, f, line)?
+    } else if op == "route" {
+        named_route(mut board, f, line)?
     } else if op == "track" {
         route_line(mut board, f, line)?
     } else { fail Invalid { why: "unknown statement $op" } }

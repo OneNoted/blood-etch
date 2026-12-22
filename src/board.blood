@@ -35,7 +35,8 @@ struct Board {
     copper: Vec<Copper> = [],
     patterns: Map<str, Pattern> = Map.new(),
     placements: Vec<Placement> = [],
-    refs: Map<str, u64> = Map.new()
+    refs: Map<str, u64> = Map.new(),
+    nodes: Map<str, Anchor> = Map.new()
 }
 
 fn token(text: str) fails { Invalid } {

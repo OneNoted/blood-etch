@@ -1,0 +1,93 @@
+namespace etch
+
+copy struct Anchor {
+    at: Point,
+    net: u64,
+    layers: u8
+}
+
+copy struct RunSpec {
+    net: u64,
+    layer: u8,
+    width: i64,
+    line: u64
+}
+
+fn segment(run: RunSpec, a: Point, b: Point) -> Copper {
+    Copper {
+        kind: "track", net: run.net, layers: run.layer, a, b,
+        width: run.width, line: run.line
+    }
+}
+
+fn draw_step(mut board: Board, run: RunSpec, a: Point, b: Point) fails { Invalid } {
+    check_step(a, b)?
+    add_copper(mut board, segment(run, a, b))?
+}
+
+fn declare_anchor(mut board: Board, f: Vec<str>, line: u64) fails { Invalid } {
+    let plated = f[0] == "stitch"
+    if plated && f.len() != 7 { fail Invalid { why: "expected stitch NAME NET X Y DIAMETER DRILL" } }
+    if !plated && f.len() != 6 { fail Invalid { why: "expected node NAME NET F|B X Y" } }
+    let name = f[1]
+    token(name)?
+    if board.nodes.contains_key(name) { fail Invalid { why: "duplicate route node $name" } }
+    if board.nodes.len() >= 2048 { fail Invalid { why: "more than 2048 route nodes" } }
+    let net = lookup(board, f[2])?
+    let anchor = Anchor { at: Point { x: 0, y: 0 }, net, layers: 3u8 }
+    if plated {
+        anchor.at = point(f, 3)?
+        let via = ["via", f[2], f[3], f[4], f[5], f[6]]
+        drilled(mut board, via, line)?
+    } else {
+        anchor.layers = layer_id(f[3])?
+        anchor.at = point(f, 4)?
+        if !inside(board, anchor.at) { fail Invalid { why: "node outside board" } }
+    }
+    board.nodes.insert(name, anchor)
+}
+
+fn route_anchor(board: Board, name: str) -> Anchor fails { Invalid } {
+    if name.len > 0 && name[0] == 64 {
+        let key = name[1..name.len]
+        return board.nodes.get(key) ?? fail Invalid { why: "unknown route node $name" }
+    }
+    let i = board.pins.get(name) ?? fail Invalid { why: "unknown pin $name" }
+    let pad = board.copper[i]
+    Anchor { at: pad.a, net: pad.net, layers: pad.layers }
+}
+
+fn on_face(board: Board, name: str, layer: u8) -> Anchor fails { Invalid } {
+    let anchor = route_anchor(board, name)?
+    if !common_face(layer, anchor.layers) {
+        fail Invalid { why: "$name is unavailable on ${face_name(layer)}" }
+    }
+    anchor
+}
+
+fn waypoint(board: Board, token_text: str, run: RunSpec, last: bool) -> Point fails { Invalid } {
+    if token_text.contains(",") {
+        if last { fail Invalid { why: "route must end at a named point" } }
+        let coords = token_text.split(",")
+        if coords.len() != 2 { fail Invalid { why: "expected an X,Y waypoint" } }
+        return point(coords, 0)?
+    }
+    let anchor = on_face(board, token_text, run.layer)?
+    if anchor.net != run.net {
+        fail Invalid { why: "$token_text belongs to ${board.nets[anchor.net]}, expected ${board.nets[run.net]}" }
+    }
+    anchor.at
+}
+
+fn named_route(mut board: Board, f: Vec<str>, line: u64) fails { Invalid } {
+    if f.len() < 5 { fail Invalid { why: "expected route F|B WIDTH START ... END" } }
+    let layer = layer_id(f[1])?
+    let first = on_face(board, f[3], layer)?
+    let run = RunSpec { net: first.net, layer, width: positive(f[2])?, line }
+    let a = first.at
+    for i: u64 in 4..f.len() {
+        let b = waypoint(board, f[i], run, i + 1 == f.len())?
+        draw_step(mut board, run, a, b)?
+        a = b
+    }
+}
