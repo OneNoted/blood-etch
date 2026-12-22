@@ -1,0 +1,43 @@
+namespace etch
+
+fn zip_number(bytes: [u8], start: u64) -> u64 {
+    let n: u64 = 0
+    for i: u64 in 0..4 {
+        n = n * 256 + bytes[start + 3 - i].to_u64()
+    }
+    n
+}
+
+test "directory points to every local header and agrees on byte counts" {
+    let ok = try {
+        let board = transition_board()?
+        let files = production_files(board, Schedule {})?
+        let archive = package_job(board.name, files)?
+        let raw = archive.view_of()
+        let end = raw.len - 22
+        let valid = zip_number(raw, end) == 0x06054b50u64
+        let index = zip_number(raw, end + 16)
+        let at: u64 = 0
+        for file in files {
+            if zip_number(raw, at) != 0x04034b50u64 || zip_number(raw, at + 14) != file.crc { valid = false }
+            if zip_number(raw, at + 18) != file.text.len { valid = false }
+            if zip_number(raw, index) != 0x02014b50u64 || zip_number(raw, index + 42) != at { valid = false }
+            if zip_number(raw, index + 16) != file.crc { valid = false }
+            at += 30 + file.name.len + file.text.len
+            index += 46 + file.name.len
+        }
+        valid && index == end && at == zip_number(raw, end + 16)
+    } catch { _ => false }
+    assert ok
+}
+
+test "only verified names in the complete stack can enter the job" {
+    let ok = try {
+        let board = transition_board()?
+        let files = production_files(board, Schedule {})?
+        files[3].name = "wrong.gts"
+        let _ = package_job(board.name, files)?
+        false
+    } catch { Invalid { why } => why.contains("unexpected file"), _ => false }
+    assert ok
+}

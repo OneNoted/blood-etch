@@ -20,6 +20,7 @@ fn usage() -> str {
     text.push("  rules BOARD  check dimensions, spacing and shorts\n")
     text.push("  project BOARD OUT.kicad_pro   export rules beside OUT.kicad_pcb\n")
     text.push("  kicad BOARD OUT.kicad_pcb [draft|checked]   write an editable layout\n")
+    text.push("  pack BOARD OUT.zip [PINOUT.wires]   bundle a checked fabrication job\n")
     text.push("  job BOARD [PINOUT.wires]   preview checked layer sizes and checksums\n")
     text.push("  plot BOARD LAYER FILE   write checked X2 Gerber or combined metric drill\n")
     text.push("  audit BOARD STEM [PINOUT.wires]   check the KiCad fabrication set\n")
@@ -49,9 +50,13 @@ fn read_text(path: str) -> str needs { std.sys.Fs } fails { Invalid, std.sys.IoE
 
 fn save_text(output: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
     let bytes = std.text.to_bytes(text)
+    save_bytes(output, bytes.view_of())?
+}
+
+fn save_bytes(output: str, bytes: [u8]) needs { std.sys.Fs } fails { std.sys.IoError } {
     let fd = std.sys.Fs.open(output, .CreateNew)?
     defer { let _ = try std.sys.Fs.close(move fd) }
-    std.sys.Fs.write_all(fd, bytes.view_of())?
+    std.sys.Fs.write_all(fd, bytes)?
     std.sys.Fs.sync(fd)?
 }
 
@@ -60,6 +65,7 @@ fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid
     if action == "--help" || action == "-h" { return usage() }
     let path = std.sys.Env.arg(1) ?? fail Invalid { why: usage() }
     if action == "scene" || action == "viewer" { return export_inspection(path, action == "viewer")? }
+    if action == "pack" { return pack_command(path)? }
     if action == "job" { return job_command(path)? }
     if action == "plot" { return plot_command_line(path)? }
     if action == "audit" { return audit_command(path)? }

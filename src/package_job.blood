@@ -1,0 +1,77 @@
+namespace etch
+
+fn stored_fields(mut bytes: std.bytes.Bytes, file: PlotFile) {
+    bytes.push_u16_le(10u16)
+    bytes.push_u16_le(0u16)
+    bytes.push_u16_le(0u16)
+    bytes.push_u16_le(0u16)
+    bytes.push_u16_le(33u16)
+    bytes.push_u32_le(file.crc.to_u32())
+    bytes.push_u32_le(file.text.len.to_u32())
+    bytes.push_u32_le(file.text.len.to_u32())
+    bytes.push_u16_le(file.name.len.to_u16())
+    bytes.push_u16_le(0u16)
+}
+
+fn stored_file(mut bytes: std.bytes.Bytes, file: PlotFile) {
+    bytes.push_u32_le(0x04034b50u32)
+    stored_fields(mut bytes, file)
+    bytes.push_str(file.name)
+    bytes.push_str(file.text)
+}
+
+fn directory_record(mut bytes: std.bytes.Bytes, file: PlotFile, offset: u64) {
+    bytes.push_u32_le(0x02014b50u32)
+    bytes.push_u16_le(20u16)
+    stored_fields(mut bytes, file)
+    bytes.push_u16_le(0u16)
+    bytes.push_u16_le(0u16)
+    bytes.push_u16_le(0u16)
+    bytes.push_u32_le(0u32)
+    bytes.push_u32_le(offset.to_u32())
+    bytes.push_str(file.name)
+}
+
+fn close_directory(mut bytes: std.bytes.Bytes, count: u64, start: u64) {
+    let length = bytes.len() - start
+    bytes.push_u32_le(0x06054b50u32)
+    bytes.push_u16_le(0u16)
+    bytes.push_u16_le(0u16)
+    bytes.push_u16_le(count.to_u16())
+    bytes.push_u16_le(count.to_u16())
+    bytes.push_u32_le(length.to_u32())
+    bytes.push_u32_le(start.to_u32())
+    bytes.push_u16_le(0u16)
+}
+
+fn package_job(name: str, files: Vec<PlotFile>) -> std.bytes.Bytes fails { Invalid } {
+    token(name)?
+    let layers = layer_stack()
+    if layers.len() != files.len() { fail Invalid { why: "incomplete fabrication job" } }
+    let bytes = std.bytes.Bytes.new()
+    let offsets: Vec<u64> = []
+    for i: u64 in 0..files.len() {
+        let file = files[i]
+        if file.layer != layers[i].name || file.name != "pcb-$name${layers[i].suffix}" {
+            fail Invalid { why: "unexpected file for ${layers[i].name}" }
+        }
+        if file.text.len == 0 || file.text.len > 524288 { fail Invalid { why: "invalid job member size" } }
+        offsets.push(bytes.len())
+        stored_file(mut bytes, file)
+    }
+    let start = bytes.len()
+    for i: u64 in 0..files.len() { directory_record(mut bytes, files[i], offsets[i]) }
+    close_directory(mut bytes, files.len(), start)
+    bytes
+}
+
+fn pack_command(path: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, Findings, std.sys.IoError } {
+    let target = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
+    if (std.sys.Env.arg(4) ?? "") != "" { fail Invalid { why: usage() } }
+    let board = parse_board(read_text(path)?)?
+    let schedule = optional_schedule(std.sys.Env.arg(3) ?? "")?
+    let files = production_files(board, schedule)?
+    let archive = package_job(board.name, files)?
+    save_bytes(target, archive.view_of())?
+    "Wrote $target (${archive.len()} bytes)\n${job_table(files)}"
+}
