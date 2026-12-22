@@ -55,8 +55,8 @@ fn svg_drills(mut text: str, board: Board) {
 }
 
 fn proof(board: Board, view: str) -> str fails { Invalid } {
-    if view != "front" && view != "back" && view != "both" {
-        fail Invalid { why: "view must be front, back or both" }
+    if view != "front" && view != "back" && view != "both" && view != "ratsnest" {
+        fail Invalid { why: "view must be front, back, both or ratsnest" }
     }
     let w = 2 * board.width
     let h = 2 * board.height
@@ -71,6 +71,7 @@ fn proof(board: Board, view: str) -> str fails { Invalid } {
     if view != "back" { svg_layer(mut out, board, 1u8, "front") }
     svg_layer(mut out, board, 3u8, "plated")
     svg_drills(mut out, board)
+    if view == "ratsnest" { out.push(airwire_svg(board)?) }
     if view == "back" { out.push("</g>\n") }
     out.push("</svg>\n")
     out

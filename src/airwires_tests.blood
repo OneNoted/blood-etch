@@ -1,0 +1,47 @@
+namespace etch
+
+fn air_fixture() -> str {
+    let source = "board Test 20 20\nnet N\npad J1.A N 2 2 1 0.4\npad J1.B N 16 16 1 0.4\n"
+    source.push("pad J1.C N 4 2 1 0.4\npad J1.D N 14 16 1 0.4\n")
+    source
+}
+
+test "spanning tree retains the best edge across visited islands" {
+    let table = try { wire_table(parse_board(air_fixture())?)? } catch { _ => "" }
+    assert table.contains("N\tJ1.A\tJ1.C\teither\t2")
+    assert table.contains("N\tJ1.C\tJ1.D\teither\t17.205")
+    assert table.contains("N\tJ1.D\tJ1.B\teither\t2")
+    assert table.split("\n").len() == 4
+}
+
+test "existing routes contract groups and floating copper is not an endpoint" {
+    let source = "${air_fixture()}route F 0.3 J1.A diag J1.B\ntrack N F 0.3 2 12 3 12"
+    let text = try { wire_table(parse_board(source)?)? } catch { _ => "" }
+    assert text.contains("N\tJ1.A\tJ1.C\teither\t2")
+    assert text.contains("N\tJ1.B\tJ1.D\teither\t2")
+    assert text.split("\n").len() == 3
+}
+
+test "the same positions on opposite faces require a layer change" {
+    let source = "board Test 20 20\nnet N\nfootprint L\nland 1 0 0 1 1 rect\nend\n"
+    source.push("place J1 L Test F 4 4 0 N\nplace J2 L Test B 4 4 0 N")
+    let ok = try {
+        let board = parse_board(source)?
+        let svg = proof(board, "ratsnest")?
+        wire_table(board)?.contains("N\tJ1.1\tJ2.1\tchange\t0") &&
+        svg.contains("id='airwires'") && svg.contains("J1.1 to J2.1 / change") && svg.contains("r='1500'")
+    } catch { _ => false }
+    assert ok
+}
+
+test "an equal length choice prefers two contacts that share a face" {
+    let source = "board Test 20 20\nnet N\nfootprint L\nland 1 0 0 1 1 rect\nend\n"
+    source.push("place J1 L Test F 4 4 0 N\nplace J2 L Test B 4 6 0 N\nplace J3 L Test F 6 4 0 N")
+    let text = try { wire_table(parse_board(source)?)? } catch { _ => "" }
+    assert text.contains("N\tJ1.1\tJ3.1\tF\t2\nN\tJ1.1\tJ2.1\tchange\t2")
+}
+
+test "fully connected terminals remove airwires" {
+    let ok = try { airwires(transition_board()?)?.len() == 0 } catch { _ => false }
+    assert ok
+}

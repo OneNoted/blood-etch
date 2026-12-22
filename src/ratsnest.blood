@@ -1,0 +1,21 @@
+namespace etch
+
+fn airwire_svg(board: Board) -> str fails { Invalid } {
+    let text = "<g id='airwires' fill='none' stroke-width='240' stroke-linecap='round'>\n"
+    for wire in airwires(board)? {
+        let a = board.copper[wire.first]
+        let b = board.copper[wire.second]
+        let ink = "#d9f99d"
+        if wire.faces == 0 { ink = "#ff9af1" }
+        let title = "${board.nets[a.net]} / ${a.pin} to ${b.pin} / ${face_hint(wire)}"
+        if same_point(a.a, b.a) {
+            text.push("<circle cx='${2 * a.a.x}' cy='${2 * a.a.y}' r='1500' stroke='$ink'>")
+            text.push("<title>$title</title></circle>\n")
+        } else {
+            text.push("<path d='M${2 * a.a.x} ${2 * a.a.y} L${2 * b.a.x} ${2 * b.a.y}' ")
+            text.push("stroke='$ink' stroke-dasharray='750 500'><title>$title</title></path>\n")
+        }
+    }
+    text.push("</g>\n")
+    text
+}
