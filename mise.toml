@@ -49,3 +49,6 @@ run = "node tools/viewer.mjs"
 
 [tasks.mechanics]
 run = "python3 tools/mechanics.py"
+
+[tasks.pack]
+run = "python3 tools/pack.py"
