@@ -1,0 +1,26 @@
+namespace etch
+
+test "interleaved standalone pads share a reference in first appearance order" {
+    let text = "board Test 10 10\nnet A\npad J1.A A 1 4 1 0.4\npad J2.Z A 8 4 1 0.4\npad J1.B A 5 4 1 0.4"
+    let refs = try { scene_probes(parse_board(text)?) } catch { _ => "" }
+    assert refs == ",\"refs\":[{\"name\":\"J1\",\"pads\":[0,2]},{\"name\":\"J2\",\"pads\":[1]}]"
+}
+
+test "one statement for a whole placement and no unrelated declarations" {
+    let source = smd_fixture()
+    let lines = try { scene_sources(parse_board(source)?, source) } catch { _ => "" }
+    assert lines == ",\"source\":{\"8\":\"place D1 Test Red B 8 6 90 N M\"}"
+}
+
+test "a wrong schedule links intended connections to copper" {
+    let text = try { scene(air_fixture(), wiring("\nWrong J1.A J1.B")?)? } catch { _ => "" }
+    assert text.contains("\"violations\":7")
+    assert text.contains("\"code\":\"assignment\"")
+    assert text.contains("\"code\":\"extra\"")
+    assert text.contains("\"wiring\":[{\"pin\":\"J1.A\",\"net\":\"Wrong\",\"line\":2}")
+}
+
+test "empty boards have no phantom references" {
+    let text = try { scene("board Blank 1 1", Schedule {})? } catch { _ => "" }
+    assert text.contains("\"refs\":[],\"wiring\":[],\"source\":{}")
+}

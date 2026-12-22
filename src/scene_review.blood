@@ -56,9 +56,10 @@ fn scene_islands(groups: Vec<Island>) -> str {
     out
 }
 
-fn scene_review(board: Board) -> str fails { Invalid } {
+fn scene_review(board: Board, schedule: Schedule) -> str fails { Invalid } {
     let inspection = inspect_board(board)?
     let wires = plan_wires(board, inspection.groups)?
+    if schedule.expected.len() > 0 { verify_pins(board, schedule, mut inspection.report) }
     let out = scene_report(inspection.report)
     out.push(scene_islands(inspection.groups))
     out.push(scene_airwires(wires))

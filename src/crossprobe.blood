@@ -1,0 +1,57 @@
+namespace etch
+
+fn scene_sources(board: Board, source: str) -> str {
+    let lines = source.split("\n")
+    let text = ",\"source\":{"
+    let previous: u64 = 0
+    for item in board.copper {
+        let n = item.line
+        if n == previous { continue }
+        if previous != 0 { text.push(",") }
+        text.push("\"$n\":${json_string(lines[n - 1])}")
+        previous = n
+    }
+    text.push("}")
+    text
+}
+
+fn scene_assignments(schedule: Schedule) -> str {
+    let out = ",\"wiring\":["
+    for i: u64 in 0..schedule.expected.len() {
+        let assignment = schedule.expected[i]
+        if i > 0 { out.push(",") }
+        out.push("{\"pin\":${json_string(assignment.pin)},\"net\":${json_string(assignment.net)}")
+        out.push(",\"line\":${assignment.line}}")
+    }
+    out.push("]")
+    out
+}
+
+struct Probe {
+    name: str,
+    ids: Vec<u64> = []
+}
+
+fn scene_probes(board: Board) -> str {
+    let indices: Map<str, u64> = Map.new()
+    let refs: Vec<Probe> = []
+    for i: u64 in 0..board.copper.len() {
+        let pin = board.copper[i].pin
+        if pin == "" { continue }
+        let name = pin.split(".")[0]
+        let index = indices.get(name) ?? refs.len()
+        if index == refs.len() {
+            indices.insert(name, index)
+            refs.push(Probe { name })
+        }
+        refs[index].ids.push(i)
+    }
+    let out = ",\"refs\":["
+    for j: u64 in 0..refs.len() {
+        let ref = refs[j]
+        if j > 0 { out.push(",") }
+        out.push("{\"name\":${json_string(ref.name)},\"pads\":${scene_indices(ref.ids)}}")
+    }
+    out.push("]")
+    out
+}

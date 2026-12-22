@@ -1,7 +1,7 @@
 namespace etch
 
 test "open connections retain source pointers for the inspector" {
-    let text = try { scene(parse_board(air_fixture())?)? } catch { _ => "" }
+    let text = try { scene(air_fixture(), Schedule {})? } catch { _ => "" }
     assert text.contains("\"violations\":3")
     assert text.contains("\"features\":[0,1]")
     assert text.contains("\"islands\":[[0],[1],[2],[3]]")
@@ -10,7 +10,7 @@ test "open connections retain source pointers for the inspector" {
 
 test "partial route changes airwire plan, island membership and copper totals" {
     let source = "${air_fixture()}track N B 0.4 2 2 4 2"
-    let text = try { scene(parse_board(source)?)? } catch { _ => "" }
+    let text = try { scene(source, Schedule {})? } catch { _ => "" }
     assert text.contains("\"violations\":2")
     assert text.contains("\"islands\":[[0,2,4],[1],[3]]")
     assert text.contains("\"front\":0,\"back\":2000,\"length\":2000")

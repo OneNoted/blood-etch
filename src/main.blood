@@ -25,7 +25,7 @@ fn usage() -> str {
     text.push("  gerber FILE [tools|objects]   inspect metric Gerber artwork\n")
     text.push("  paste BOARD OUT.svg front|back   inspect paste apertures\n")
     text.push("  assembly BOARD OUT.svg front|back   print a mounting guide\n")
-    text.push("  scene BOARD OUT.json   write inspection geometry in microns\n")
+    text.push("  scene BOARD OUT.json [PINOUT.wires]   write inspection geometry in microns\n")
     text.push("  svg BOARD OUT.svg [both|front|back|ratsnest]   draw a new board proof\n")
     text.push("Use millimeters with up to three decimal places. Try examples/bridge.etch")
     text
@@ -56,9 +56,11 @@ fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid
     let path = std.sys.Env.arg(1) ?? fail Invalid { why: usage() }
     if action == "scene" {
         let output = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
-        if (std.sys.Env.arg(3) ?? "") != "" { fail Invalid { why: usage() } }
-        let board = parse_board(read_text(path)?)?
-        save_text(output, scene(board)?)?
+        if (std.sys.Env.arg(4) ?? "") != "" { fail Invalid { why: usage() } }
+        let wires = std.sys.Env.arg(3) ?? ""
+        let schedule = Schedule {}
+        if wires != "" { schedule = wiring(read_text(wires)?)? }
+        save_text(output, scene(read_text(path)?, schedule)?)?
         return "saved $output"
     }
     if action == "audit" { return audit_command(path)? }

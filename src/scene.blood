@@ -66,7 +66,8 @@ fn scene_geometry(board: Board) -> str fails { Invalid } {
     out
 }
 
-fn scene(board: Board) -> str fails { Invalid } {
+fn scene(source: str, schedule: Schedule) -> str fails { Invalid } {
+    let board = parse_board(source)?
     let out = scene_header(board)
     out.push(scene_geometry(board)?)
     out.push(",\"nets\":[")
@@ -75,7 +76,10 @@ fn scene(board: Board) -> str fails { Invalid } {
         out.push(json_string(board.nets[i]))
     }
     out.push("]")
-    out.push(scene_review(board)?)
+    out.push(scene_review(board, schedule)?)
+    out.push(scene_probes(board))
+    out.push(scene_assignments(schedule))
+    out.push(scene_sources(board, source))
     out.push("}\n")
     out
 }
