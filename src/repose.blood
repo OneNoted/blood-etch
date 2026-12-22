@@ -1,0 +1,72 @@
+namespace etch
+
+copy struct Pose {
+    anchor: Point,
+    face: u8,
+    angle: i64
+}
+
+fn valid_pose(raw: [i32]) -> bool {
+    if raw[0] < 0 || raw[0] > 500000 || raw[1] < 0 || raw[1] > 500000 { return false }
+    if raw[2] != 1 && raw[2] != 2 { return false }
+    raw[3] == 0 || raw[3] == 90 || raw[3] == 180 || raw[3] == 270
+}
+
+fn unpack_pose(raw: [i32]) -> Pose {
+    Pose {
+        anchor: Point { x: raw[0].to_i64(), y: raw[1].to_i64() },
+        face: raw[2].to_u8(), angle: raw[3].to_i64()
+    }
+}
+
+fn local_offset(old: Pose, world: Point) -> Point {
+    let local = rotate(relative(world, old.anchor), (360 - old.angle) % 360)
+    if old.face == 2 { local.x = 0 - local.x }
+    local
+}
+
+fn valid_pad_row(input: [i32], face: i32) -> bool {
+    if input[0] < -500000 || input[0] > 1000000 || input[1] < -500000 || input[1] > 1000000 { return false }
+    let width = input[2]
+    let height = input[3]
+    let layers = input[4]
+    if layers == 0 { return width == 0 && height == 0 }
+    if width <= 0 || width > 500000 || height > 500000 { return false }
+    if layers == 3 { return height == 0 }
+    layers == face && height > 0
+}
+
+@export("place")
+fn live_place(frame: [i32], input: [i32], mut output: [i32]) -> i32 {
+    if frame.len != 8 || input.len > 650 || input.len % 5 != 0 || output.len < input.len { return -1 }
+    if !valid_pose(frame[0..4]) || !valid_pose(frame[4..8]) { return -1 }
+    let count = input.len / 5
+    for i: u64 in 0..count {
+        let start = 5 * i
+        if !valid_pad_row(input[start..start + 5], frame[2]) { return -1 }
+    }
+    let old = unpack_pose(frame[0..4])
+    let next = unpack_pose(frame[4..8])
+    for i: u64 in 0..count {
+        let start = 5 * i
+        let p = Point { x: input[start].to_i64(), y: input[start + 1].to_i64() }
+        let offset = local_offset(old, p)
+        let at = orient_point(next.anchor, next.face, next.angle, offset)
+        let width = input[start + 2]
+        let height = input[start + 3]
+        let face = input[start + 4]
+        if face == 1 || face == 2 {
+            face = next.face.to_i32()
+            if old.angle % 180 != next.angle % 180 {
+                width = input[start + 3]
+                height = input[start + 2]
+            }
+        }
+        output[start] = at.x.to_i32()
+        output[start + 1] = at.y.to_i32()
+        output[start + 2] = width
+        output[start + 3] = height
+        output[start + 4] = face
+    }
+    count.to_i32()
+}

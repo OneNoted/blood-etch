@@ -15,11 +15,15 @@ fn rotate(p: Point, angle: i64) -> Point {
     p
 }
 
-fn placed_point(part: Placement, offset: Point) -> Point {
+fn orient_point(origin: Point, face: u8, angle: i64, offset: Point) -> Point {
     let local = offset
-    if part.face == 2 { local.x = 0 - local.x }
-    let d = rotate(local, part.angle)
-    Point { x: part.anchor.x + d.x, y: part.anchor.y + d.y }
+    if face == 2 { local.x = 0 - local.x }
+    let d = rotate(local, angle)
+    Point { x: origin.x + d.x, y: origin.y + d.y }
+}
+
+fn placed_point(part: Placement, offset: Point) -> Point {
+    orient_point(part.anchor, part.face, part.angle, offset)
 }
 
 fn place_part(mut board: Board, f: Vec<str>, line: u64) fails { Invalid } {
