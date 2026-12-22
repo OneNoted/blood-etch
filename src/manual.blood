@@ -80,6 +80,7 @@ fn manual() -> Vec<Topic> {
         Topic { name: "production", title: "Plotting and fabrication checks",
             demo: "mise run run -- pack examples/lantern.etch lantern.zip examples/lantern.wires",
             commands: [
+                hint("redline", "BASE REVISION LAYER OUT.svg [front|back]", "proof added and removed objects side by side"),
                 hint("changes", "BASE REVISION [PINOUT.wires]", "compare checked layouts and plot operations"),
                 hint("job", "BOARD [PINOUT.wires]", "preview checked layer sizes and checksums"),
                 hint("pack", "BOARD OUT.zip [PINOUT.wires]", "bundle a checked fabrication job"),

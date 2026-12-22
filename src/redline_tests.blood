@@ -1,0 +1,37 @@
+namespace etch
+
+test "same layer geometry and different values leave layout ink alone" {
+    let ok = try {
+        let a = parse_board(revision_board())?
+        let b = parse_board(trial_edit("value J1 New"))?
+        let svg = layer_redline(a, b, film_by_name("F.Cu")?, "front")?
+        svg.contains("6 kept") && svg.contains("0 removed") && svg.contains("0 added") &&
+        svg.contains("J1.1") && svg.contains("id='gauge'")
+    } catch { _ => false }
+    assert ok
+}
+
+test "missing registration bore remains on one side at the same mirrored datum" {
+    let ok = try {
+        let a = parse_board("${revision_board()}mount H1 20 9 2 4")?
+        let b = parse_board(revision_board())?
+        let svg = layer_redline(a, b, film_by_name("drill")?, "back")?
+        svg.contains("1 removed") && svg.contains("0 added") && svg.contains("NonPlated") &&
+        svg.contains("translate(30000 0) scale(-1 1)") && svg.contains("cx='20000000' cy='-9000000'")
+    } catch { _ => false }
+    assert ok
+}
+
+test "duplicate marks consume one matching peer each" {
+    let ok = try {
+        let a = parse_board(revision_board())?
+        let film = film_by_name("F.Paste")?
+        let one = projection(a, film)?
+        let two = one
+        let mark = one.marks[0]
+        two.marks.push(mark)
+        let ink = redline_ink(two, one)
+        ink.count == 1 && ink.kept.split("<title>").len() == 3 && ink.changed.split("<title>").len() == 2
+    } catch { _ => false }
+    assert ok
+}

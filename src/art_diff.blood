@@ -48,13 +48,17 @@ fn mark_counts(art: Artwork) -> Map<str, u64> {
     counts
 }
 
+fn consume_mark(mut counts: Map<str, u64>, key: str) -> bool {
+    let count = counts.get(key) ?? 0u64
+    if count == 0 { return false }
+    counts.insert(key, count - 1)
+    true
+}
+
 fn unpaired(mut diff: ArtDiff, source: Artwork, other: Artwork, expected: bool) {
     let counts = mark_counts(other)
     for mark in source.marks {
-        let key = mark_key(source, mark)
-        let count = counts.get(key) ?? 0u64
-        if count > 0 {
-            counts.insert(key, count - 1)
+        if consume_mark(mut counts, mark_key(source, mark)) {
             if expected { diff.matches += 1 }
             continue
         }
