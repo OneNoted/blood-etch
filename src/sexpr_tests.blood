@@ -1,0 +1,56 @@
+namespace etch
+
+test "parentheses and escaped quotes inside strings preserve UTF-8 data" {
+    let text = "(kicad_pcb\n(title \"Σ (μm) \\\"etch\\\" \\\\ ok\")\n(net 12 \"12\")\n(net 13 \"\"))"
+    let ok = try {
+        let tree = read_pcb_tree(text)?
+        let root = tree.nodes[1]
+        let ids = children_named(tree, root, "net")
+        let net = tree.nodes[ids[0]]
+        pcb_scalar(tree, root, "title")? == "Σ (μm) \"etch\" \\ ok" &&
+        ids.len() == 2 && net.line == 3 && !net.args[0].quoted && net.args[1].quoted &&
+        tree.nodes[ids[1]].args[1].text == ""
+    } catch { _ => false }
+    assert ok
+}
+
+test "reject structural ambiguity and invalid escapes with source locations" {
+    for s in ["(x)", "(kicad_pcb x)", "(kicad_pcb () )", "(", ")", "()", "(kicad_pcb)(x)",
+        "(x (y \"a\\b\"))", "(kicad_pcb (x \"a\"b))", "(kicad_pcb (x \"a))", "(kicad_pcb ((x)))"] {
+        let ok = try { let _ = read_pcb_tree(s)?; false } catch { _ => true }
+        assert ok
+    }
+    let text = try { let _ = read_pcb_tree("(kicad_pcb\n(net 1 \"abc")?; "" } catch { Invalid { why } => why }
+    assert text.contains("line 2")
+}
+
+test "bounded nesting and atom sizes" {
+    let deep = std.text.repeat("(x ", 32)
+    let name = std.text.repeat("A", 4097)
+    for s in ["(kicad_pcb $deep", "(kicad_pcb ($name))", "(kicad_pcb (x \"$name\"))"] {
+        let ok = try { let _ = read_pcb_tree(s)?; false } catch { _ => true }
+        assert ok
+    }
+}
+
+test "singleton lookup rejects duplicate fields and reports missing ones" {
+    let ok = try {
+        let t = read_pcb_tree("(kicad_pcb (version 1) (version 2))")?
+        let root = t.nodes[1]
+        let a = try { pcb_scalar(t, root, "version")? } catch { Invalid { why } => why }
+        let b = try { pcb_scalar(t, root, "generator")? } catch { Invalid { why } => why }
+        a.contains("duplicate version") && b.contains("missing generator")
+    } catch { _ => false }
+    assert ok
+}
+
+test "read an entire Etch export including setup, names and route geometry" {
+    let ok = try {
+        let pcb = pcb_file(transition_board()?, "checked")?
+        let tree = read_pcb_tree(pcb)?
+        let root = tree.nodes[1]
+        pcb_scalar(tree, root, "version")? == "20240108" &&
+        children_named(tree, root, "via").len() == 1 && children_named(tree, root, "segment").len() == 2
+    } catch { _ => false }
+    assert ok
+}
