@@ -1,0 +1,48 @@
+namespace etch
+
+fn reroute(script: str, pins: str) -> str {
+    let source = revision_board()
+    try {
+        let result = scheduled_edit(source, "revise Test 30 18\n$script", wiring(pins)?)?
+        "${result.summary}\n${result.source}"
+    } catch { Invalid { why } => why, Findings { text } => text }
+}
+
+fn edit_pins() -> str {
+    "A J1.1 J2.1\nB J1.2 J2.2"
+}
+
+test "a repair keeps the unaffected named route and adds a via to the flipped pad" {
+    let outcome = reroute("move J1 B 6 4 0\nconnect 0.3 0.5 best", edit_pins())
+    assert outcome.contains("paths 1") && outcome.contains("vias 1")
+    assert outcome.contains("route F 0.4 J1.1 J2.1\n")
+    assert outcome.contains("via B ") && outcome.contains("4 scheduled pins")
+}
+
+test "draft and complete revisions both refuse incorrect schedules" {
+    for tail in ["", "\nconnect 0.3 0.5"] {
+        let message = reroute("move J1 F 8 4 0$tail", "A J1.1 J2.2\nB J1.2 J2.1")
+        assert message.contains("[assignment]")
+    }
+}
+
+test "connect validates a closed layout without requiring an open pair" {
+    let source = revision_board()
+    let script = "revise Test 30 18\nvalue J1 Debug\nconnect 0.3 0.5"
+    let ok = try {
+        let text = edit_layout(source, script)?
+        text.checked && text.removed == 0 && text.source.contains("place J1 Mix Debug")
+    } catch { _ => false }
+    assert ok
+    let blocked = try {
+        let _ = edit_layout("${source}length A 3", script)?
+        false
+    } catch { Findings { text } => text.contains("[length]"), _ => false }
+    assert blocked
+}
+
+test "connect is terminal and all options are validated before checking for airwires" {
+    for tail in ["connect 0.3", "connect 0 0.5", "connect 0.3 0.5 random", "connect 1 1 best more", "connect 0.3 0.5\nvalue J2 Z"] {
+        assert trial_edit("value J1 Test\n$tail").contains("edit line")
+    }
+}

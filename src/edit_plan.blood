@@ -2,6 +2,9 @@ namespace etch
 
 struct EditPlan {
     named: bool = false,
+    width: i64 = 0,
+    pitch: i64 = 0,
+    order: str = "nets",
     moves: Map<str, Placement> = Map.new(),
     values: Map<str, str> = Map.new(),
     guards: Map<str, u64> = Map.new(),
@@ -31,6 +34,15 @@ fn edit_instruction(mut plan: EditPlan, board: Board, original: Vec<str>, fields
         return
     }
     let op = fields[0]
+    if plan.width != 0 { fail Invalid { why: "connect must be the final instruction" } }
+    if op == "connect" {
+        if fields.len() != 3 && fields.len() != 4 { fail Invalid { why: "expected connect WIDTH PITCH [ORDER]" } }
+        plan.width = positive(fields[1])?
+        plan.pitch = positive(fields[2])?
+        if fields.len() == 4 { plan.order = fields[3] }
+        if plan.order != "best" { validate_order(plan.order)? }
+        return
+    }
     if op == "rip" {
         if fields.len() < 2 { fail Invalid { why: "expected rip NET ..." } }
         for i: u64 in 1..fields.len() {
@@ -41,7 +53,7 @@ fn edit_instruction(mut plan: EditPlan, board: Board, original: Vec<str>, fields
         return
     }
     if fields.len() < 2 || (op != "move" && op != "value" && op != "expect") {
-        fail Invalid { why: "expected move, value, expect or rip" }
+        fail Invalid { why: "expected move, value, expect, rip or connect" }
     }
     let ref = fields[1]
     let id = board.refs.get(ref) ?? 0u64

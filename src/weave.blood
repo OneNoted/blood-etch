@@ -13,16 +13,20 @@ struct BatchPlan {
     effort: Effort = Effort {}
 }
 
+fn validate_order(order: str) fails { Invalid } {
+    if order != "nets" && order != "reverse" && order != "short" && order != "long" {
+        fail Invalid { why: "routing order must be nets, reverse, short or long" }
+    }
+}
+
 fn sort_wires(wires: Vec<Airwire>, order: str) -> Vec<Airwire> fails { Invalid } {
+    validate_order(order)?
     if wires.len() > 128 { fail Invalid { why: "batch exceeds 128 airwires" } }
     if order == "nets" { return wires }
     let ordered: Vec<Airwire> = []
     if order == "reverse" {
         for i: u64 in 0..wires.len() { ordered.push(wires[wires.len() - 1 - i]) }
         return ordered
-    }
-    if order != "short" && order != "long" {
-        fail Invalid { why: "routing order must be nets, reverse, short or long" }
     }
     for wire in wires {
         let i = ordered.len()

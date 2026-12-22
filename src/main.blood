@@ -16,7 +16,7 @@ fn usage() -> str {
     text.push("  classes BOARD   inspect effective copper rules by net\n")
     text.push("  nets BOARD   list per-net pads, vias and segments as TSV\n")
     text.push("  check BOARD [PINOUT.wires]   check rules, continuity and assignments\n")
-    text.push("  edit BOARD SCRIPT [OUT.etch]   preview or save a placement revision\n")
+    text.push("  edit BOARD SCRIPT [OUT.etch|-] [PINOUT.wires]   preview or save a placement revision\n")
     text.push("  rip BOARD OUT.etch NET ...   remove routing from selected nets\n")
     text.push("  weave BOARD WIDTH PITCH OUT.etch [nets|reverse|short|long|best]   connect all pins\n")
     text.push("  path BOARD F|B|both WIDTH PITCH FROM TO [OUT.etch]   route one pin pair\n")

@@ -4,6 +4,7 @@ struct EditResult {
     source: str = "",
     removed: u64 = 0,
     changed: u64 = 0,
+    checked: bool = false,
     summary: str = ""
 }
 
@@ -58,23 +59,45 @@ fn apply_edits(board: Board, mut plan: EditPlan, mut lines: Vec<str>) -> EditRes
 }
 
 fn edit_layout(source: str, script: str) -> EditResult fails { Invalid, Findings } {
+    scheduled_edit(source, script, Schedule {})?
+}
+
+fn scheduled_edit(source: str, script: str, schedule: Schedule) -> EditResult fails { Invalid, Findings } {
     let board = parse_board(source)?
     let lines = source.split("\n")
     let plan = parse_edits(board, lines, script)?
     let result = apply_edits(board, mut plan, mut lines)?
     let draft = parse_board(result.source)?
-    let _ = result_text(draft, rules_report(draft)?)?
+    let report = rules_report(draft)?
+    if schedule.expected.len() != 0 {
+        verify_pins(draft, schedule, mut report)
+        result.summary.push("${schedule.expected.len()} scheduled pins\n")
+    }
+    let _ = result_text(draft, report)?
     let missing = airwires(draft)?.len()
-    result.summary.push("${result.changed} placements changed, ${result.removed} routing statements removed, $missing airwires")
+    result.summary.push("Changed placements ${result.changed}, removed routing statements ${result.removed}, airwires $missing")
+    if plan.width != 0 {
+        if missing > 0 {
+            let repair = select_order(result.source, plan.width, plan.pitch, plan.order)?
+            result.source = repair.source
+            result.summary.push("\n${repair.order} routing added paths ${repair.routed}, segments ${repair.segments}, vias ${repair.vias}")
+        }
+        production_check(parse_board(result.source)?, schedule)?
+        result.summary.push("\nFull layout check passed")
+        result.checked = true
+    }
     result
 }
 
 fn edit_command(path: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, Findings, std.sys.IoError } {
     let script = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
     let output = std.sys.Env.arg(3) ?? ""
-    if (std.sys.Env.arg(4) ?? "") != "" { fail Invalid { why: usage() } }
-    let result = edit_layout(read_text(path)?, read_text(script)?)?
-    if output == "" { return "Draft preview\n${result.summary}" }
+    let wires = std.sys.Env.arg(4) ?? ""
+    if (std.sys.Env.arg(5) ?? "") != "" { fail Invalid { why: usage() } }
+    let result = scheduled_edit(read_text(path)?, read_text(script)?, optional_schedule(wires)?)?
+    let kind = "draft"
+    if result.checked { kind = "checked layout" }
+    if output == "" || output == "-" { return "Preview of $kind\n${result.summary}" }
     save_text(output, result.source)?
-    "${result.summary}\nWrote draft $output"
+    "${result.summary}\nWrote $kind to $output"
 }
