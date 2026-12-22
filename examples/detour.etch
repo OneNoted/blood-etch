@@ -1,0 +1,22 @@
+board Detour 24 16
+rules 0.25 0.6 0.22 0.3 0.15
+
+net A
+net B
+net GND
+
+pad J1.1 A 4 5.46 1.7 1
+pad J1.2 B 4 8 1.7 1
+pad J1.3 GND 4 10.54 1.7 1
+
+pad J2.1 GND 20 10.54 1.7 1
+pad J2.2 A 20 8 1.7 1
+pad J2.3 B 20 5.46 1.7 1
+
+track A F 0.28 4 5.46 10.73 5.46 13.27 8 20 8
+track B F 0.28 4 8 8 8
+via B 8 8 0.8 0.4
+track B B 0.28 8 8 10.73 8 13.27 5.46 16 5.46
+via B 16 5.46 0.8 0.4
+track B F 0.28 16 5.46 20 5.46
+track GND B 0.55 4 10.54 20 10.54
