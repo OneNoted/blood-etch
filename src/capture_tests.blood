@@ -1,0 +1,31 @@
+namespace etch
+
+fn replay_trial(data: str) -> str {
+    try { replay_capture(read_matrix(keypad_source("plain"))?, data)? }
+    catch { Invalid { why } => "invalid: $why", Findings { text } => "finding: $text" }
+}
+
+test "clock wrap, bounce and transitions in replay use observed elapsed time" {
+    let text = replay_trial("capture Slate 5 5\n4294967294 100/000\n0 000/000\n1 100/000\n6 100/000\n7 000/000\n12 000/000")
+    assert text.contains("\n6\tok\tUP\tUP\t-\t-\t-")
+    assert text.contains("\n12\tok\t-\t-\tUP\t-\t-")
+    assert !text.contains("finding:")
+}
+
+test "capture reports uncertainty and timing interruptions without losing stable keys" {
+    let text = replay_trial("capture Slate 5 7\n0 100/000\n5 100/000\n15 111/111\n20 111/111\n22 010/000")
+    assert text.contains("finding:")
+    assert text.contains("15\tgap+ambiguous\tUP\t-\t-\tDN\tUP GO LT RT")
+    assert text.contains("20\tambiguous\tUP DN\tDN")
+    assert text.contains("22\timpossible\tUP DN\t-\t-\t-\tUP GO LT DN RT")
+}
+
+test "malformed settings and time reversal identify capture line numbers" {
+    for h in ["capture Test 5 5", "capture Slate 0 1", "capture Slate 10 60001"] {
+        assert replay_trial("$h\n0 000/000").contains("capture line 1")
+    }
+    for line in ["10 000/000", "9 000/000", "2147483658 000/000", "4294967296 000/000", "11 0/0", "11"] {
+        assert replay_trial("capture Slate 6 8\n10 000/000\n$line").contains("capture line 3")
+    }
+    assert replay_trial("capture Slate 6 8\n").contains("invalid:")
+}

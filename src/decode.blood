@@ -77,11 +77,12 @@ fn decode_report(grid: Matrix, low: u64) -> str fails { Findings } {
     fail Findings { text }
 }
 
-fn decode_command(path: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, Findings, std.sys.IoError } {
+fn decode_command(path: str, action: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, Findings, std.sys.IoError } {
     let recipe = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
     let frame = std.sys.Env.arg(3) ?? fail Invalid { why: usage() }
     if (std.sys.Env.arg(4) ?? "") != "" { fail Invalid { why: usage() } }
     let grid = read_matrix(read_text(recipe)?)?
     verify_matrix(parse_board(read_text(path)?)?, grid)?
+    if action == "filter" { return replay_capture(grid, read_text(frame)?)? }
     decode_report(grid, read_bits(grid, frame)?)?
 }

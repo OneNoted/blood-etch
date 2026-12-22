@@ -1,0 +1,65 @@
+namespace etch
+
+fn capture_issue(status: i32) -> str {
+    if status == 0 { return "ok" }
+    if status == 1 { return "ambiguous" }
+    if status == 2 { return "impossible" }
+    if status == 4 { return "gap" }
+    if status == 5 { return "gap+ambiguous" }
+    "gap+impossible"
+}
+
+fn interval_ms(text: str) -> u64 fails { Invalid } {
+    let ms = digits(text, 5)?
+    if ms < 1 || ms > 60000 { fail Invalid { why: "expected 1 to 60000 ms" } }
+    ms.to_u64()
+}
+
+fn capture_row(grid: Matrix, state: [u64], tick: u64, status: i32) -> str {
+    let row = "\n$tick\t${capture_issue(status)}"
+    for index in [1u64, 3u64, 4u64, 2u64, 5u64] {
+        row.push("\t${chord_labels(grid, state[index])}")
+    }
+    row
+}
+
+fn replay_capture(grid: Matrix, source: str) -> str fails { Invalid, Findings } {
+    let lines = source.split("\n")
+    if lines.len() > 1026 { fail Invalid { why: "capture limited to 1024 frames" } }
+    let settle: u64 = 0
+    let gap: u64 = 0
+    let count: u64 = 0
+    let state = new_filter()
+    let present = key_population(grid)
+    let out = "ms\tstatus\tstable\tdown\tup\tpending\tuncertain"
+    let issues = false
+    for i: u64 in 0..lines.len() {
+        let n = i + 1
+        if lines[i].len > 128 { fail Invalid { why: "capture line $n exceeds 128 bytes" } }
+        let fields = lines[i].split_whitespace()
+        if fields.len() == 0 { continue }
+        try {
+            if settle == 0 {
+                if fields.len() != 4 || fields[0] != "capture" || fields[1] != grid.name {
+                    fail Invalid { why: "expected capture ${grid.name} SETTLE_MS GAP_MS" }
+                }
+                settle = interval_ms(fields[2])?
+                gap = interval_ms(fields[3])?
+            } else {
+                if fields.len() != 2 { fail Invalid { why: "expected TICK_MS ROWS" } }
+                if count == 1024 { fail Invalid { why: "capture limited to 1024 frames" } }
+                let tick = digits(fields[0], 10)?.to_u64()
+                if tick >= TIMER_PERIOD { fail Invalid { why: "tick exceeds 32 bits" } }
+                let bits = read_bits(grid, fields[1])?
+                let status = filter_frame(mut state, grid.rows, grid.columns, present, grid.isolated, settle, gap, tick, bits)
+                if status < 0 { fail Invalid { why: "expected forward tick distance below 2147483648 ms" } }
+                if status > 0 { issues = true }
+                out.push(capture_row(grid, state, tick, status))
+                count += 1
+            }
+        } catch { Invalid { why } => fail Invalid { why: "capture line $n: $why" } }
+    }
+    if count == 0 { fail Invalid { why: "expected a capture header and at least one frame" } }
+    if issues { fail Findings { text: out } }
+    out
+}
