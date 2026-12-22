@@ -1,0 +1,5 @@
+matrix Relay isolated 19.05 19.05
+row 7 8 9 UP
+row 4 5 6 DN
+row 1 2 3 ESC
+row - 0 DEL GO
