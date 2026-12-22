@@ -178,8 +178,13 @@ function selectIssue(i) {
   const issue=issues[i]
   const ids=issue.features
   if (face!==3 && ids.some(id=>!(copper[id].layers & face))) setFace(3)
-  showDetails({kind:"issue",issue:i,ids,mark:ids,mounts:issue.mounts},issue.code)
+  if (issue.legends.length) revealSilk(issue.legends[0])
+  showDetails({kind:"issue",issue:i,ids,mark:ids,mounts:issue.mounts,legends:issue.legends},issue.code)
   add(detail,"p",issue.why,"warn")
+  for (const index of issue.legends) {
+    const art=job.legends[index]
+    row(detail,art.text||"Silk",`Line ${art.line}`,()=>selectSilk(index))
+  }
   for (const index of issue.mounts) {
     const m=job.mounts[index]
     row(detail,m.ref,`Line ${m.line}`,()=>selectMount(index))
@@ -199,4 +204,21 @@ function selectMount(index) {
   const [x,y]=m.center
   const r=m.relief/2
   row(detail,"Center hole","Zoom",()=>focusBounds([x-r,y-r,x+r,y+r]))
+}
+
+function revealSilk(index) {
+  if (!silk) $("silk").click()
+  const side=job.legends[index].face
+  if (side!==(face===2?2:1)) setFace(side)
+}
+
+function selectSilk(index) {
+  const art=job.legends[index]
+  revealSilk(index)
+  showDetails({kind:"silk",ids:[],legends:[index]},art.text||"Silkscreen")
+  add(detail,"p",`${layer(art.face)} · ${art.strokes.length} strokes · ${mm(art.width)} pen`)
+  sourceLine(art.line)
+  const x=art.strokes.flatMap(s=>[s[0],s[2]])
+  const y=art.strokes.flatMap(s=>[s[1],s[3]])
+  row(detail,"Center legend","Zoom",()=>focusBounds([Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)]))
 }

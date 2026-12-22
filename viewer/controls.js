@@ -119,7 +119,9 @@ plot.onpointerup=e=>{
   const id=state.target.closest("[data-id]")?.dataset.id
   const ref=state.target.closest("[data-ref]")?.dataset.ref
   const mount=state.target.closest("[data-mount]")?.dataset.mount
-  if(mount!==undefined) selectMount(Number(mount))
+  const legend=state.target.closest("[data-silk]")?.dataset.silk
+  if(legend!==undefined) selectSilk(Number(legend))
+  else if(mount!==undefined) selectMount(Number(mount))
   else if(id!==undefined) selectItem(Number(id))
   else if(ref) selectPart(references.get(ref))
   else clearSelection()
@@ -135,7 +137,7 @@ window.onkeydown=e=>{
     else clearSelection()
     return
   }
-  const controls={"1":"both","2":"front","3":"back","p":"bodies","a":"airwires","m":"ruler","f":"fit","-":"smaller","+":"larger","=":"larger"}
+  const controls={"1":"both","2":"front","3":"back","p":"bodies","s":"silk","a":"airwires","m":"ruler","f":"fit","-":"smaller","+":"larger","=":"larger"}
   if(Object.hasOwn(controls,key)) {
     e.preventDefault()
     $(controls[key]).click()
@@ -150,6 +152,12 @@ $("review").onclick=()=>switchTab("issues")
 $("both").onclick=()=>setFace(3)
 $("front").onclick=()=>setFace(1)
 $("back").onclick=()=>setFace(2)
+$("silk").hidden=job.legends.length===0
+$("silk").onclick=()=>{
+  silk=!silk
+  pressed($("silk"),silk)
+  draw()
+}
 $("bodies").onclick=()=>{
   bodies=!bodies
   pressed($("bodies"),bodies)

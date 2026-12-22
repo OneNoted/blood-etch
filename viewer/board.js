@@ -29,6 +29,8 @@ const pressed = (target, yes) => target.setAttribute("aria-pressed", yes)
 const ink = ["", "#ff8e69", "#5abaff", "#ffd27d"]
 let face = 3
 let bodies = true
+let silk = true
+const silkElements = new Map()
 let air = true
 let selection = null
 let elements = new Map()
@@ -116,6 +118,15 @@ function draw() {
       })
     }
   }
+  silkElements.clear()
+  if (silk) job.legends.forEach((art,i)=>{
+    if (art.face !== (face===2 ? 2 : 1)) return
+    const path = art.strokes.map(([x,y,u,v])=>`M${x} ${y}L${u} ${v}`).join("")
+    const item = shape(drawing,"path",{d:path,stroke:"#f5f8df","stroke-width":art.width,
+      "stroke-linecap":"round","data-silk":i,fill:"none"})
+    shape(item,"title",{}).textContent=`${art.text||"Silk"} · line ${art.line}`
+    silkElements.set(i,item)
+  })
   if (air) for (const w of wires) {
     const from = copper[w.from]
     const to = copper[w.to]
@@ -135,7 +146,12 @@ function highlight() {
   const ids = new Set(selection?.ids)
   const activeRefs = new Set(Array.from(ids, i => copper[i].pin.split(".")[0]))
   const selectedMounts = new Set(selection?.mounts)
-  const active = ids.size > 0 || selectedMounts.size>0
+  const selectedSilk = new Set(selection?.legends)
+  const active = ids.size > 0 || selectedMounts.size>0 || selectedSilk.size>0
+  for (const [i,node] of silkElements) {
+    node.style.opacity = !active || selectedSilk.has(i) ? 1 : .16
+    node.setAttribute("stroke",selectedSilk.has(i) ? "#ffcd76" : "#f5f8df")
+  }
   for (const [i,node] of mountElements) {
     node.style.opacity = !active || selectedMounts.has(i) ? 1 : .22
     if (selectedMounts.has(i)) {
