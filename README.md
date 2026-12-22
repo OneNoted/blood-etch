@@ -48,6 +48,17 @@ For `diagnose`, start a log with `samples NAME`. Write `read 1100/0100/0000/0000
 
 Diagnosis exits 0 only for a unique healthy match in this model. An ambiguous set gives a next chord when available. It minimizes the worst remaining group among the planned vectors. Analog thresholds, timing, bounce, wiring mistakes and multiple faults can invalidate these predictions. Run `mise run scans` to compare native diagnosis and the WebAssembly scan kernel to graph walks.
 
+## Read raw matrix frames
+
+```sh
+mise run run -- matrix examples/pocket.matrix pocket.etch
+mise run run -- decode pocket.etch examples/pocket.matrix 110/110
+mise run run -- filter pocket.etch examples/pocket.matrix examples/pocket.capture
+mise run decoder -- pocket.etch examples/pocket.matrix 5 7 pocket.mjs
+```
+
+The first reading uniquely identifies UP, LT and DN despite a low at an empty position. The synthetic capture includes ambiguity and a gap, so `filter` returns 1. See [key decoding and timed replay](docs/decoder.md) for exact counts, event semantics and live WebAssembly integration.
+
 ## Trace a key chord offline
 
 ```sh
