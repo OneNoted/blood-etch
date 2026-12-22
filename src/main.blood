@@ -19,6 +19,7 @@ fn usage() -> str {
     text.push("  islands BOARD   group connected features and list pins\n")
     text.push("  rules BOARD  check dimensions, spacing and shorts\n")
     text.push("  project BOARD OUT.kicad_pro   export rules beside OUT.kicad_pcb\n")
+    text.push("  traces FILE.kicad_pcb   print tracks and through vias as Etch statements\n")
     text.push("  kicad BOARD OUT.kicad_pcb [draft|checked]   write an editable layout\n")
     text.push("  recheck BOARD INPUT.zip [PINOUT.wires]   compare an Etch ZIP byte for byte\n")
     text.push("  pack BOARD OUT.zip [PINOUT.wires]   bundle a checked fabrication job\n")
@@ -65,6 +66,10 @@ fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid
     let action = std.sys.Env.arg(0) ?? ""
     if action == "--help" || action == "-h" { return usage() }
     let path = std.sys.Env.arg(1) ?? fail Invalid { why: usage() }
+    if action == "traces" {
+        if (std.sys.Env.arg(2) ?? "") != "" { fail Invalid { why: usage() } }
+        return trace_snippet(read_text(path)?)?
+    }
     if action == "scene" || action == "viewer" { return export_inspection(path, action == "viewer")? }
     if action == "pack" || action == "recheck" { return pack_command(path, action == "recheck")? }
     if action == "job" { return job_command(path)? }
