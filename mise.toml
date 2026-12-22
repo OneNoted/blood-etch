@@ -28,3 +28,6 @@ run = "python3 tools/placements.py"
 
 [tasks.surface]
 run = "python3 tools/surface.py"
+
+[tasks.routing]
+run = "python3 tools/routing.py"
