@@ -67,6 +67,31 @@ mise run placements
 
 A declared body enables a courtyard around the union of body and pad bounds with the requested margin. Etch checks containment and same-face courtyard overlap. Parts with no body skip these tests. The assembly guide shows the selected face, all visible plated holes, a red ring at each first declared pin and dotted courtyards. The optional KiCad test exercises all eight mounting transforms. Use `bom` for quantities by pattern and value. Tables are tab-separated text. Import reference fields as plain text in spreadsheet software.
 
+## Mix surface and through parts
+
+[Lantern](examples/lantern.etch) is a three-channel indicator layout. It uses two front and one rear resistor and lamp pairs. A shared return crosses to the front through two vias.
+
+```text
+footprint Lamp
+body -1.1 -0.7 1.1 0.7 0.35
+land K -1 0 1 1.5 rect 0.05
+land A 1 0 1 1.5 oval 0.05
+end
+```
+
+`land PIN X Y WIDTH HEIGHT rect|oval [INSET|off]` creates a single-face terminal. Dimensions follow the local footprint axes. The minimum track width also applies to the smaller land dimension. The optional paste inset reduces the opening on each edge. Omit it for full size or use `off` to keep copper and mask without paste. Through holes and surface lands may share a pattern.
+
+```sh
+mise run run -- check examples/lantern.etch examples/lantern.wires
+mise run run -- positions examples/lantern.etch parts.csv
+mise run run -- paste examples/lantern.etch paste.svg back
+mise run surface
+```
+
+`positions` uses the placement anchor, upward positive Y, counterclockwise angles and millimeters to match KiCad position files. The default `smd` subset excludes every component with a drilled pad. Append `all` to include those. Verify origins and rotations against your equipment. `paste` shows black apertures, viewed from the requested mounting side. The underside proof is mirrored. Use production tools for stencil preparation.
+
+The optional `surface` task compares both CSV selections to KiCad, checks counts and DRC and compares aperture sizes, positions and forms with KiCad paste Gerbers.
+
 ## Review a layout
 
 ```sh
@@ -80,7 +105,7 @@ mise run oracle
 
 Connectivity uses positive overlap of copper shapes on a shared face. Through connections act as solid disks. The model omits material removed from holes, solder mask, tolerances, three-dimensional part shapes and electrical behavior. These are layout studies for low-voltage hobby use. No example has been verified on hardware.
 
-`mise run oracle` uses Python rational geometry to check 11,040 feature pairs and exercises SVG parsing and CLI failures. Etch returns 0 on success, 1 for rule violations, 2 for invalid input or exceeded budgets, 3 for file errors.
+`mise run oracle` uses Python rational geometry to check 11,040 round pairs and 3,800 mixed pairs and exercises SVG parsing and CLI failures. Etch returns 0 on success, 1 for rule violations, 2 for invalid input or exceeded budgets, 3 for file errors.
 
 ## Move a layout to KiCad
 
