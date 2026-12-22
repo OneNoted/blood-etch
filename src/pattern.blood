@@ -6,6 +6,7 @@ struct PinSpec {
     size: i64,
     height: i64 = 0,
     shape: str = "circle",
+    paste: Paste = Paste {},
     drill: i64
 }
 
@@ -36,7 +37,7 @@ fn offset_point(f: Vec<str>, i: u64) -> Point fails { Invalid } {
 }
 
 fn define_pin(mut draft: Pattern, f: Vec<str>) fails { Invalid } {
-    if f[0] == "land" && f.len() != 7 { fail Invalid { why: "expected land PIN X Y WIDTH HEIGHT rect|oval" } }
+    if f[0] == "land" && f.len() != 7 && f.len() != 8 { fail Invalid { why: "expected land PIN X Y WIDTH HEIGHT rect|oval [INSET|off]" } }
     if f[0] == "hole" && f.len() != 6 { fail Invalid { why: "expected hole PIN X Y DIAMETER DRILL" } }
     token(f[1])?
     if draft.terminals.len() >= 128 { fail Invalid { why: "more than 128 pins on one footprint" } }

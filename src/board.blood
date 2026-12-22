@@ -18,6 +18,7 @@ struct Copper {
     width: i64,
     height: i64 = 0,
     shape: str = "circle",
+    paste: Paste = Paste {},
     hole: i64 = 0,
     line: u64
 }

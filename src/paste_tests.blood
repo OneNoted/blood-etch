@@ -1,0 +1,40 @@
+namespace etch
+
+fn reduced_lands() -> Board fails { Invalid } {
+    let text = "board X 10 10\nnet A\nnet B\nfootprint Test\n"
+    text.push("land A -1 0 1 1.5 oval 0.075\nland B 1 0 1 1.5 rect off\nend\n")
+    text.push("place D1 Test Red B 4 5 90 A B")
+    parse_board(text)?
+}
+
+test "paste insets shrink both sides without editing copper" {
+    let ok = try {
+        let board = reduced_lands()?
+        let drawing = paste_proof(board, "back")?
+        drawing.contains("translate(20000 0) scale(-1 1)") &&
+        drawing.contains("width='2700' height='1700' rx='850'") &&
+        drawing.contains("D1.A") && !drawing.contains("D1.B") &&
+        board.copper[0].width == 1500 && board.copper[0].height == 1000
+    } catch { _ => false }
+    assert ok
+}
+
+test "paste defaults to copper shape and size" {
+    let text = try { paste_proof(parse_board(smd_fixture())?, "back")? } catch { _ => "" }
+    assert text.contains("width='2400' height='1602' rx='801'")
+    assert text.contains("D1.A") && text.contains("D1.K")
+}
+
+test "KiCad uses a negative inset and drops disabled openings only from paste" {
+    let text = try { pcb_file(reduced_lands()?, "draft")? } catch { _ => "" }
+    assert text.contains("(solder_paste_margin -0.075)")
+    assert text.contains("(layers \"B.Cu\" \"B.Mask\")")
+    assert text.contains("(layers \"B.Cu\" \"B.Paste\" \"B.Mask\")")
+}
+
+test "empty proofs and closed apertures fail before export" {
+    let source = "board X 10 10\nfootprint T\nland A 0 0 0.5 0.8 oval 0.25"
+    assert rejects_board(source, "closes the aperture")
+    let text = try { paste_proof(reduced_lands()?, "front")? } catch { Invalid { why } => why }
+    assert text.contains("no paste openings")
+}

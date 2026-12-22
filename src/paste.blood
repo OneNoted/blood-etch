@@ -1,0 +1,45 @@
+namespace etch
+
+copy struct Paste {
+    enabled: bool = true,
+    inset: i64 = 0
+}
+
+fn paste_option(f: Vec<str>, width: i64, height: i64) -> Paste fails { Invalid } {
+    if f.len() == 7 { return Paste {} }
+    if f[7] == "off" { return Paste { enabled: false } }
+    let inset = microns(f[7])?
+    if inset * 2 >= smaller(width, height) {
+        fail Invalid { why: "paste inset closes the aperture" }
+    }
+    Paste { inset }
+}
+
+fn paste_land(item: Copper) -> Copper {
+    let opening = item
+    opening.width -= 2 * item.paste.inset
+    opening.height -= 2 * item.paste.inset
+    opening
+}
+
+fn paste_proof(board: Board, view: str) -> str fails { Invalid } {
+    let layer = 1u8
+    if view == "back" { layer = 2u8 }
+    else if view != "front" { fail Invalid { why: "paste view must be front or back" } }
+    let w = board.width * 2
+    let h = board.height * 2
+    let out = "<svg xmlns='http://www.w3.org/2000/svg' width='${mm(board.width)}mm' "
+    out.push("height='${mm(board.height)}mm' viewBox='0 0 $w $h'>\n<title>${board.name} / $view paste</title>\n")
+    if layer == 2 { out.push("<g transform='translate($w 0) scale(-1 1)'>\n") }
+    let count: u64 = 0
+    for item in board.copper {
+        if item.kind != "pad" || item.layers != layer || !item.paste.enabled { continue }
+        let aperture = paste_land(item)
+        out.push(svg_shape(aperture, "black", svg_title(board, aperture)))
+        count += 1
+    }
+    if count == 0 { fail Invalid { why: "no paste openings on the $view face" } }
+    if layer == 2 { out.push("</g>\n") }
+    out.push("</svg>\n")
+    out
+}
