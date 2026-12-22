@@ -19,14 +19,14 @@ end
 
 footprint Chip
 body -1 -0.625 1 0.625 0.3
-land 1 -1 0 1.05 1.4 rect
-land 2 1 0 1.05 1.4 rect
+land 1 -1 0 1.05 1.4 rect 0.05
+land 2 1 0 1.05 1.4 rect 0.05
 end
 
 footprint Lamp
 body -1.1 -0.7 1.1 0.7 0.35
-land K -1 0 1 1.5 rect
-land A 1 0 1 1.5 oval
+land K -1 0 1 1.5 rect 0.05
+land A 1 0 1 1.5 oval 0.05
 end
 
 place J1 Row4 Header F 12 18 0 CH1 CH2 CH3 GND
