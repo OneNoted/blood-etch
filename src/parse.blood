@@ -64,6 +64,8 @@ fn board_line(mut board: Board, f: Vec<str>, line: u64) fails { Invalid } {
         drilled(mut board, f, line)?
     } else if op == "place" {
         place_part(mut board, f, line)?
+    } else if op == "length" || op == "skew" {
+        budget_line(mut board, f, line)?
     } else if op == "node" || op == "stitch" {
         declare_anchor(mut board, f, line)?
     } else if op == "route" {

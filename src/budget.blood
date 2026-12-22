@@ -1,0 +1,52 @@
+namespace etch
+
+copy struct Limit {
+    first: u64,
+    second: u64,
+    maximum: i64,
+    line: u64
+}
+
+fn budget_line(mut board: Board, f: Vec<str>, line: u64) fails { Invalid } {
+    let skew = f[0] == "skew"
+    if skew && f.len() != 4 { fail Invalid { why: "expected skew NET NET MAX" } }
+    if !skew && f.len() != 3 { fail Invalid { why: "expected length NET MAX" } }
+    if board.budgets.len() >= 512 { fail Invalid { why: "more than 512 length constraints" } }
+    let first = lookup(board, f[1])?
+    let second = first
+    if skew {
+        second = lookup(board, f[2])?
+        if first == second { fail Invalid { why: "skew requires distinct nets" } }
+    }
+    for previous in board.budgets {
+        if (previous.first == first && previous.second == second) ||
+           (previous.first == second && previous.second == first) {
+            fail Invalid { why: "constraint already defined on line ${previous.line}" }
+        }
+    }
+    let maximum = microns(f[f.len() - 1])?
+    board.budgets.push(Limit { first, second, maximum, line })
+}
+
+fn check_lengths(board: Board, mut report: Report) {
+    if board.budgets.len() == 0 { return }
+    let totals = routing_totals(board)
+    for rule in board.budgets {
+        let a = total_length(totals[rule.first])
+        let first = board.nets[rule.first]
+        let limit = rule.maximum
+        let threshold = "${mm(limit)} mm on line ${rule.line}"
+        if rule.first == rule.second {
+            if longer_by(a, Length {}, limit) {
+                let why = "$first exceeds $threshold (rounded length ${mm(rounded_length(a))} mm)"
+                raise_issue(mut report, Issue { code: "length", why })
+            }
+        } else {
+            let b = total_length(totals[rule.second])
+            if longer_by(a, b, limit) || longer_by(b, a, limit) {
+                let why = "$first and ${board.nets[rule.second]} differ by more than $threshold"
+                raise_issue(mut report, Issue { code: "skew", why })
+            }
+        }
+    }
+}

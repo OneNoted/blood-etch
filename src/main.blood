@@ -8,6 +8,7 @@ fn usage() -> str {
     text.push("  bom BOARD    group parts by footprint and value\n")
     text.push("  parts BOARD  list component origins and pad bounds\n")
     text.push("  pins BOARD   list terminal geometry, offsets and nets\n")
+    text.push("  lengths BOARD   measure planar copper centerlines by net and face\n")
     text.push("  nets BOARD   list per-net pads, vias and segments as TSV\n")
     text.push("  check BOARD [PINOUT.wires]   check rules, continuity and assignments\n")
     text.push("  islands BOARD   group connected features and list pins\n")
@@ -103,6 +104,7 @@ fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid
     if action == "islands" { return island_table(board)? }
     if action == "rules" { return result_text(board, rules_report(board)?)? }
     if action == "info" { return summary(board) }
+    if action == "lengths" { return length_table(board) }
     if action == "nets" { return net_table(board) }
     fail Invalid { why: usage() }
 }

@@ -58,5 +58,6 @@ fn check_board(board: Board) -> Report fails { Invalid } {
     let links = trace_links(board, pairs)
     inspect_nets(board, islands(board, links), mut report)
     inspect_contacts(board, links, mut report)
+    check_lengths(board, mut report)
     report
 }
