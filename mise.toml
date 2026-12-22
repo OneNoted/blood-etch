@@ -68,3 +68,7 @@ run = ["mkdir -p build","transfusion build etch.main --target wasm32-unknown-unk
 [tasks.live]
 depends = ["kernel"]
 run = "python3 tools/live.py"
+
+[tasks.planning]
+depends = ["kernel"]
+run = "node tools/planning.mjs"
