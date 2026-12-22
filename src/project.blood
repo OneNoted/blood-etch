@@ -1,0 +1,50 @@
+namespace etch
+
+fn project_rules(rules: Rules) -> str {
+    let via = rules.drill + 2 * rules.ring
+    let text = "  \"board\": {\n    \"design_settings\": {\n      \"rules\": {\n"
+    text.push("        \"min_clearance\": ${mm(rules.gap)},\n")
+    text.push("        \"min_copper_edge_clearance\": ${mm(rules.edge)},\n")
+    text.push("        \"min_hole_clearance\": ${mm(rules.gap)},\n")
+    text.push("        \"min_hole_to_hole\": ${mm(rules.gap)},\n")
+    text.push("        \"min_through_hole_diameter\": ${mm(rules.drill)},\n")
+    text.push("        \"min_track_width\": ${mm(rules.track)},\n")
+    text.push("        \"min_via_annular_width\": ${mm(rules.ring)},\n")
+    text.push("        \"min_via_diameter\": ${mm(via)}\n")
+    text.push("      }\n    }\n  }")
+    text
+}
+
+fn default_class(rules: Rules) -> str {
+    let track = larger(250, rules.track)
+    let drill = larger(400, rules.drill)
+    let via = drill + 2 * larger(200, rules.ring)
+    let text = "  \"net_settings\": {\n    \"meta\": {\"version\": 3},\n"
+    text.push("    \"classes\": [{\n")
+    text.push("      \"name\": \"Default\",\n")
+    text.push("      \"clearance\": ${mm(rules.gap)},\n")
+    text.push("      \"track_width\": ${mm(track)},\n")
+    text.push("      \"via_diameter\": ${mm(via)},\n")
+    text.push("      \"via_drill\": ${mm(drill)}\n")
+    text.push("    }]\n  }")
+    text
+}
+
+fn project_file(board: Board) -> str {
+    let text = "{\n  \"meta\": {\"version\": 1},\n"
+    text.push(project_rules(board.rules))
+    text.push(",\n")
+    text.push(default_class(board.rules))
+    text.push("\n}\n")
+    text
+}
+
+fn project_board_path(output: str) -> str fails { Invalid } {
+    let suffix = ".kicad_pro"
+    if output.len <= suffix.len { fail Invalid { why: "expected NAME.kicad_pro" } }
+    let base = output.len - suffix.len
+    if output[base..output.len] != suffix || output[base - 1] == 47 {
+        fail Invalid { why: "expected NAME.kicad_pro" }
+    }
+    "${output[0..base]}.kicad_pcb"
+}
