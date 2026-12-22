@@ -77,6 +77,7 @@ fn scene(source: str, schedule: Schedule) -> str fails { Invalid } {
     }
     out.push("]")
     out.push(scene_mounts(board))
+    out.push(scene_legends(board))
     out.push(scene_review(board, schedule)?)
     out.push(scene_probes(board))
     out.push(scene_assignments(schedule))

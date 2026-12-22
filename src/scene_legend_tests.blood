@@ -1,0 +1,16 @@
+namespace etch
+
+test "legend scene retains source coordinates on the back" {
+    let text = try { scene(lettering_example(), Schedule {})? } catch { _ => "" }
+    assert text.contains("\"line\":3,\"face\":2,\"width\":200,\"text\":\"\"")
+    assert text.contains("\"strokes\":[[2000,3000,5000,6000],[5000,6000,9000,6000]]")
+    assert text.contains("\"source\":{\"2\":\"label F 10 3 0 0.2 0.15 A + B\"")
+}
+
+test "linked legends escape literal arrows even in original statements" {
+    let text = try {
+        scene("board Test 20 20\nlabel F 5 5 0 0.2 0.15 <->\nsilk F 0.2 3 5 7 5", Schedule {})?
+    } catch { _ => "" }
+    assert text.contains("\"text\":\"\\u003c-\\u003e\"")
+    assert text.contains("\"legends\":[0,1]") && !text.contains("<")
+}
