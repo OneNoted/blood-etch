@@ -66,16 +66,21 @@ fn scene_geometry(board: Board) -> str fails { Invalid } {
     out
 }
 
-fn scene(source: str, schedule: Schedule) -> str fails { Invalid } {
-    let board = parse_board(source)?
-    let out = scene_header(board)
-    out.push(scene_geometry(board)?)
+fn scene_circuit(board: Board) -> str fails { Invalid } {
+    let out = scene_geometry(board)?
     out.push(",\"nets\":[")
     for i: u64 in 0..board.nets.len() {
         if i > 0 { out.push(",") }
         out.push(json_string(board.nets[i]))
     }
     out.push("]")
+    out
+}
+
+fn scene(source: str, schedule: Schedule) -> str fails { Invalid } {
+    let board = parse_board(source)?
+    let out = scene_header(board)
+    out.push(scene_circuit(board)?)
     out.push(scene_classes(board))
     out.push(scene_mounts(board))
     out.push(scene_legends(board))

@@ -96,3 +96,11 @@ run = "python3 tools/keypads.py"
 [tasks.scans]
 depends = ["kernel"]
 run = "node tools/scans.mjs"
+
+[tasks.lab]
+depends = ["kernel"]
+run = "transfusion run -- lab"
+
+[tasks.lab-test]
+depends = ["kernel"]
+run = "node tools/lab.mjs"
