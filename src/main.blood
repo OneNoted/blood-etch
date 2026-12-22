@@ -20,7 +20,7 @@ fn usage() -> str {
     text.push("  rules BOARD  check dimensions, spacing and shorts\n")
     text.push("  project BOARD OUT.kicad_pro   export rules beside OUT.kicad_pcb\n")
     text.push("  kicad BOARD OUT.kicad_pcb [draft|checked]   write an editable layout\n")
-    text.push("  plot BOARD LAYER OUT.gbr   write checked X2 Gerber artwork\n")
+    text.push("  plot BOARD LAYER FILE   write checked X2 Gerber or combined metric drill\n")
     text.push("  audit BOARD STEM [PINOUT.wires]   check the KiCad fabrication set\n")
     text.push("  compare BOARD LAYER FILE   check geometry and attributes against source\n")
     text.push("  expect BOARD LAYER [tools|objects]   project fabrication features\n")

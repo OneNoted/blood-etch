@@ -60,6 +60,11 @@ fn check_round_trip(expected: Artwork, parsed: Artwork) fails { Invalid } {
 
 fn plot_layer(board: Board, film: Film) -> str fails { Invalid } {
     let expected = projection(board, film)?
+    if film.kind == "drill" {
+        let hits = write_excellon(expected)?
+        check_round_trip(expected, excellon(hits)?)?
+        return hits
+    }
     let text = write_gerber(expected)?
     check_round_trip(expected, gerber(text)?)?
     text
