@@ -29,6 +29,31 @@ Drag to pan and use the wheel or `+` and `-` to zoom. `F` fits the board. `1`, `
 
 The `scene` command exports the same data as JSON. Coordinates are integer microns with the top-left origin. Net, copper and island indices start at zero. `routing` and `classes` follow `nets` order. `islands` partitions `copper` by connectivity, and airwire endpoints and finding feature lists refer to copper indices. Source line numbers start at one. Only the first 64 findings have details. `mise run viewer` exercises HTML and JSON exports in a temporary Chromium profile with Node 26 and Chromium on PATH.
 
+## Revise an assembly
+
+```sh
+mise run run -- edit examples/beacon.etch examples/underside.edit - examples/beacon.wires
+mise run run -- edit examples/beacon.etch examples/underside.edit underside.etch examples/beacon.wires
+mise run run -- viewer underside.etch underside.html examples/beacon.wires
+```
+
+Omit the output or use `-` for a preview. Both modes run the entire plan and report changes to length and via count. [Underside](examples/underside.edit) moves one resistor to the back, repairs two nets and checks the result.
+
+```text
+revise Beacon 92 44
+expect R4 Chip 1k F 42 16 90 LED4 IN4
+move R4 B 43.5 10 270
+connect 0.3 0.5 best
+```
+
+- Start with `revise NAME WIDTH HEIGHT` matching the board. An optional `expect` checks the rest of an original `place` statement token for token, including numbers and pin assignments.
+- `move REF F|B X Y ANGLE` sets a new absolute position and orientation in the original front coordinates. `value REF VALUE` revises the BOM value. Use each at most once per placed part. Inline pads, mounts and silk stay fixed.
+- Etch clears all routing on nets whose pad centers, faces or dimensions change. `rip NET ...` clears additional nets. The standalone `rip BOARD OUT.etch NET ...` only parses and removes routes. It can start a repair on a board with rule violations.
+- Without `connect` the draft must pass `rules` and any supplied pin schedule. See [Stagger](examples/stagger.edit) for a draft you can finish with `weave`. The optional final `connect WIDTH PITCH [ORDER]` repairs **all** open pairs with the batch router and requires a full check. The default order is `nets`.
+- The summary marks removed routing as `clear`, rebuilt routing as `reset` and newly extended nets as `extend`. Deltas round after subtraction. Lengths exclude via barrels.
+
+Write up to 2,048 lines with 4,096 bytes per line. All changes are evaluated together. Recheck labels and component selection after moving parts. `mise run revisions` verifies the two plans and partial row removal with KiCad CLI.
+
 ## Letter an indicator board
 
 ```sh
