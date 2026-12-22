@@ -48,12 +48,12 @@ fn pcb_route(feature: Copper) -> str {
 }
 
 fn pcb_file(board: Board, mode: str) -> str fails { Findings, Invalid } {
-    if board.mounts.len() != 0 { fail Invalid { why: "cannot export unplated mounts yet" } }
     if mode == "checked" {
         let _ = result_text(board, check_board(board)?)?
     } else if mode != "draft" { fail Invalid { why: "expected draft or checked" } }
     let text = pcb_header(board)
     for part in components(board) { text.push(pcb_footprint(board, part)) }
+    for mount in board.mounts { text.push(pcb_mount(mount)) }
     text.push(pcb_boundary(board))
     for item in board.copper {
         if item.kind == "via" || item.kind == "track" { text.push(pcb_route(item)) }
