@@ -1,0 +1,45 @@
+namespace etch
+
+fn revision_comparison(source: str) -> str {
+    try { change_report(parse_board(revision_board())?, parse_board(source)?, Schedule {})? }
+    catch { Invalid { why } => "invalid: $why", Findings { text } => "findings: $text" }
+}
+
+test "comparison ignores declaration order, route orientation and equivalent decimals" {
+    let source = "board Test 30 18\nnet B\nnet A\n"
+    source.push("footprint Mix\nbody -1 -1 4 1 0.1\nhole 1 0 0 1.6 0.8\nland 2 3 0 1 1.3 rect\nend\n")
+    source.push("place J2 Mix Out F 6 14 0 A B\nplace J1 Mix In F 6 4 0 A B\n")
+    source.push("route F 0.300 J2.2 J1.2\nroute F 0.4 J2.1 J1.1")
+    assert revision_comparison(source).contains("No changes")
+}
+
+test "comparison catches changes absent from plot geometry" {
+    let source = trial_edit("value J1 New")
+    let text = revision_comparison("$source\nskew B A 1\nlength A 20")
+    assert text.contains("findings:") && text.contains("part J1") && text.contains("New")
+    assert text.contains("skew A B") && text.contains("length A") && text.contains("0 changed layers")
+}
+
+test "mount and marking changes affect drills, both masks and front silk" {
+    let source = revision_board()
+    source.push("mount H1 20 9 2 4\nlabel F 15 3 0 0.2 0.15 A")
+    let text = revision_comparison(source)
+    assert text.contains("4 changed layers") && text.contains("mount H1")
+    assert text.contains("drill\t2\t0\t1") && text.contains("F.SilkS")
+}
+
+test "both inputs must pass production checks before comparison" {
+    let source = revision_board()
+    source.push("track B F 0.4 15 4 15 14")
+    let text = revision_comparison(source)
+    assert text.contains("revision") && text.contains("violations")
+}
+
+test "reversing a budget pair keeps the same check" {
+    let ok = try {
+        let a = parse_board("${revision_board()}skew A B 1\n")?
+        let b = parse_board("${revision_board()}skew B A 1\n")?
+        change_report(a, b, Schedule {})?.contains("No changes")
+    } catch { _ => false }
+    assert ok
+}

@@ -1,0 +1,65 @@
+namespace etch
+
+struct FieldChanges {
+    count: u64 = 0,
+    text: str = ""
+}
+
+fn record_change(mut result: FieldChanges, name: str, before: str, after: str) {
+    if before == after { return }
+    result.count += 1
+    if result.count <= 64 { result.text.push("\n$name\t$before\t$after") }
+}
+
+fn changed_fields(a: RevisionFields, b: RevisionFields) -> FieldChanges {
+    let result = FieldChanges {}
+    for name in a.names {
+        let before = a.values.get(name) ?? ""
+        let after = b.values.get(name) ?? "-"
+        record_change(mut result, name, before, after)
+    }
+    for name in b.names {
+        if !a.values.contains_key(name) {
+            let after = b.values.get(name) ?? ""
+            record_change(mut result, name, "-", after)
+        }
+    }
+    if result.count > 64 { result.text.push("\n${result.count - 64} more changed fields") }
+    result
+}
+
+fn check_revision(board: Board, schedule: Schedule, label: str) fails { Invalid, Findings } {
+    try { production_check(board, schedule)? }
+    catch {
+        Findings { text } => fail Findings { text: "$label failed checks\n$text" },
+        Invalid { why } => fail Invalid { why: "$label: $why" }
+    }
+}
+
+fn change_report(a: Board, b: Board, schedule: Schedule) -> str fails { Findings, Invalid } {
+    check_revision(a, schedule, "base")?
+    check_revision(b, schedule, "revision")?
+    let changes = changed_fields(revision_fields(a)?, revision_fields(b)?)
+    let layers: u64 = 0
+    let table = ""
+    for film in extended_stack(a.ink_count > 0 || b.ink_count > 0) {
+        let diff = compare_artwork(projection(a, film)?, projection(b, film)?)
+        if difference_count(diff) == 0 { continue }
+        layers += 1
+        table.push("\n${film.name}\t${diff.matches}\t${diff.missing}\t${diff.extra}")
+    }
+    if changes.count == 0 && layers == 0 { return "No changes in compared fields or projected operations" }
+    let out = "${a.name} -> ${b.name}   ${changes.count} changed fields, $layers changed layers"
+    if changes.count > 0 { out.push("\nfield\tbefore_mm\tafter_mm${changes.text}") }
+    if layers > 0 { out.push("\nlayer\tkept\tremoved\tadded$table") }
+    fail Findings { text: out }
+}
+
+fn changes_command(path: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid, std.sys.IoError } {
+    let revision = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
+    let wires = std.sys.Env.arg(3) ?? ""
+    if (std.sys.Env.arg(4) ?? "") != "" { fail Invalid { why: usage() } }
+    let before = parse_board(read_text(path)?)?
+    let after = parse_board(read_text(revision)?)?
+    change_report(before, after, optional_schedule(wires)?)?
+}

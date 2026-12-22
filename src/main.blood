@@ -46,6 +46,7 @@ fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid
 }
 
 fn execute(action: str, path: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid, std.sys.IoError } {
+    if action == "changes" { return changes_command(path)? }
     if action == "decoder" { return decoder_command(path)? }
     if action == "decode" || action == "filter" { return decode_command(path, action)? }
     if action == "lab" { return lab_command(path)? }
