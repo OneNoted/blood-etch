@@ -1,0 +1,69 @@
+namespace etch
+
+fn rejects_board(text: str, reason: str) -> bool {
+    try { let _ = parse_board(text)?; false } catch { Invalid { why } => why.contains(reason) }
+}
+
+fn invalid_mm(text: str) -> bool {
+    try { let _ = microns(text)?; false } catch { _ => true }
+}
+
+test "millimeters round trip including leading and trailing zeros" {
+    let ok = try {
+        microns("01.030")? == 1030 && mm(1030) == "1.03" && microns("500.000")? == 500000 &&
+        microns("0.001")? == 1 && mm(0 - 20) == "-0.02" && mm(3000) == "3"
+    } catch { _ => false }
+    assert ok
+}
+
+test "reject unrepresentable or ambiguous measurements" {
+    for s in ["", ".9", "2.", "2..0", "-1", "1.0001", "500.001", "0x4", "1e2"] {
+        assert invalid_mm(s)
+    }
+}
+
+test "interpret carriage returns, tabs and empty lines" {
+    let ok = try {
+        let board = parse_board("\r\nboard A 10 5\r\nnet GND\npad\tJ1.1 GND 0 0 2 1\nvia GND 1 1 1 0.3")?
+        let via = board.copper[1]
+        via.kind == "via" && via.line == 5 && via.net == 0 && via.width == 1000 &&
+        board.copper[0].layers == 3 && board.rules.edge == 500 && (board.pins.get("J1.1") ?? 10u64) == 0
+    } catch { _ => false }
+    assert ok
+}
+
+test "inventory counts each step on its layer" {
+    let ok = try {
+        let board = parse_board("board A 10 5\nnet S\nnet R\ntrack S F 1 0 2 1 2 3 4 4 3\ntrack R B 1 5 1 8 1")?
+        board.copper.len() == 4 && board.copper[1].a.x == 1000 &&
+        summary(board).contains("3 front, 1 back") && net_table(board).contains("R\t0\t0\t0\t1")
+    } catch { _ => false }
+    assert ok
+}
+
+test "line numbers identify duplicate pins and nets" {
+    assert rejects_board("board A 2 2\nnet G\n\nnet G", "line 4: duplicate net G")
+    assert rejects_board("board A 2 2\nnet G\npad P.1 G 1 1 2 1\npad P.1 G 1 1 2 1", "line 4: duplicate pad")
+    assert rejects_board("board A 2 2\nvia S 1 1 2 1", "line 2: undeclared net")
+}
+
+test "enforce board and rule declarations" {
+    assert rejects_board("", "missing board")
+    assert rejects_board("net G", "start with board")
+    assert rejects_board("board A 3 0", "positive")
+    assert rejects_board("board A 3 4\nnet A<", "ASCII")
+    assert rejects_board("board A 3 4\nrules 1 1 1 1 1\nrules 1 1 1 1 1", "once")
+    assert rejects_board("board A 3 4\nnet G\nvia G 1 2 2 1\nrules 1 1 1 1 1", "before copper")
+}
+
+test "validate drilled copper and octilinear paths before inspection" {
+    let source = "board Test 10 5\nnet S\n"
+    assert rejects_board("$source\na", "unknown statement")
+    assert rejects_board("$source\nvia S 1 2 1 1", "smaller")
+    assert rejects_board("$source\npad J1 S 2 2 2 1", "REF.PIN")
+    assert rejects_board("$source\ntrack S T 1 0 0 1 1", "F or B")
+    assert rejects_board("$source\ntrack S F 1 0 0 1 1 3", "expected track")
+    assert rejects_board("$source\ntrack S B 1 1 1 1 1", "zero-length")
+    assert rejects_board("$source\ntrack S B 1 1 1 3 4", "45 degree")
+    assert rejects_board("$source\ntrack S F 1 0 0 0 6", "outside")
+}

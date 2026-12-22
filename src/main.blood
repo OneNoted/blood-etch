@@ -1,0 +1,43 @@
+namespace etch
+
+fn usage() -> str {
+    let text = "Etch | two-layer printed circuit workshop\n"
+    text.push("  info BOARD   inspect dimensions, rules and feature counts\n")
+    text.push("  nets BOARD   list per-net pads, vias and segments as TSV\n")
+    text.push("Use millimeters with up to three decimal places. Try examples/bridge.etch")
+    text
+}
+
+fn read_text(path: str) -> str needs { std.sys.Fs } fails { Invalid, std.sys.IoError } {
+    let meta = std.sys.Fs.stat(path)?
+    if !(meta.kind is .File) || meta.len > 524288 { fail Invalid { why: "expected a regular file up to 512 KiB" } }
+    let fd = std.sys.Fs.open(path, .Read)?
+    defer { let _ = try std.sys.Fs.close(move fd) }
+    let bytes = std.bytes.Bytes.new()
+    let got = std.sys.Fs.read_at(fd, 0, meta.len, mut bytes)?
+    if got != meta.len || !std.bytes.is_valid_utf8(bytes.view_of()) { fail Invalid { why: "expected complete UTF-8 input" } }
+    std.text.from_utf8_lossy(bytes.view_of())
+}
+
+fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, std.sys.IoError } {
+    let action = std.sys.Env.arg(0) ?? ""
+    if action == "--help" || action == "-h" { return usage() }
+    let path = std.sys.Env.arg(1) ?? fail Invalid { why: usage() }
+    if (std.sys.Env.arg(2) ?? "") != "" { fail Invalid { why: usage() } }
+    let board = parse_board(read_text(path)?)?
+    if action == "info" { return summary(board) }
+    if action == "nets" { return net_table(board) }
+    fail Invalid { why: usage() }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.SystemFs, std.sys.SystemEnv, std.sys.SystemStdio } {
+        try {
+            std.sys.Stdio.println(dispatch()?)
+            0u8
+        } catch {
+            Invalid { why } => { std.sys.Stdio.eprintln("etch: $why"); 2u8 },
+            std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("etch: $path: $kind"); 3u8 },
+        }
+    }
+}
