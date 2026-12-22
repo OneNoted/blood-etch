@@ -1,0 +1,63 @@
+namespace etch
+
+struct Audit {
+    count: u64 = 0,
+    rejected: u64 = 0,
+    matched: u64 = 0,
+    differences: u64 = 0,
+    details: str = ""
+}
+
+fn audit_difference(mut audit: Audit, film: Film, diff: ArtDiff) {
+    let count = difference_count(diff)
+    audit.count += 1
+    audit.matched += diff.matches
+    audit.differences += count
+    if count > 0 { audit.rejected += 1 }
+    audit.details.push("\n${diff_text(film, diff)}")
+}
+
+fn audit_unavailable(mut audit: Audit, film: Film, reason: str) {
+    audit.count += 1
+    audit.rejected += 1
+    audit.details.push("\n${film.name}   cannot compare ${film.suffix} ($reason)")
+}
+
+fn audit_file(mut audit: Audit, board: Board, film: Film, stem: str) needs { std.sys.Fs } {
+    try {
+        let data = read_text("$stem${film.suffix}")?
+        let diff = compare_layer(board, film, data)?
+        audit_difference(mut audit, film, diff)
+    } catch {
+        Invalid { why } => audit_unavailable(mut audit, film, why),
+        std.sys.IoError { path, kind } => audit_unavailable(mut audit, film, "$kind")
+    }
+}
+
+fn audit_result(name: str, audit: Audit) -> str fails { Findings } {
+    let text = "$name   ${audit.count - audit.rejected}/${audit.count} files match, ${audit.matched} matched objects"
+    text.push(", ${audit.differences} differences in comparable files")
+    text.push(audit.details)
+    if audit.rejected != 0 { fail Findings { text } }
+    text
+}
+
+fn audit_set(board: Board, stem: str) -> str needs { std.sys.Fs } fails { Findings, Invalid } {
+    if stem.len == 0 || stem[stem.len - 1] == 47 {
+        fail Invalid { why: "expected a file stem including the design basename" }
+    }
+    let audit = Audit {}
+    for layer in layer_stack() { audit_file(mut audit, board, layer, stem) }
+    audit_result(board.name, audit)?
+}
+
+fn audit_command(path: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid, std.sys.IoError } {
+    let stem = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
+    if (std.sys.Env.arg(4) ?? "") != "" { fail Invalid { why: usage() } }
+    let board = parse_board(read_text(path)?)?
+    let wires = std.sys.Env.arg(3) ?? ""
+    let report = check_board(board)?
+    if wires != "" { verify_pins(board, wiring(read_text(wires)?)?, mut report) }
+    let _ = result_text(board, report)?
+    audit_set(board, stem)?
+}
