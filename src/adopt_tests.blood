@@ -1,0 +1,52 @@
+namespace etch
+
+fn hop_source() -> str {
+    let source = "board Hop 20 10\nnet S\nlength S 16\npad J1.1 S 18 5 1.6 0.8\npad J1.2 S 2 5 1.6 0.8\n"
+    source.push("node Way S F 6 5\nstitch V S 10 5 0.8 0.4\nroute F 0.25 J1.2 @Way @V\nroute B 0.35 @V J1.1\n")
+    source
+}
+
+test "transfer new widths and erase old route anchors without losing checks" {
+    let ok = try {
+        let pcb = pcb_file(transition_board()?, "checked")?
+        let changed = replace_once(pcb, "(width 0.25)", "(width 0.275)")
+        let schedule = wiring("S J1.1 J1.2")?
+        let result = import_traces(hop_source(), changed, schedule)?
+        result.contains("track S F 0.275 2 5 10 5") && result.contains("length S 16") &&
+        !result.contains("stitch") && !result.contains("Way") && import_traces(result, changed, schedule)? == result
+    } catch { _ => false }
+    assert ok
+}
+
+test "reject profile changes, added graphics and conflicting donor pads" {
+    let ok = try {
+        let pcb = pcb_file(transition_board()?, "checked")?
+        let wrong = replace_once(pcb, "(end 20 10)", "(end 21 10)")
+        let zone = replace_once(pcb, "(paper \"A4\")", "(zone)")
+        let moved = replace_once(pcb, "(at -16 0)", "(at -15 0)")
+        let valid = true
+        for donor in [wrong, zone, moved] {
+            let reject = try { let _ = import_traces(hop_source(), donor, Schedule {})?; false }
+                catch { Invalid { why } => why.contains("profile") || why.contains("unsupported board item") || why.contains("moved"), _ => false }
+            if !reject { valid = false }
+        }
+        valid
+    } catch { _ => false }
+    assert ok
+}
+
+test "check imported copper against the destination rules, wiring and length budgets" {
+    let ok = try {
+        let pcb = pcb_file(transition_board()?, "checked")?
+        let narrow = replace_once(pcb, "(width 0.25)", "(width 0.1)")
+        let short = replace_once(hop_source(), "length S 16", "length S 15")
+        let width = try { import_traces(hop_source(), narrow, Schedule {})? }
+            catch { Findings { text } => text, _ => "" }
+        let length = try { import_traces(short, pcb, Schedule {})? }
+            catch { Findings { text } => text, _ => "" }
+        let assignment = try { import_traces(hop_source(), pcb, wiring("N J1.1 J1.2")?)? }
+            catch { Findings { text } => text, _ => "" }
+        width.contains("[width]") && length.contains("[length]") && assignment.contains("[assignment]")
+    } catch { _ => false }
+    assert ok
+}

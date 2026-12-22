@@ -1,0 +1,77 @@
+namespace etch
+
+fn inspect_pcb_footprint(tree: PcbTree, part: Expr) fails { Invalid } {
+    for id in part.children {
+        let field = tree.nodes[id]
+        let key = field.head
+        if key == "pad" || key == "at" || key == "layer" || key == "uuid" || key == "attr" { continue }
+        if key == "tstamp" || key == "property" || key == "embedded_fonts" { continue }
+        if key == "duplicate_pad_numbers_are_jumpers" && pcb_scalar(tree, part, key)? == "no" { continue }
+        if key == "fp_rect" || key == "fp_circle" {
+            let layer = pcb_scalar(tree, field, "layer")?
+            if layer == "F.Fab" || layer == "B.Fab" || layer == "F.CrtYd" || layer == "B.CrtYd" { continue }
+        }
+        fail Invalid { why: "line ${field.line}: unsupported footprint field $key" }
+    }
+}
+
+fn compatible_profile(board: Board, tree: PcbTree) fails { Invalid } {
+    let root = tree.nodes[1]
+    let outline = pcb_child(tree, root, "gr_rect")?
+    if pcb_scalar(tree, outline, "layer")? != "Edge.Cuts" {
+        fail Invalid { why: "expected a rectangular Edge.Cuts profile" }
+    }
+    let a = pcb_position(tree, outline, "start")?
+    let b = pcb_position(tree, outline, "end")?
+    if smaller(a.x, b.x) != 0 || smaller(a.y, b.y) != 0 ||
+        larger(a.x, b.x) != board.width || larger(a.y, b.y) != board.height {
+        fail Invalid { why: "profile does not match the Etch outline" }
+    }
+    for id in root.children {
+        let child = tree.nodes[id]
+        let key = child.head
+        if key == "footprint" { inspect_pcb_footprint(tree, child)?; continue }
+        if key == "version" || key == "generator" || key == "generator_version" || key == "general" { continue }
+        if key == "title_block" || key == "paper" || key == "layers" || key == "setup" { continue }
+        if key == "segment" || key == "via" || key == "net" || key == "gr_rect" || key == "embedded_fonts" { continue }
+        fail Invalid { why: "line ${child.line}: unsupported board item $key" }
+    }
+}
+
+fn remove_routing(source: str) -> str {
+    let out = ""
+    for line in source.split("\n") {
+        let fields = line.split_whitespace()
+        if fields.len() != 0 {
+            let op = fields[0]
+            if op == "track" || op == "route" || op == "via" || op == "stitch" || op == "node" { continue }
+        }
+        out.push(line)
+        out.push("\n")
+    }
+    out.trim()
+}
+
+fn import_traces(source: str, pcb: str, schedule: Schedule) -> str fails { Findings, Invalid } {
+    let board = parse_board(source)?
+    let tree = read_pcb_tree(pcb)?
+    compatible_profile(board, tree)?
+    let names = pcb_names(tree)?
+    match_pins(board, tree, names)?
+    let routes = pcb_routes(tree, names)?
+    let snippet = route_text(routes, routes.copper)
+    let result = append_text(remove_routing(source), snippet)
+    let revised = parse_board(result)?
+    production_check(revised, schedule)?
+    result
+}
+
+fn adopt_command(path: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, Findings, std.sys.IoError } {
+    let input = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
+    let target = std.sys.Env.arg(3) ?? fail Invalid { why: usage() }
+    let wires = std.sys.Env.arg(4) ?? ""
+    if (std.sys.Env.arg(5) ?? "") != "" { fail Invalid { why: usage() } }
+    let result = import_traces(read_text(path)?, read_text(input)?, optional_schedule(wires)?)?
+    save_text(target, result)?
+    "Wrote checked tracks and vias to $target with the original Etch placements"
+}

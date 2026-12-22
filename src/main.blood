@@ -19,6 +19,7 @@ fn usage() -> str {
     text.push("  islands BOARD   group connected features and list pins\n")
     text.push("  rules BOARD  check dimensions, spacing and shorts\n")
     text.push("  project BOARD OUT.kicad_pro   export rules beside OUT.kicad_pcb\n")
+    text.push("  adopt BOARD FILE.kicad_pcb OUT.etch [PINOUT.wires]   transfer edited routes\n")
     text.push("  match BOARD FILE.kicad_pcb   compare pad geometry and assignments\n")
     text.push("  traces FILE.kicad_pcb   print tracks and through vias as Etch statements\n")
     text.push("  kicad BOARD OUT.kicad_pcb [draft|checked]   write an editable layout\n")
@@ -67,6 +68,7 @@ fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid
     let action = std.sys.Env.arg(0) ?? ""
     if action == "--help" || action == "-h" { return usage() }
     let path = std.sys.Env.arg(1) ?? fail Invalid { why: usage() }
+    if action == "adopt" { return adopt_command(path)? }
     if action == "match" {
         let pcb = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
         if (std.sys.Env.arg(3) ?? "") != "" { fail Invalid { why: usage() } }
