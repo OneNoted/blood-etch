@@ -80,3 +80,6 @@ run = "transfusion run -- studio"
 [tasks.studio-test]
 depends = ["kernel"]
 run = "node tools/studio.mjs"
+
+[tasks.fixtures]
+run = "python3 tools/fixtures.py"
