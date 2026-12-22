@@ -54,6 +54,22 @@ Connectivity uses positive overlap of copper shapes on a shared face. Through co
 
 `mise run oracle` uses Python rational geometry to check 11,040 feature pairs and exercises SVG parsing and CLI failures. Etch returns 0 on success, 1 for rule violations, 2 for invalid input or exceeded budgets, 3 for file errors.
 
+## Move a layout to KiCad
+
+```sh
+mise run run -- pins examples/detour.etch
+mise run run -- parts examples/detour.etch
+mise run run -- check examples/detour.etch examples/detour.wires
+mise run run -- kicad examples/detour.etch detour.kicad_pcb checked
+mise run run -- project examples/detour.etch detour.kicad_pro
+```
+
+Detour crosses two signals using a pair of vias. The [wiring schedule](examples/detour.wires) lists one net and its two or more pins per line. Supply this optional independent file to `check` to flag wrong, missing or extra assignments. Keep a single occurrence of each net and pin. The table from `pins` gives absolute and local positions in millimeters, `parts` gives pad bounds. The first declared pad per reference anchors the footprint.
+
+`kicad` defaults to `draft` for work in progress. `checked` requires a passing Etch check on the layout alone. Both modes write an editable [KiCad board](https://dev-docs.kicad.org/en/file-formats/sexpr-pcb/) with embedded [footprints](https://dev-docs.kicad.org/en/file-formats/sexpr-intro/), 1.6 mm nominal thickness and reference text on F.Fab. Use the same stem for the companion project to load the design rules. Schematic, manufacturing stackup, courtyard and 3D models are outside this exchange.
+
+With optional KiCad CLI 10.0.9 on PATH, run `mise run interop`. The suite uses temporary configuration directories, checks both exported boards with KiCad DRC, compares physical statistics and IPC-D-356 probe data, then verifies rejection cases. Open and inspect exports before relying on them.
+
 ## Limits
 
 Dimensions up to 500 mm, 512 nets, 4096 copper features including individual track segments, 512 KiB per UTF-8 input, 8192 source lines and 4096 bytes per line. Only regular files are accepted. Rule checks stop with an error above 524,288 sweep comparisons or 32,768 nearby pairs. Reports count every failure and show the first 64.
