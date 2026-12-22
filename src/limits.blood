@@ -42,7 +42,7 @@ fn check_limits(board: Board, mut report: Report) {
         let vertical = smaller(box.top, 2 * board.height - box.bottom)
         minimum(mut report, i, "edge", smaller(horizontal, vertical), rules.edge)
         if c.kind == "track" {
-            minimum(mut report, i, "width", 2 * c.width, rules.track)
+            minimum(mut report, i, "width", 2 * c.width, net_class(board, c.net).track)
         }
         if c.kind == "pad" && c.hole == 0 {
             minimum(mut report, i, "land", 2 * smaller(c.width, c.height), rules.track)

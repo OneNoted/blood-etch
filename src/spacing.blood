@@ -1,17 +1,18 @@
 namespace etch
 
 fn check_spacing(board: Board, pairs: Vec<Neighbor>, mut report: Report) {
-    let gap = board.rules.gap
+    let web = board.rules.gap
     for pair in pairs {
         let a = board.copper[pair.first]
         let b = board.copper[pair.second]
-        if a.hole > 0 && b.hole > 0 && pair.distance16 < 4 * squared(a.hole + b.hole + 2 * gap) {
+        if a.hole > 0 && b.hole > 0 && pair.distance16 < 4 * squared(a.hole + b.hole + 2 * web) {
             raise_issue(mut report, Issue {
-                code: "web", why: "less than ${mm(gap)} mm between drill edges",
+                code: "web", why: "less than ${mm(web)} mm between drill edges",
                 features: [pair.first, pair.second]
             })
         }
         if a.net == b.net { continue }
+        let gap = net_gap(board, a.net, b.net)
         if pair.distance16 <= required16(a, b, 0) {
             raise_issue(mut report, Issue {
                 code: "short", why: "different nets touch on the same copper layer",
@@ -37,5 +38,5 @@ fn physical_report(board: Board, pairs: Vec<Neighbor>) -> Report fails { Invalid
 }
 
 fn rules_report(board: Board) -> Report fails { Invalid } {
-    physical_report(board, neighbors(board, board.rules.gap)?)?
+    physical_report(board, rule_pairs(board)?)?
 }

@@ -45,6 +45,11 @@ fn net_class(board: Board, net: u64) -> NetClass {
     NetClass { name: "Default", gap: board.rules.gap, track: board.rules.track }
 }
 
+fn net_gap(board: Board, first: u64, second: u64) -> i64 {
+    if first == second || board.classes.len() == 0 { return board.rules.gap }
+    larger(net_class(board, first).gap, net_class(board, second).gap)
+}
+
 fn class_table(board: Board) -> str {
     let text = "net\tclass\tgap_mm\ttrack_min_mm"
     for i: u64 in 0..board.nets.len() {

@@ -74,6 +74,14 @@ fn common_face(a: u8, b: u8) -> bool {
 }
 
 fn neighbors(board: Board, gap: i64) -> Vec<Neighbor> fails { Invalid } {
+    sweep_pairs(board, gap, false)?
+}
+
+fn rule_pairs(board: Board) -> Vec<Neighbor> fails { Invalid } {
+    sweep_pairs(board, larger(board.rules.gap, board.max_gap), board.classes.len() != 0)?
+}
+
+fn sweep_pairs(board: Board, gap: i64, classes: bool) -> Vec<Neighbor> fails { Invalid } {
     let active = sweep_axis(board)
     let pairs: Vec<Neighbor> = []
     let scans: u64 = 0
@@ -86,12 +94,18 @@ fn neighbors(board: Board, gap: i64) -> Vec<Neighbor> fails { Invalid } {
             scans += 1
             if scans > 524288 { fail Invalid { why: "layout too dense for pair sweep" } }
             if b.low > a.high + gap * 2 || a.low > b.high + gap * 2 || !common_face(a.layers, b.layers) { continue }
-            candidates += 1
-            if candidates > 32768 { fail Invalid { why: "more than 32768 nearby copper pairs" } }
             let lhs = board.copper[a.index]
             let rhs = board.copper[b.index]
+            let target = gap
+            if classes {
+                target = net_gap(board, lhs.net, rhs.net)
+                let delta = 2 * target
+                if b.start > a.stop + delta || b.low > a.high + delta || a.low > b.high + delta { continue }
+            }
+            candidates += 1
+            if candidates > 32768 { fail Invalid { why: "more than 32768 nearby copper pairs" } }
             let distance16 = core_squared16(lhs, rhs)
-            if distance16 <= required16(lhs, rhs, gap) {
+            if distance16 <= required16(lhs, rhs, target) {
                 pairs.push(Neighbor { first: a.index, second: b.index, distance16 })
             }
         }

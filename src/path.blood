@@ -15,7 +15,7 @@ struct Revision {
 }
 
 fn valid_links(board: Board) -> Links fails { Invalid, Findings } {
-    let pairs = neighbors(board, board.rules.gap)?
+    let pairs = rule_pairs(board)?
     let _ = result_text(board, physical_report(board, pairs)?)?
     trace_links(board, pairs)
 }
