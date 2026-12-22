@@ -116,3 +116,7 @@ run = "node tools/decoder.mjs"
 
 [tasks.review]
 run = "python3 tools/review.py"
+
+[tasks.guides]
+depends = ["kernel"]
+run = "python3 tools/guides.py"

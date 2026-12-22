@@ -1,8 +1,8 @@
-# Placement module
+# Numeric WebAssembly interfaces
 
-Build with `mise run kernel`. The file `build/placement.wasm` needs no imports. It works with 32-bit signed integer records in linear memory, in microns. Use little-endian arrays and give each slice argument as a byte offset followed by the number of 32-bit elements. Supply valid, aligned ranges in the same instance and keep source and destination buffers separate. Call `blood_alloc(bytes, 8)` for storage and `blood_free(offset, bytes)` when finished. Create views after allocation in case memory grows.
+Build with `mise run kernel`. The file `build/placement.wasm` needs no imports. The placement functions work with 32-bit signed integer records in linear memory, in microns. Matrix functions use 64-bit masks. Use little-endian arrays and give each slice argument as a byte offset followed by the number of elements. Supply valid, aligned ranges in the same instance and keep source and destination buffers separate. Call `blood_alloc(bytes, 8)` for storage and `blood_free(offset, bytes)` when finished. Create views after allocation in case memory grows.
 
-All four functions return a signed 32-bit integer. A negative result indicates an invalid record. Callers remain responsible for the memory ranges.
+All four placement functions return a signed 32-bit integer. A negative result indicates an invalid record. Callers remain responsible for the memory ranges.
 
 ## Geometry
 
@@ -35,3 +35,21 @@ Etch undoes the original rotation and reflection, then applies the new pose. Cap
 Zero means no detected conflict. Positive results are bit masks. The bits are 1 for clearance, 2 for a short, 4 for a drill web, 8 for ink at a pad, 16 for copper in a hardware exclusion, 32 for overlapping courtyards, 64 for hardware inside a courtyard, 128 for the edge margin and 256 for courtyard overhang. Cases such as two colliding mounting screws do not move in Studio and remain the responsibility of `rules`.
 
 See [kernel.js](../studio/kernel.js) for an example caller and [live.py](../tools/live.py) for independent geometry checks.
+
+## Matrix masks
+
+Use unsigned 64-bit values for scalar arguments and results below, except the isolation flag and filter status, which use 32-bit integers. In JavaScript pass BigInt for each 64-bit value. Use 1 for isolation and 0 for direct contacts. Rows and columns each range from 1 to 6. Position R1 C1 is the least significant bit. The bit for one-based row `r` and column `c` is at index `(r - 1) * columns + c - 1`. Holes retain their bit positions.
+
+- `forward_edges(pressed, held, block)` gives contacts that can propagate a low from row to column. The held and block masks describe a stuck or open contact.
+- `reverse_edges(pressed, held, block, back, isolated)` gives the return direction. Direct switches conduct both ways. An isolated return requires the matching back bit at a closed switch.
+- `scan(rows, columns, forward, reverse)` returns the low mask after propagation. It does not mute disconnected external pins. The caller applies that mask separately. Invalid input returns 2⁶².
+- `scan_path(rows, columns, forward, reverse, row, column)` returns a shortest path or zero for no path or invalid input. Read four-bit groups from the least significant end until zero. Nodes 1 through `rows` denote row pins. The remaining nodes denote columns, counting from `rows + 1`.
+- `certain_keys(rows, columns, present, low, isolated)` returns mandatory key bits or 2⁶² for an invalid or impossible observation. Uncertain positions are the other populated low bits.
+
+## Streaming state
+
+`filter_frame(offset, 48, rows, columns, present, isolated, settle, maxGap, tick, low)` takes an aligned zero-initialized array of 48 unsigned 64-bit words. The byte offset and element count use 32-bit arguments. Keep one array per stream. Use the same dimensions, population, mode and timing until resetting all words to zero. Timing uses milliseconds.
+
+The first word records the accepted tick plus one. Read words 1 through 5 as stable, pending, press, release and uncertain masks. Treat all words as read-only between calls. A negative result leaves the previous frame intact. Return values −1 and −2 indicate invalid configuration or input and invalid clock order, respectively. Nonnegative results use bit 1 for ambiguity, bit 2 for an impossible reading and bit 4 for a sampling gap. See [decoder semantics](decoder.md) and [the module wrapper](../decoder/decoder.js) for timing and event details.
+
+[Back to Etch](../README.md)
