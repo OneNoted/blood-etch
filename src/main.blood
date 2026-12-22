@@ -21,6 +21,7 @@ fn usage() -> str {
     text.push("  islands BOARD   group connected features and list pins\n")
     text.push("  rules BOARD  check dimensions, spacing and shorts\n")
     text.push("  project BOARD OUT.kicad_pro   export rules beside OUT.kicad_pcb\n")
+    text.push("  ruledeck BOARD OUT.kicad_dru   enforce class track widths in KiCad\n")
     text.push("  adopt BOARD FILE.kicad_pcb OUT.etch [PINOUT.wires]   transfer edited routes\n")
     text.push("  match BOARD FILE.kicad_pcb   compare pad geometry and assignments\n")
     text.push("  traces FILE.kicad_pcb   print tracks and through vias as Etch statements\n")
@@ -116,13 +117,20 @@ fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid
         save_text(output, position_csv(board, selection)?)?
         return "Wrote $selection placement positions to $output"
     }
-    if action == "project" {
+    if action == "project" || action == "ruledeck" {
         let output = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
         if (std.sys.Env.arg(3) ?? "") != "" { fail Invalid { why: usage() } }
-        let companion = project_board_path(output)?
         let board = parse_board(read_text(path)?)?
+        if action == "ruledeck" {
+            let companion = project_board_path(output, ".kicad_dru")?
+            save_text(output, rule_deck(board))?
+            return "Wrote $output for use beside $companion and its project"
+        }
+        let companion = project_board_path(output, ".kicad_pro")?
         save_text(output, project_file(board))?
-        return "Wrote $output for use beside $companion"
+        let message = "Wrote $output for use beside $companion"
+        if board.classes.len() != 0 { message.push(". Also export ruledeck for class width checks.") }
+        return message
     }
     if action == "kicad" {
         let output = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }

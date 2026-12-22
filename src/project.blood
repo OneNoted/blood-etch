@@ -15,16 +15,50 @@ fn project_rules(rules: Rules) -> str {
     text
 }
 
-fn default_class(rules: Rules, policy: ViaPolicy) -> str {
-    let track = larger(250, rules.track)
-    let text = "  \"net_settings\": {\n    \"meta\": {\"version\": 3},\n"
-    text.push("    \"classes\": [{\n")
-    text.push("      \"name\": \"Default\",\n")
-    text.push("      \"clearance\": ${mm(rules.gap)},\n")
+fn class_settings(profile: NetClass, policy: ViaPolicy) -> str {
+    let track = larger(250, profile.track)
+    let text = "{\n"
+    text.push("      \"name\": \"${profile.name}\",\n")
+    text.push("      \"clearance\": ${mm(profile.gap)},\n")
     text.push("      \"track_width\": ${mm(track)},\n")
     text.push("      \"via_diameter\": ${mm(policy.width)},\n")
     text.push("      \"via_drill\": ${mm(policy.hole)}\n")
-    text.push("    }]\n  }")
+    text.push("    }")
+    text
+}
+
+fn net_settings(board: Board) -> str {
+    let text = "  \"net_settings\": {\n    \"meta\": {\"version\": 3},\n"
+    text.push("    \"classes\": [")
+    let fallback = NetClass { name: "Default", gap: board.rules.gap, track: board.rules.track }
+    text.push(class_settings(fallback, board.vias))
+    for profile in board.classes {
+        text.push(",\n    ${class_settings(profile, board.vias)}")
+    }
+    text.push("]")
+    if board.classes.len() > 0 {
+        text.push(",\n    \"netclass_patterns\": [")
+        let separator = "\n      "
+        for i: u64 in 0..board.nets.len() {
+            if board.membership[i] == 0 { continue }
+            let name = net_class(board, i).name
+            text.push("${separator}{\"pattern\": \"${board.nets[i]}\", \"netclass\": \"$name\"}")
+            separator = ",\n      "
+        }
+        text.push("\n    ]")
+    }
+    text.push("\n  }")
+    text
+}
+
+fn rule_deck(board: Board) -> str {
+    let text = "(version 1)\n"
+    for profile in board.classes {
+        if profile.track == board.rules.track { continue }
+        text.push("(rule \"${profile.name} track\"\n")
+        text.push("    (condition \"A.NetClass == '${profile.name}'\")\n")
+        text.push("    (constraint track_width (min ${mm(profile.track)}mm)))\n")
+    }
     text
 }
 
@@ -32,17 +66,16 @@ fn project_file(board: Board) -> str {
     let text = "{\n  \"meta\": {\"version\": 1},\n"
     text.push(project_rules(board.rules))
     text.push(",\n")
-    text.push(default_class(board.rules, board.vias))
+    text.push(net_settings(board))
     text.push("\n}\n")
     text
 }
 
-fn project_board_path(output: str) -> str fails { Invalid } {
-    let suffix = ".kicad_pro"
-    if output.len <= suffix.len { fail Invalid { why: "expected NAME.kicad_pro" } }
+fn project_board_path(output: str, suffix: str) -> str fails { Invalid } {
+    if output.len <= suffix.len { fail Invalid { why: "expected NAME$suffix" } }
     let base = output.len - suffix.len
     if output[base..output.len] != suffix || output[base - 1] == 47 {
-        fail Invalid { why: "expected NAME.kicad_pro" }
+        fail Invalid { why: "expected NAME$suffix" }
     }
     "${output[0..base]}.kicad_pcb"
 }
