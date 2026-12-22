@@ -39,10 +39,23 @@ track NET F|B WIDTH X Y X Y ...
 
 Begin with one rectangular board. Optionally state minimum copper separation, edge clearance, track width, hole diameter and radial annular ring before the first copper. Defaults are `0.2 0.5 0.2 0.3 0.15`. Declare each case-sensitive net before use. Names, references and pin numbers allow ASCII letters, digits, `+`, `-` and `_` up to 40 characters. A through pad has a unique pin name. A via has no pin. Each joins front to back. Track points form a continuous polyline with round ends. Every step must be horizontal, vertical or diagonal at 45 degrees.
 
-The reader checks syntax, references, center coordinates, positive sizes and drill fit. It does not evaluate clearances or connectivity in this release. These are layout studies for low-voltage hobby use. No example has been verified on hardware.
+## Review a layout
+
+```sh
+mise run run -- rules examples/bridge.etch
+mise run run -- islands examples/bridge.etch
+mise run run -- check examples/bridge.etch
+mise run oracle
+```
+
+`rules` checks edge clearance to the rectangular outline, drill diameter, radial annular ring, width, shorts and minimum spacing. GAP applies between different nets on a common layer and between any two drill edges. An exact minimum passes. `check` also requires at least one net, two named pads per net, a single connected island per net, connected track ends and a single-layer connection on each face of every via. `islands` prints each physically connected same-net group.
+
+Connectivity uses positive overlap of copper shapes on a shared face. Through connections act as solid disks. The model omits material removed from holes, solder mask, tolerances, component bodies and electrical behavior. These are layout studies for low-voltage hobby use. No example has been verified on hardware.
+
+`mise run oracle` uses Python rational geometry to check 11,040 feature pairs and exercises SVG parsing and CLI failures. Etch returns 0 on success, 1 for rule violations, 2 for invalid input or exceeded budgets, 3 for file errors.
 
 ## Limits
 
-Dimensions up to 500 mm, 512 nets, 4096 copper features including individual track segments, 512 KiB per UTF-8 input, 8192 source lines and 4096 bytes per line. Only regular files are accepted.
+Dimensions up to 500 mm, 512 nets, 4096 copper features including individual track segments, 512 KiB per UTF-8 input, 8192 source lines and 4096 bytes per line. Only regular files are accepted. Rule checks stop with an error above 524,288 sweep comparisons or 32,768 nearby pairs. Reports count every failure and show the first 64.
 
 [Release notes](docs/releases)
