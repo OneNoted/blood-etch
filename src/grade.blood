@@ -37,8 +37,7 @@ fn audit_observations(board: Board, fixture: Fixture, log: Observations) -> Grad
 }
 
 fn next_reading(board: Board, fixture: Fixture, log: Observations) -> str {
-    for check in comparison_sequence(board, fixture) {
-        if observed_state(log, check.left, check.right) != "unknown" { continue }
+    for check in pending_checks(board, fixture, log) {
         let a = board.copper[fixture.features[check.left]]
         let b = board.copper[fixture.features[check.right]]
         return "\nNext: ${check.left + 1} ${a.pin} / ${check.right + 1} ${b.pin}"
@@ -47,6 +46,10 @@ fn next_reading(board: Board, fixture: Fixture, log: Observations) -> str {
 }
 
 fn grade_log(board: Board, fixture: Fixture, source: str) -> str fails { Invalid, Findings } {
+    review_log(board, fixture, source, false)?
+}
+
+fn review_log(board: Board, fixture: Fixture, source: str, plan: bool) -> str fails { Invalid, Findings } {
     let log = read_log(board, fixture, source)?
     let result = audit_observations(board, fixture, log)
     let summary = "${board.name} / ${log.count} observations"
@@ -57,18 +60,19 @@ fn grade_log(board: Board, fixture: Fixture, source: str) -> str fails { Invalid
         if faults > 32 { summary.push("\n${faults - 32} more mismatched pairs") }
         fail Findings { text: "FAIL $summary" }
     }
+    if plan { return sequence_table(board, fixture, pending_checks(board, fixture, log)) }
     if result.unknown > 0 {
         fail Findings { text: "INCOMPLETE $summary${next_reading(board, fixture, log)}" }
     }
     "PASS $summary"
 }
 
-fn grade_command(path: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, Findings, std.sys.IoError } {
+fn grade_command(path: str, plan: bool) -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, Findings, std.sys.IoError } {
     let jig = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
     let input = std.sys.Env.arg(3) ?? fail Invalid { why: usage() }
     let wires = std.sys.Env.arg(4) ?? ""
     if (std.sys.Env.arg(5) ?? "") != "" { fail Invalid { why: usage() } }
     let board = parse_board(read_text(path)?)?
     let fixture = plan_fixture(board, read_text(jig)?, optional_schedule(wires)?)?
-    grade_log(board, fixture, read_text(input)?)?
+    review_log(board, fixture, read_text(input)?, plan)?
 }

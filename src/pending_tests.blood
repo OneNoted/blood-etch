@@ -1,0 +1,36 @@
+namespace etch
+
+fn pending_example(entries: str) -> str {
+    try {
+        let board = parse_board(revision_board())?
+        let fixture = plan_fixture(board, "fixture Test both 0.2 0.05 2", Schedule {})?
+        review_log(board, fixture, "observe Test\n$entries", true)?
+    } catch { Invalid { why } => "invalid: $why", Findings { text } => "findings: $text" }
+}
+
+test "partial plan reuses a separation between arbitrary non-anchor pins" {
+    let rows = pending_example("apart J2.2 J2.1").split("\n")
+    assert rows.len() == 3 && rows[1].contains("join") && rows[2].contains("join")
+    assert pending_example("join J1.1 J2.1\njoin J1.2 J2.2\napart J2.2 J2.1").split("\n").len() == 1
+}
+
+test "remaining checks refuse a fault or conflicting observation" {
+    assert pending_example("apart J1.1 J2.1").contains("findings: FAIL")
+    assert pending_example("apart J1.1 J2.1\njoin J1.1 J2.1").contains("invalid:")
+}
+
+test "remaining checks link separate groups once each and still isolate every unknown net pair" {
+    let ok = try {
+        let board = parse_board(readings_layout())?
+        let fixture = plan_fixture(board, "fixture Six F 0.2 0.05 2", Schedule {})?
+        let source = "observe Six\njoin H.4 H.3\njoin H.2 H.1\njoin H.6 H.5"
+        let text = review_log(board, fixture, source, true)?
+        let grade = grade_log(board, fixture, "$source\njoin H.1 H.3\napart H.5 H.1")?
+        text.split("\n").len() == 3 && text.contains("H.1\tH.3") && text.contains("apart") && grade.contains("15 confirmed")
+    } catch { _ => false }
+    assert ok
+}
+
+fn readings_layout() -> str {
+    "board Six 30 10\nrules 0.2 0.4 0.2 0.3 0.15\nnet A\nnet B\nfootprint SixPin\nbody -2 -2 22 2 0.2\nhole 1 0 0 1.8 1\nhole 2 4 0 1.8 1\nhole 3 8 0 1.8 1\nhole 4 12 0 1.8 1\nhole 5 16 0 1.8 1\nhole 6 20 0 1.8 1\nend\nplace H SixPin Test F 4 5 0 A A A A B B\nroute F 0.3 H.1 H.2 H.3 H.4\nroute F 0.3 H.5 H.6"
+}
