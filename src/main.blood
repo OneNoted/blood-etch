@@ -13,6 +13,7 @@ fn usage() -> str {
     text.push("  rules BOARD  check dimensions, spacing and shorts\n")
     text.push("  project BOARD OUT.kicad_pro   export rules beside OUT.kicad_pcb\n")
     text.push("  kicad BOARD OUT.kicad_pcb [draft|checked]   write an editable layout\n")
+    text.push("  assembly BOARD OUT.svg front|back   print a mounting guide\n")
     text.push("  svg BOARD OUT.svg [both|front|back]   draw a new board proof\n")
     text.push("Use millimeters with up to three decimal places. Try examples/bridge.etch")
     text
@@ -56,6 +57,14 @@ fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid
         let board = parse_board(read_text(path)?)?
         save_text(output, pcb_file(board, mode)?)?
         return "Wrote $mode KiCad board to $output"
+    }
+    if action == "assembly" {
+        let output = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
+        let view = std.sys.Env.arg(3) ?? fail Invalid { why: usage() }
+        if (std.sys.Env.arg(4) ?? "") != "" { fail Invalid { why: usage() } }
+        let board = parse_board(read_text(path)?)?
+        save_text(output, assembly_drawing(board, view)?)?
+        return "Wrote $view assembly guide to $output"
     }
     if action == "svg" {
         let output = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }

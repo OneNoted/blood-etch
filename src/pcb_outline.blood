@@ -1,0 +1,19 @@
+namespace etch
+
+fn pcb_box(part: Component, box: Bounds, layer: str, width: str) -> str {
+    let first = Point { x: box.left / 2, y: box.top / 2 }
+    let last = Point { x: box.right / 2, y: box.bottom / 2 }
+    let a = rotate(relative(first, part.origin), 360 - part.angle)
+    let b = rotate(relative(last, part.origin), 360 - part.angle)
+    let text = "    (fp_rect (start ${pcb_xy(a)}) (end ${pcb_xy(b)})"
+    text.push(" (stroke (width $width) (type default)) (fill none)")
+    text.push(" (layer \"${face_name(part.face)}.$layer\"))\n")
+    text
+}
+
+fn pcb_envelope(part: Component) -> str {
+    if !part.housing.present { return "" }
+    let text = pcb_box(part, body_bounds(part.housing), "Fab", "0.1")
+    text.push(pcb_box(part, courtyard(part), "CrtYd", "0.05"))
+    text
+}

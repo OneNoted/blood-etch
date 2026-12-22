@@ -1,0 +1,38 @@
+namespace etch
+
+fn housing_demo() -> Board fails { Invalid } {
+    parse_board("${package_study()}place J2 Test X B 15 15 90 N")?
+}
+
+test "assembly drawing isolates the mounting side but shows all plated connections" {
+    let text = try { assembly_drawing(housing_demo()?, "front")? } catch { _ => "" }
+    assert text.contains(">J1</text>") && !text.contains(">J2</text>")
+    assert text.contains("J2.1 / 1 mm")
+    assert text.contains("stroke-dasharray=")
+    assert !text.contains("scale(-1 1)")
+}
+
+test "underside references are readable after reflection" {
+    let text = try { assembly_drawing(housing_demo()?, "back")? } catch { _ => "" }
+    assert text.contains("translate(40000 0) scale(-1 1)")
+    assert text.contains("translate(60000 0) scale(-1 1)'>J2</text>")
+    assert text.contains("x='27500' y='26500' width='5000' height='7000'")
+    assert !text.contains(">J1</text>")
+}
+
+test "plotted front and back envelopes preserve rotated local offsets" {
+    let text = try { pcb_file(housing_demo()?, "draft")? } catch { _ => "" }
+    assert text.contains("(fp_rect (start -1.5 -1) (end 1.5 1)")
+    assert text.contains("(fp_rect (start -1.75 1.25) (end 1.75 -1.25)")
+    assert text.contains("(layer \"B.CrtYd\")")
+    assert text.contains("(layer \"F.CrtYd\")")
+}
+
+test "copper proof and assembly have separate purposes" {
+    let ok = try {
+        let board = housing_demo()?
+        !proof(board, "both")?.contains("stroke-dasharray") &&
+        !assembly_drawing(board, "front")?.contains("url(#grid)")
+    } catch { _ => false }
+    assert ok
+}

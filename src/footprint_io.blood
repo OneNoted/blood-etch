@@ -36,6 +36,7 @@ fn pcb_footprint(board: Board, part: Component) -> str {
     text.push(pcb_field("Reference", part.ref, label, part.face, false))
     text.push(pcb_field("Value", part.value, Point { x: 0, y: 0 }, part.face, true))
     text.push("    (attr through_hole)\n")
+    text.push(pcb_envelope(part))
     for pad in part.pads { text.push(pcb_pad(board, pad, part.angle)) }
     text.push("  )\n")
     text
