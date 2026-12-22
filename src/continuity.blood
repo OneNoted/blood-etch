@@ -52,12 +52,23 @@ fn inspect_nets(board: Board, groups: Vec<Island>, mut report: Report) {
     }
 }
 
-fn check_board(board: Board) -> Report fails { Invalid } {
+struct Inspection {
+    report: Report,
+    groups: Vec<Island>
+}
+
+fn inspect_board(board: Board) -> Inspection fails { Invalid } {
     let pairs = neighbors(board, board.rules.gap)?
     let report = physical_report(board, pairs)
     let links = trace_links(board, pairs)
-    inspect_nets(board, islands(board, links), mut report)
+    let groups = islands(board, links)
+    inspect_nets(board, groups, mut report)
     inspect_contacts(board, links, mut report)
     check_lengths(board, mut report)
-    report
+    Inspection { report, groups }
+}
+
+fn check_board(board: Board) -> Report fails { Invalid } {
+    let inspection = inspect_board(board)?
+    inspection.report
 }

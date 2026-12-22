@@ -74,6 +74,8 @@ fn scene(board: Board) -> str fails { Invalid } {
         if i > 0 { out.push(",") }
         out.push(json_string(board.nets[i]))
     }
-    out.push("]}\n")
+    out.push("]")
+    out.push(scene_review(board)?)
+    out.push("}\n")
     out
 }

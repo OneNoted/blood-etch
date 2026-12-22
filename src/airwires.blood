@@ -19,12 +19,11 @@ struct Tree {
     terminals: u64 = 0
 }
 
-fn pad_clusters(board: Board) -> Vec<Tree> fails { Invalid } {
-    let links = trace_links(board, neighbors(board, 0)?)
+fn pad_clusters(board: Board, groups: Vec<Island>) -> Vec<Tree> fails { Invalid } {
     let trees: Vec<Tree> = []
     let work: u64 = 0
     for name in board.nets { trees.push(Tree {}) }
-    for group in islands(board, links) {
+    for group in groups {
         if group.pins.len() == 0 { continue }
         let cluster = Cluster {}
         for i in group.members {
@@ -91,8 +90,13 @@ fn grow_tree(board: Board, tree: Tree, mut wires: Vec<Airwire>) {
 }
 
 fn airwires(board: Board) -> Vec<Airwire> fails { Invalid } {
+    let links = trace_links(board, neighbors(board, 0)?)
+    plan_wires(board, islands(board, links))?
+}
+
+fn plan_wires(board: Board, groups: Vec<Island>) -> Vec<Airwire> fails { Invalid } {
     let wires: Vec<Airwire> = []
-    for tree in pad_clusters(board)? {
+    for tree in pad_clusters(board, groups)? {
         if tree.groups.len() >= 2 { grow_tree(board, tree, mut wires) }
     }
     wires

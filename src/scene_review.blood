@@ -1,0 +1,67 @@
+namespace etch
+
+fn scene_indices(ids: Vec<u64>) -> str {
+    let out = "["
+    for i: u64 in 0..ids.len() {
+        if i > 0 { out.push(",") }
+        out.push("${ids[i]}")
+    }
+    out.push("]")
+    out
+}
+
+fn scene_report(report: Report) -> str {
+    let out = ",\"violations\":${report.violations},\"issues\":["
+    for i: u64 in 0..report.issues.len() {
+        let issue = report.issues[i]
+        if i > 0 { out.push(",") }
+        out.push("{\"code\":${json_string(issue.code)},\"why\":${json_string(issue.why)}")
+        out.push(",\"features\":${scene_indices(issue.features)}}")
+    }
+    out.push("]")
+    out
+}
+
+fn scene_airwires(wires: Vec<Airwire>) -> str {
+    let out = ",\"wires\":["
+    for i: u64 in 0..wires.len() {
+        if i > 0 { out.push(",") }
+        let wire = wires[i]
+        out.push("{\"from\":${wire.first},\"to\":${wire.second},\"faces\":${wire.faces}}")
+    }
+    out.push("]")
+    out
+}
+
+fn scene_routing(board: Board) -> str {
+    let rows = routing_totals(board)
+    let out = ",\"routing\":["
+    for i: u64 in 0..rows.len() {
+        if i > 0 { out.push(",") }
+        let r = rows[i]
+        out.push("{\"front\":${rounded_length(r.front)},\"back\":${rounded_length(r.back)}")
+        out.push(",\"length\":${rounded_length(total_length(r))},\"vias\":${r.vias}}")
+    }
+    out.push("]")
+    out
+}
+
+fn scene_islands(groups: Vec<Island>) -> str {
+    let out = ",\"islands\":["
+    for i: u64 in 0..groups.len() {
+        if i > 0 { out.push(",") }
+        out.push(scene_indices(groups[i].members))
+    }
+    out.push("]")
+    out
+}
+
+fn scene_review(board: Board) -> str fails { Invalid } {
+    let inspection = inspect_board(board)?
+    let wires = plan_wires(board, inspection.groups)?
+    let out = scene_report(inspection.report)
+    out.push(scene_islands(inspection.groups))
+    out.push(scene_airwires(wires))
+    out.push(scene_routing(board))
+    out
+}
