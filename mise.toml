@@ -22,3 +22,6 @@ run = "python3 tools/oracle.py"
 
 [tasks.interop]
 run = "python3 tools/interop.py"
+
+[tasks.placements]
+run = "python3 tools/placements.py"
