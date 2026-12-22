@@ -1,0 +1,87 @@
+namespace etch
+
+const INVALID_SCAN: u64 = 4611686018427387904
+
+fn key_population(grid: Matrix) -> u64 {
+    let mask: u64 = 0
+    for key in grid.keys { mask = mask | cell_bit(grid, key.row, key.column) }
+    mask
+}
+
+@export("certain_keys")
+fn certain_keys(rows: u64, columns: u64, present: u64, low: u64, isolated: bool) -> u64 {
+    if rows < 1 || rows > 6 || columns < 1 || columns > 6 { return INVALID_SCAN }
+    if ((present | low) >> (rows * columns)) != 0 { return INVALID_SCAN }
+    let candidates = present & low
+    if isolated {
+        if candidates != low { return INVALID_SCAN }
+        return low
+    }
+    if scan_bits(rows, columns, candidates, candidates) != low { return INVALID_SCAN }
+    let required: u64 = 0
+    for i: u64 in 0..(rows * columns) {
+        let bit = 1u64 << i
+        if (candidates & bit) == 0 { continue }
+        let other = candidates - bit
+        if scan_bits(rows, columns, other, other) != low { required = required | bit }
+    }
+    required
+}
+
+fn minimum_chord(grid: Matrix, candidates: u64, low: u64) -> u64 {
+    if grid.isolated { return candidates }
+    let result = candidates
+    for i: u64 in 0..(grid.rows * grid.columns) {
+        let bit = 1u64 << i
+        if (result & bit) == 0 { continue }
+        let chord = result - bit
+        if scan_bits(grid.rows, grid.columns, chord, chord) == low { result = chord }
+    }
+    result
+}
+
+fn chord_labels(grid: Matrix, bits: u64) -> str {
+    let out = ""
+    for key in grid.keys {
+        if (bits & cell_bit(grid, key.row, key.column)) == 0 { continue }
+        if out.len > 0 { out.push(" ") }
+        out.push(key.label)
+    }
+    if out.len == 0 { return "-" }
+    out
+}
+
+fn chord_size(bits: u64) -> u64 {
+    let n: u64 = 0
+    let mask = bits
+    while mask != 0 {
+        mask = mask & (mask - 1)
+        n += 1
+    }
+    n
+}
+
+fn decode_report(grid: Matrix, low: u64) -> str fails { Findings } {
+    let present = key_population(grid)
+    let possible = present & low
+    let required = certain_keys(grid.rows, grid.columns, present, low, grid.isolated)
+    if required == INVALID_SCAN {
+        fail Findings { text: "Impossible under the healthy matrix model" }
+    }
+    if required == possible { return "Unique chord: ${chord_labels(grid, required)}" }
+    let smallest = minimum_chord(grid, possible, low)
+    let text = "Ambiguous scan\nRequired: ${chord_labels(grid, required)}"
+    text.push("\nUncertain: ${chord_labels(grid, possible - required)}")
+    text.push("\nMinimum ${chord_size(smallest)}: ${chord_labels(grid, smallest)}")
+    text.push("\nMaximum ${chord_size(possible)}: ${chord_labels(grid, possible)}")
+    fail Findings { text }
+}
+
+fn decode_command(path: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, Findings, std.sys.IoError } {
+    let recipe = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
+    let frame = std.sys.Env.arg(3) ?? fail Invalid { why: usage() }
+    if (std.sys.Env.arg(4) ?? "") != "" { fail Invalid { why: usage() } }
+    let grid = read_matrix(read_text(recipe)?)?
+    verify_matrix(parse_board(read_text(path)?)?, grid)?
+    decode_report(grid, read_bits(grid, frame)?)?
+}

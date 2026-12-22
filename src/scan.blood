@@ -2,9 +2,8 @@ namespace etch
 
 @export("scan")
 fn scan_bits(rows: u64, columns: u64, forward: u64, reverse: u64) -> u64 {
-    let invalid = 1u64 << 62u64
-    if rows < 1 || rows > 6 || columns < 1 || columns > 6 { return invalid }
-    if ((forward | reverse) >> (rows * columns)) != 0 { return invalid }
+    if rows < 1 || rows > 6 || columns < 1 || columns > 6 { return INVALID_SCAN }
+    if ((forward | reverse) >> (rows * columns)) != 0 { return INVALID_SCAN }
     if reverse == 0 { return forward }
     let mask = (1u64 << columns) - 1
     let bits = forward
