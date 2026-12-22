@@ -43,3 +43,21 @@ test "reversing a budget pair keeps the same check" {
     } catch { _ => false }
     assert ok
 }
+
+test "the first loose pin sets a reviewable anchor independently of reference order" {
+    let board = "board Tail 24 14\nnet A\n"
+    let one = "pad J1.1 A 3 6 2 1\n"
+    let two = "pad J1.2 A 9 6 2 1\n"
+    let other = "pad J2.1 A 15 6 2 1\n"
+    let wire = "track A F 0.3 3 6 15 6"
+    let result = try {
+        let a = parse_board("$board$one$two$other$wire")?
+        let b = parse_board("$board$other$one$two$wire")?
+        let c = parse_board("$board$two$one$other$wire")?
+        assert change_report(a, b, Schedule {})?.contains("No changes")
+        assert position_csv(a, "all")? != position_csv(c, "all")?
+        change_report(a, c, Schedule {})?
+    } catch { Invalid { why } => why, Findings { text } => text }
+    assert result.contains("1 changed fields, 0 changed layers")
+    assert result.contains("part J1") && result.contains("inline")
+}

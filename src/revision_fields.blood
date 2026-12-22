@@ -61,6 +61,11 @@ fn revision_fields(board: Board) -> RevisionFields fails { Invalid } {
     for part in board.placements {
         record_field(mut fields, "part ${part.ref}", placement_description(board, part)?)
     }
+    for item in components(board) {
+        if (board.refs.get(item.ref) ?? 0u64) == 0 {
+            record_field(mut fields, "part ${item.ref}", "inline origin ${coordinate_text(item.origin)}")
+        }
+    }
     for c in board.copper {
         if c.pin == "" { continue }
         let text = "${board.nets[c.net]} ${copper_faces(c.layers)} ${coordinate_text(c.a)}"
