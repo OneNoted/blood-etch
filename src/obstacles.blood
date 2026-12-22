@@ -1,0 +1,84 @@
+namespace etch
+
+struct Bucket {
+    items: Vec<u64> = []
+}
+
+struct Tiles {
+    columns: u64,
+    grid_columns: u64,
+    cells: Vec<Bucket> = [],
+    boxes: Vec<Bounds> = [],
+    assignments: u64 = 0
+}
+
+copy struct Effort {
+    probes: u64 = 0,
+    exact: u64 = 0,
+    expanded: u64 = 0
+}
+
+fn grown(box: Bounds, delta: i64) -> Bounds {
+    Bounds {
+        left: box.left - delta, right: box.right + delta,
+        top: box.top - delta, bottom: box.bottom + delta
+    }
+}
+
+fn first_tile(coords: Vec<i64>, doubled: i64) -> u64 {
+    let a: u64 = 0
+    let b = coords.len()
+    while a < b {
+        let middle = (a + b) / 2
+        if coords[middle] * 2 < doubled { a = middle + 1 }
+        else { b = middle }
+    }
+    if a == coords.len() { a -= 1 }
+    a / 4
+}
+
+fn obstacle_tiles(board: Board, grid: Grid, width: i64) -> Tiles fails { Invalid } {
+    let columns = (grid.xs.len() + 3) / 4
+    let rows = (grid.ys.len() + 3) / 4
+    let tiles = Tiles { columns, grid_columns: grid.xs.len() }
+    for i: u64 in 0..(columns * rows) { tiles.cells.push(Bucket {}) }
+    for i: u64 in 0..board.copper.len() {
+        let clearance = grown(envelope(board.copper[i]), 2 * board.rules.gap)
+        tiles.boxes.push(clearance)
+        let reach = grown(clearance, 2 * grid.pitch + width)
+        let left = first_tile(grid.xs, reach.left)
+        let right = first_tile(grid.xs, reach.right)
+        let top = first_tile(grid.ys, reach.top)
+        let bottom = first_tile(grid.ys, reach.bottom)
+        tiles.assignments += (right - left + 1) * (bottom - top + 1)
+        if tiles.assignments > 131072 { fail Invalid { why: "obstacle index exceeds 131072 tile entries" } }
+        for y: u64 in top..(bottom + 1) {
+            for x: u64 in left..(right + 1) {
+                tiles.cells[columns * y + x].items.push(i)
+            }
+        }
+    }
+    tiles
+}
+
+fn tile_index(tiles: Tiles, vertex: u64) -> u64 {
+    let x = vertex % tiles.grid_columns
+    let y = vertex / tiles.grid_columns
+    tiles.columns * (y / 4) + x / 4
+}
+
+fn clear_trace(board: Board, tiles: Tiles, vertex: u64, trace: Copper, mut effort: Effort) -> bool fails { Invalid } {
+    let candidates = tiles.cells[tile_index(tiles, vertex)].items
+    let box = envelope(trace)
+    effort.probes += candidates.len()
+    if effort.probes > 1500000 { fail Invalid { why: "routing obstacle budget exhausted" } }
+    for i in candidates {
+        if !overlaps(box, tiles.boxes[i]) { continue }
+        let other = board.copper[i]
+        if trace.net == other.net || !common_face(trace.layers, other.layers) { continue }
+        effort.exact += 1
+        if effort.exact > 100000 { fail Invalid { why: "routing distance budget exhausted" } }
+        if under_gap(trace, other, board.rules.gap) { return false }
+    }
+    true
+}
