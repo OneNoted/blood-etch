@@ -20,7 +20,7 @@ To count all compatible chords, each active connected component must remain conn
 
 ## Timed replay
 
-A log starts with `capture NAME SETTLE_MS GAP_MS`, followed by one `TICK_MS ROWS` line per frame. Use 1 to 60,000 for both settings. Ticks are unsigned decimal 32-bit milliseconds, wrapping at 2³². A forward step must be positive and below 2³¹ ms. Include holes in each bit string. Use at most 1,024 samples in 1,026 lines of at most 128 bytes each.
+A log starts with `capture NAME SETTLE_MS GAP_MS`, followed by one `TICK_MS ROWS` line per frame. Use 1 to 60,000 for both settings. Ticks are unsigned decimal 32-bit milliseconds, wrapping at 2³². A forward step must be positive and below 2³¹ ms. Include holes in each bit string. Use at most 1,024 samples in 1,025 lines including the header. Each line allows up to 128 bytes.
 
 For each definite switch that differs from its stable state, a timer begins at the first qualifying sample. The first matching sample at or beyond the settlement interval emits a transition. A return to the stable state or uncertainty cancels a pending change. The stable state starts released. A gap larger than the configured maximum cancels all timers before processing the new frame. An impossible reading holds all stable states and cancels all timers. Applications must decide how to handle stale states and lost input.
 

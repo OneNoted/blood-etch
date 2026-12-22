@@ -49,9 +49,7 @@ Inventories give tool shape, sizes and usage. `objects` reports source lines and
 
 * The [Gerber](https://www.ucamco.com/en/gerber/downloads) reader handles KiCad-style absolute metric 4.5 or 4.6 leading-zero suppression, dark linear draws with circular apertures, C/R/O flashes and selected X2 attributes. It reports file polarity. Macros, aperture holes, clear exposures, arcs, regions and transforms are unsupported.
 * The Excellon profile requires M48, METRIC, decimal tool sizes and XY fields, G90, G05 and M30. Drill routes, slots, inch units and suppressed decimal points are unsupported.
-* Use printable ASCII, at most 512 KiB per file, 4096 bytes per command or drill line, 32,768 commands or lines, 512 tools and 8192 objects. These readers cover a restricted exchange profile and do not certify files. `mise run run -- expect examples/fab/testpoint.etch F.Cu objects
-mise run run -- compare examples/fab/testpoint.etch F.Cu examples/fab/testpoint.gbr
-mise run fabrication` compares both KiCad plot precisions and combined and separate drills.
+* Use printable ASCII, at most 512 KiB per file, 4096 bytes per command or drill line, 32,768 commands or lines, 512 tools and 8192 objects. These readers cover a restricted exchange profile and do not certify files. `mise run fabrication` compares both KiCad plot precisions and combined and separate drills.
 
 ## Plot and pack
 

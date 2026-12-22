@@ -31,7 +31,13 @@ def local_args(args):
 def verify(guide, shop, actions):
     project(shop.path)
     count = 0
+    fenced = False
     for line in Path(guide).read_text().splitlines():
+        if line.startswith("```"):
+            fenced = line == "```sh"
+            continue
+        if not fenced:
+            continue
         if line == "mkdir lantern-job":
             (shop.path / "lantern-job").mkdir()
         if line.startswith("kicad-cli pcb export "):
@@ -60,6 +66,9 @@ def check_links():
     for path in [Path("README.md"), *Path("docs").rglob("*.md")]:
         text = path.read_text()
         assert text.count("```") % 2 == 0, path
+        for line in text.splitlines():
+            if "```" not in line:
+                assert line.count("`") % 2 == 0, (path, line)
         for link in re.findall(r"\]\(([^)]+)\)", text):
             if "://" not in link:
                 assert (path.parent / link.split("#")[0]).exists(), (path, link)
