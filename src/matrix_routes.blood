@@ -1,0 +1,66 @@
+namespace etch
+
+struct MatrixAxis {
+    placement: str,
+    routes: str = "",
+    labels: str = ""
+}
+
+fn matrix_branches(grid: Matrix) -> str {
+    let text = "\n"
+    for key in grid.keys {
+        let tag = key.tag
+        if grid.isolated {
+            text.push("route F 0.35 D$tag.A SW$tag.3 SW$tag.1\n")
+        } else {
+            let p = matrix_position(grid, key)
+            text.push("node N$tag R${key.row} F ${mm(p.x - 3250)} ${mm(p.y + 7250)}\n")
+            text.push("route F 0.35 @N$tag SW$tag.3 SW$tag.1\n")
+        }
+    }
+    text
+}
+
+fn matrix_bends(rows: bool, index: i64, size: i64, start: i64, target: i64) -> str {
+    if start == target { return "" }
+    let depth = index
+    if index > size - 1 - index { depth = size - 1 - index }
+    let lane = mm(8000 + depth * 2000)
+    if rows { return " $lane,${mm(start)} $lane,${mm(target)}" }
+    " ${mm(start)},$lane ${mm(target)},$lane"
+}
+
+fn matrix_axis(grid: Matrix, rows: bool) -> MatrixAxis {
+    let size = if rows { grid.rows } else { grid.columns }
+    let pitch = if rows { grid.dy } else { grid.dx }
+    let origin: i64 = if rows { 27250 } else { 23250 }
+    let last = size.to_i64() - 1
+    let center = origin + last * pitch / 2
+    let ref = if rows { "J1" } else { "J2" }
+    let net = if rows { "R" } else { "C" }
+    let layer = if rows { "F" } else { "B" }
+    let pose = if rows { "5 ${mm(center)} 90" } else { "${mm(center)} 5 0" }
+    let axis = MatrixAxis { placement: "\nplace $ref Header$size Header F $pose" }
+    for i: u64 in 0..size {
+        let pin = i + 1
+        let start = center - last * 1270 + i.to_i64() * 2540
+        let target = origin + i.to_i64() * pitch
+        axis.placement.push(" $net$pin")
+        let label = if rows { "1.8 ${mm(start)} 0" } else { "${mm(start)} 1.8 90" }
+        axis.labels.push("label F $label 0.18 0.14 $net$pin\n")
+        axis.routes.push("route $layer 0.35 $ref.$pin")
+        axis.routes.push(matrix_bends(rows, i.to_i64(), size.to_i64(), start, target))
+        for key in grid.keys {
+            if rows && key.row == pin {
+                if grid.isolated { axis.routes.push(" D${key.tag}.K") }
+                else { axis.routes.push(" @N${key.tag}") }
+            }
+            if !rows && key.column == pin {
+                axis.routes.push(" SW${key.tag}.2 SW${key.tag}.4")
+            }
+        }
+        axis.routes.push("\n")
+    }
+    axis.placement.push("\n")
+    axis
+}

@@ -2,6 +2,7 @@ namespace etch
 
 fn usage() -> str {
     let text = "Etch | two-layer printed circuit workshop\n"
+    text.push("  matrix RECIPE OUT.etch   build and check a routed keypad\n")
     text.push("  matrix-wires RECIPE OUT.wires   map key positions to switch and diode terminals\n")
     text.push("  info BOARD   inspect dimensions, rules and feature counts\n")
     text.push("  legend BOARD OUT.svg front|back   proof silkscreen artwork\n")
@@ -83,7 +84,7 @@ fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid
     let action = std.sys.Env.arg(0) ?? ""
     if action == "--help" || action == "-h" { return usage() }
     let path = std.sys.Env.arg(1) ?? fail Invalid { why: usage() }
-    if action == "matrix-wires" { return matrix_command(path)? }
+    if action == "matrix" || action == "matrix-wires" { return matrix_command(path, action)? }
     if action == "bench" { return bench_command(path)? }
     if action == "grade" || action == "pending" { return grade_command(path, action == "pending")? }
     if action == "jigmap" { return map_command(path)? }

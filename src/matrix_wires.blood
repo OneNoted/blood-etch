@@ -29,10 +29,14 @@ fn matrix_wires(grid: Matrix) -> str {
     text
 }
 
-fn matrix_command(path: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, std.sys.IoError } {
+fn matrix_command(path: str, action: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, Findings, std.sys.IoError } {
     let output = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
     if (std.sys.Env.arg(3) ?? "") != "" { fail Invalid { why: usage() } }
     let grid = read_matrix(read_text(path)?)?
+    if action == "matrix" {
+        save_text(output, checked_matrix(grid)?)?
+        return "Saved ${grid.name} layout for ${grid.keys.len()} switches to $output"
+    }
     let source = matrix_wires(grid)
     let schedule = wiring(source)?
     save_text(output, source)?

@@ -1,0 +1,40 @@
+namespace etch
+
+fn keypad_test(source: str) -> str {
+    try {
+        let grid = read_matrix(source)?
+        let text = checked_matrix(grid)?
+        let b = parse_board(text)?
+        "${b.pins.len()} pads, ${b.placements.len()} parts\n$text"
+    } catch { Invalid { why } => why, Findings { text } => text }
+}
+
+test "sparse keys have mirrored fanout axes and one diode per position" {
+    let source = keypad_test(keypad_source("isolated"))
+    assert source.contains("35 pads, 12 parts")
+    assert source.contains("place SW13 Button NO F 52 20 0 K13 C3 K13 C3")
+    assert source.contains("place D13 Series Signal F 48.75 26.05 0 K13 R1")
+    assert source.contains("route B 0.35 J2.2 SW22.2 SW22.4")
+    assert source.contains("D11.K D13.K")
+    assert source.contains("label F 52 15 0 0.25 0.16 GO")
+}
+
+test "direct contacts use front row branches without series parts" {
+    let source = keypad_test(keypad_source("plain"))
+    assert source.contains("25 pads, 7 parts")
+    assert source.contains("route F 0.35 @N22 SW22.3 SW22.1")
+    assert !source.contains("Series")
+}
+
+test "six rows at minimum pitch and uneven steps maintain isolated paths" {
+    let source = keypad_test("matrix Deck isolated 16 16.001\nrow A B C D E F\nrow G H I J K L\nrow M N O P Q R\nrow S T U V W X\nrow Y Z 1 2 3 4\nrow 5 6 7 8 9 0")
+    assert source.contains("228 pads, 74 parts")
+    assert source.contains("board Deck 112 114.005")
+}
+
+test "diagonal pair of keys with empty corners keeps single-key axes connected" {
+    for mode in ["plain", "isolated"] {
+        let source = keypad_test("matrix Duo $mode 25 25\nrow - RUN\nrow STOP -")
+        assert source.contains("board Duo 57 59")
+    }
+}
