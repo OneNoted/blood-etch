@@ -14,28 +14,32 @@ fn pcb_pad(board: Board, pad: Terminal, angle: i64) -> str {
     let c = board.copper[pad.feature]
     let size = mm(c.width)
     let local = rotate(pad.local, 360 - angle)
-    let text = "    (pad \"${pad.number}\" thru_hole circle (at ${pcb_xy(local)})"
-    text.push(" (size $size $size) (drill ${mm(c.hole)}) (layers \"*.Cu\" \"*.Mask\")")
+    let text = ""
+    if c.hole == 0 {
+        text = surface_pad(c, pad.number, local, angle)
+    } else {
+        text = "    (pad \"${pad.number}\" thru_hole circle (at ${pcb_xy(local)})"
+        text.push(" (size $size $size) (drill ${mm(c.hole)}) (layers \"*.Cu\" \"*.Mask\")")
+    }
     text.push(" (net ${c.net + 1} \"${board.nets[c.net]}\"))\n")
     text
 }
 
-fn pcb_origin(part: Component) -> str {
-    let position = pcb_xy(part.origin)
-    if part.angle == 90 { position.push(" -90") }
-    if part.angle == 180 { position.push(" 180") }
-    if part.angle == 270 { position.push(" 90") }
-    position
+fn pcb_angle(angle: i64) -> str {
+    if angle == 90 { return " -90" }
+    if angle == 180 { return " 180" }
+    if angle == 270 { return " 90" }
+    ""
 }
 
 fn pcb_footprint(board: Board, part: Component) -> str {
     let layer = "${face_name(part.face)}.Cu"
-    let text = "  (footprint \"${part.pattern}\" (layer \"$layer\") (at ${pcb_origin(part)})\n"
+    let text = "  (footprint \"${part.pattern}\" (layer \"$layer\") (at ${pcb_xy(part.origin)}${pcb_angle(part.angle)})\n"
     let top = part.extent.top / 2 - part.origin.y - 1000
     let label = rotate(Point { x: 0, y: top }, 360 - part.angle)
     text.push(pcb_field("Reference", part.ref, label, part.face, false))
     text.push(pcb_field("Value", part.value, Point { x: 0, y: 0 }, part.face, true))
-    text.push("    (attr through_hole)\n")
+    text.push("    (attr ${mounting_type(board, part)})\n")
     text.push(pcb_envelope(part))
     for pad in part.pads { text.push(pcb_pad(board, pad, part.angle)) }
     text.push("  )\n")

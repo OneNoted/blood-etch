@@ -69,13 +69,14 @@ fn components(board: Board) -> Vec<Component> {
 }
 
 fn pin_table(board: Board) -> str {
-    let text = "ref\tpin\tnet\tx_mm\ty_mm\tdx_mm\tdy_mm\tdiameter_mm\tdrill_mm"
+    let text = "ref\tpin\tnet\tx_mm\ty_mm\tdx_mm\tdy_mm\twidth_mm\tdrill_mm\theight_mm\tshape\tlayers"
     for part in components(board) {
         for pad in part.pads {
             let item = board.copper[pad.feature]
             text.push("\n${part.ref}\t${pad.number}\t${board.nets[item.net]}")
             text.push("\t${mm(item.a.x)}\t${mm(item.a.y)}\t${mm(pad.local.x)}\t${mm(pad.local.y)}")
             text.push("\t${mm(item.width)}\t${mm(item.hole)}")
+            text.push("\t${mm(physical_height(item))}\t${item.shape}\t${copper_faces(item.layers)}")
         }
     }
     text

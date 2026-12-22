@@ -4,6 +4,8 @@ struct PinSpec {
     number: str,
     offset: Point,
     size: i64,
+    height: i64 = 0,
+    shape: str = "circle",
     drill: i64
 }
 
@@ -34,16 +36,22 @@ fn offset_point(f: Vec<str>, i: u64) -> Point fails { Invalid } {
 }
 
 fn define_pin(mut draft: Pattern, f: Vec<str>) fails { Invalid } {
-    if f.len() != 6 { fail Invalid { why: "expected hole PIN X Y DIAMETER DRILL" } }
+    if f[0] == "land" && f.len() != 7 { fail Invalid { why: "expected land PIN X Y WIDTH HEIGHT rect|oval" } }
+    if f[0] == "hole" && f.len() != 6 { fail Invalid { why: "expected hole PIN X Y DIAMETER DRILL" } }
     token(f[1])?
     if draft.terminals.len() >= 128 { fail Invalid { why: "more than 128 pins on one footprint" } }
     if draft.numbers.contains_key(f[1]) { fail Invalid { why: "duplicate footprint pin ${f[1]}" } }
+    let pin = pin_spec(f)?
+    draft.numbers.insert(pin.number, draft.terminals.len())
+    draft.terminals.push(pin)
+}
+
+fn pin_spec(f: Vec<str>) -> PinSpec fails { Invalid } {
+    if f[0] == "land" { return land_spec(f)? }
     let size = positive(f[4])?
     let drill = positive(f[5])?
     if drill >= size { fail Invalid { why: "drill must be smaller than pad" } }
-    let pin = PinSpec { number: f[1], offset: offset_point(f, 2)?, size, drill }
-    draft.numbers.insert(pin.number, draft.terminals.len())
-    draft.terminals.push(pin)
+    PinSpec { number: f[1], offset: offset_point(f, 2)?, size, drill }
 }
 
 fn layout_line(mut board: Board, mut draft: Pattern, f: Vec<str>, line: u64) fails { Invalid } {
@@ -55,9 +63,9 @@ fn layout_line(mut board: Board, mut draft: Pattern, f: Vec<str>, line: u64) fai
         } else if f[0] == "body" {
             if draft.body.present { fail Invalid { why: "duplicate footprint body" } }
             draft.body = read_body(f)?
-        } else if f[0] == "hole" {
+        } else if f[0] == "hole" || f[0] == "land" {
             define_pin(mut draft, f)?
-        } else { fail Invalid { why: "expected body, hole or end inside footprint" } }
+        } else { fail Invalid { why: "expected body, land, hole or end inside footprint" } }
         return
     }
     if f[0] == "footprint" && board.name != "" {

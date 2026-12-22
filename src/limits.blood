@@ -44,6 +44,9 @@ fn check_limits(board: Board, mut report: Report) {
         if c.kind == "track" {
             minimum(mut report, i, "width", 2 * c.width, rules.track)
         }
+        if c.kind == "pad" && c.hole == 0 {
+            minimum(mut report, i, "land", 2 * smaller(c.width, c.height), rules.track)
+        }
         if c.hole != 0 {
             minimum(mut report, i, "drill", 2 * c.hole, rules.drill)
             minimum(mut report, i, "ring", c.width - c.hole, rules.ring)

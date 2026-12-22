@@ -12,6 +12,7 @@ fn svg_title(board: Board, feature: Copper) -> str {
     let what = feature.kind
     if feature.pin != "" { what = feature.pin }
     let text = "$name / $what / ${mm(feature.width)} mm"
+    if feature.height != 0 { text.push(" x ${mm(feature.height)} mm ${feature.shape}") }
     if feature.hole != 0 { text.push(" / drill ${mm(feature.hole)} mm") }
     text.push(" / line ${feature.line}")
     "<title>$text</title>"
@@ -20,6 +21,12 @@ fn svg_title(board: Board, feature: Copper) -> str {
 fn svg_shape(feature: Copper, ink: str, title: str) -> str {
     let x = 2 * feature.a.x
     let y = 2 * feature.a.y
+    if feature.height != 0 {
+        let text = outline_rect(envelope(feature))
+        if feature.shape == "oval" { text.push(" rx='${diameter(feature)}'") }
+        text.push(" fill='$ink'>$title</rect>\n")
+        return text
+    }
     if feature.kind == "track" {
         let path = "M$x $y L${2 * feature.b.x} ${2 * feature.b.y}"
         return "<path d='$path' stroke='$ink' stroke-width='${feature.width * 2}'>$title</path>\n"

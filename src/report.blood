@@ -22,9 +22,7 @@ fn describe(board: Board, i: u64) -> str {
     let c = board.copper[i]
     let name = c.kind
     if c.pin != "" { name = c.pin }
-    let layer = "F+B"
-    if c.layers == 1 { layer = "F" }
-    if c.layers == 2 { layer = "B" }
+    let layer = copper_faces(c.layers)
     let location = "${mm(c.a.x)},${mm(c.a.y)}"
     if c.kind == "track" { location.push(" to ${mm(c.b.x)},${mm(c.b.y)}") }
     "line ${c.line} $name ${board.nets[c.net]} $layer at $location"

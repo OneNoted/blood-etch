@@ -26,7 +26,7 @@ test "component tables report physical extent including half microns" {
 test "terminal offsets use the first declared pad including negative deltas" {
     let ok = try {
         let text = pin_table(scattered_parts()?)
-        text.contains("J1\tA\t+3V3\t6\t8\t0\t0\t2\t1\nJ1\tB\tGND\t2\t3\t-4\t-5\t1.601\t0.8")
+        text.contains("J1\tA\t+3V3\t6\t8\t0\t0\t2\t1\t2\tcircle\tF+B\nJ1\tB\tGND\t2\t3\t-4\t-5\t1.601\t0.8")
     } catch { _ => false }
     assert ok
 }

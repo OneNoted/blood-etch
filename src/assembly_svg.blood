@@ -26,7 +26,12 @@ fn mounting_mark(board: Board, part: Component) -> str {
         text.push(outline_rect(body_bounds(part.housing)))
         text.push(" stroke='#102939' stroke-width='220' fill='#b9e8e4' fill-opacity='0.35'/>\n")
     }
-    text.push("<circle cx='${first.a.x * 2}' cy='${first.a.y * 2}' r='${first.width + 140}'")
+    if first.hole == 0 {
+        text.push(outline_rect(envelope(first)))
+        if first.shape == "oval" { text.push(" rx='${diameter(first)}'") }
+    } else {
+        text.push("<circle cx='${first.a.x * 2}' cy='${first.a.y * 2}' r='${first.width + 140}'")
+    }
     text.push(" stroke-width='230' fill='none' stroke='#bf3822'/>\n</g>\n")
     text
 }

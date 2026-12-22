@@ -1,0 +1,56 @@
+namespace etch
+
+fn land_spec(f: Vec<str>) -> PinSpec fails { Invalid } {
+    let shape = f[6]
+    if shape != "rect" && shape != "oval" {
+        fail Invalid { why: "land shape must be rect or oval" }
+    }
+    PinSpec {
+        number: f[1], offset: offset_point(f, 2)?, size: positive(f[4])?,
+        height: positive(f[5])?, shape, drill: 0
+    }
+}
+
+fn placed_pad(part: Placement, spec: PinSpec, net: u64) -> Copper {
+    let a = placed_point(part, spec.offset)
+    let pin = "${part.ref}.${spec.number}"
+    let width = spec.size
+    let height = spec.height
+    let layers = 3u8
+    if spec.drill == 0 {
+        layers = part.face
+        if part.angle == 90 || part.angle == 270 {
+            width = spec.height
+            height = spec.size
+        }
+    }
+    Copper {
+        kind: "pad", pin, net, layers, a, b: a, width, height,
+        shape: spec.shape, hole: spec.drill, line: part.line
+    }
+}
+
+fn copper_faces(layers: u8) -> str {
+    if layers == 3 { return "F+B" }
+    face_name(layers)
+}
+
+fn mounting_type(board: Board, part: Component) -> str {
+    for pad in part.pads {
+        if board.copper[pad.feature].hole > 0 { return "through_hole" }
+    }
+    "smd"
+}
+
+fn surface_pad(c: Copper, number: str, local: Point, angle: i64) -> str {
+    let face = face_name(c.layers)
+    let width = c.width
+    let height = c.height
+    if angle == 90 || angle == 270 {
+        width = c.height
+        height = c.width
+    }
+    let text = "    (pad \"$number\" smd ${c.shape} (at ${pcb_xy(local)}${pcb_angle(angle)})"
+    text.push(" (size ${mm(width)} ${mm(height)}) (layers \"$face.Cu\" \"$face.Paste\" \"$face.Mask\")")
+    text
+}

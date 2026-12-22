@@ -1,0 +1,68 @@
+namespace etch
+
+fn smd_fixture() -> str {
+    let source = "board Mixed 16 12\nnet N\nnet M\nfootprint Test\n"
+    source.push("land A -1 0 0.8 1.2 rect\nland K 1 0 0.801 1.2 oval\nend\n")
+    source.push("place D1 Test Red B 8 6 90 N M\n")
+    source
+}
+
+test "surface pads rotate dimensions and stay on the mounting face" {
+    let ok = try {
+        let board = parse_board(smd_fixture())?
+        let a = board.copper[0]
+        let b = board.copper[1]
+        a.layers == 2 && b.layers == 2 && a.a.y == 7000 && b.a.y == 5000 && b.width == 1200 &&
+        b.height == 801 && a.hole == 0 && a.shape == "rect" && b.shape == "oval" &&
+        pin_table(board).contains("D1\tK\tM\t8\t5\t0\t-1\t1.2\t0\t0.801\toval\tB")
+    } catch { _ => false }
+    assert ok
+}
+
+test "surface features are isolated from opposite-face runs but touch plated vias" {
+    let ok = try {
+        let top = parse_board("${smd_fixture()}track M F 0.3 2 7 14 7")?
+        let bottom = parse_board("${smd_fixture()}track M B 0.3 2 7 14 7")?
+        let plated = parse_board("${smd_fixture()}via M 8 7 0.8 0.4")?
+        rules_report(top)?.violations == 0 && rules_report(bottom)?.violations == 1 &&
+        rules_report(plated)?.violations == 1
+    } catch { _ => false }
+    assert ok
+}
+
+test "both SVG exports preserve oval corner radii and mounting view" {
+    let ok = try {
+        let board = parse_board(smd_fixture())?
+        let drawing = proof(board, "back")?
+        drawing.contains("width='2400' height='1602' rx='801'") &&
+        !proof(board, "front")?.contains("D1.K") && assembly_drawing(board, "back")?.contains("rx='801'")
+    } catch { _ => false }
+    assert ok
+}
+
+test "KiCad land has absolute orientation, native size and matching mask and paste" {
+    let file = try { pcb_file(parse_board(smd_fixture())?, "draft")? } catch { _ => "" }
+    assert file.contains("(attr smd)")
+    assert file.contains("(pad \"K\" smd oval (at -1 0 -90) (size 0.801 1.2)")
+    assert file.contains("(layers \"B.Cu\" \"B.Paste\" \"B.Mask\")")
+    assert !file.contains("(drill ")
+}
+
+test "mixed footprint retains both plated and surface contacts" {
+    let source = "${smd_fixture()}footprint Mix\nland 1 0 0 1 1 rect\nhole 2 0 2 1 0.4\nend\nplace J1 Mix Edge F 2 2 0 N M"
+    let file = try { pcb_file(parse_board(source)?, "draft")? } catch { _ => "" }
+    assert file.contains("(attr through_hole)") && file.contains("(attr smd)")
+    assert file.contains("(layers \"F.Cu\" \"F.Paste\" \"F.Mask\")") && file.contains("(drill 0.4)")
+}
+
+test "new pad definitions require known shapes and positive dimensions" {
+    let source = "board X 12 12\nnet A\nfootprint Chip\n"
+    assert rejects_board("${source}land 1 0 0 0 1 rect", "positive")
+    assert rejects_board("${source}land 1 0 0 1 1 tri", "rect or oval")
+    assert rejects_board("${source}land 1 0 0 1 1", "expected land")
+    let ok = try {
+        let board = parse_board("${source}land 1 0 0 1 0.199 rect\nend\nplace R1 Chip X F 2 2 0 A")?
+        diagnostic(board, rules_report(board)?).contains("[land] 0.199")
+    } catch { _ => false }
+    assert ok
+}

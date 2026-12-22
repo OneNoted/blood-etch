@@ -39,12 +39,8 @@ fn place_part(mut board: Board, f: Vec<str>, line: u64) fails { Invalid } {
     if !inside(board, part.anchor) { fail Invalid { why: "placement origin outside board" } }
     for i: u64 in 0..count {
         let spec = pattern.terminals[i]
-        let pin = "$ref.${spec.number}"
         let net = lookup(board, f[8 + i])?
-        let a = placed_point(part, spec.offset)
-        add_copper(mut board, Copper {
-            kind: "pad", pin, net, layers: 3u8, a, b: a, width: spec.size, hole: spec.drill, line
-        })?
+        add_copper(mut board, placed_pad(part, spec, net))?
     }
     board.placements.push(part)
     board.refs.insert(ref, board.placements.len())
