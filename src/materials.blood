@@ -1,0 +1,38 @@
+namespace etch
+
+struct Batch {
+    pattern: str,
+    value: str,
+    refs: Vec<str> = [],
+    front: u64 = 0,
+    back: u64 = 0
+}
+
+fn procurement(parts: Vec<Component>) -> Vec<Batch> {
+    let batches: Vec<Batch> = []
+    let index: Map<str, u64> = Map.new()
+    for part in parts {
+        let key = "${part.pattern}.${part.value}"
+        let row = index.get(key) ?? batches.len()
+        if row == batches.len() {
+            index.insert(key, row)
+            batches.push(Batch { pattern: part.pattern, value: part.value })
+        }
+        batches[row].refs.push(part.ref)
+        if part.face == 1 { batches[row].front += 1 }
+        else { batches[row].back += 1 }
+    }
+    batches
+}
+
+fn materials(board: Board) -> str {
+    let out = "qty\tpattern\tvalue\tfront\tback\treferences"
+    for batch in procurement(components(board)) {
+        out.push("\n${batch.refs.len()}\t${batch.pattern}\t${batch.value}\t${batch.front}\t${batch.back}\t")
+        for i: u64 in 0..batch.refs.len() {
+            if i > 0 { out.push(" ") }
+            out.push(batch.refs[i])
+        }
+    }
+    out
+}

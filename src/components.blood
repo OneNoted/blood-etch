@@ -9,6 +9,10 @@ struct Terminal {
 struct Component {
     ref: str,
     origin: Point,
+    face: u8 = 1u8,
+    angle: i64 = 0,
+    pattern: str,
+    value: str,
     pads: Vec<Terminal> = [],
     extent: Bounds
 }
@@ -24,6 +28,24 @@ fn relative(p: Point, origin: Point) -> Point {
     Point { x: p.x - origin.x, y: p.y - origin.y }
 }
 
+fn component(board: Board, ref: str, pad: Copper) -> Component {
+    let n = board.refs.get(ref) ?? 0u64
+    if n == 0 {
+        let name = "Inline_$ref"
+        return Component { ref, origin: pad.a, pattern: name, value: name, extent: envelope(pad) }
+    }
+    let part = board.placements[n - 1]
+    Component {
+        ref, origin: part.anchor, face: part.face, angle: part.angle, pattern: part.pattern,
+        value: part.value, extent: envelope(pad)
+    }
+}
+
+fn face_name(face: u8) -> str {
+    if face == 2 { return "B" }
+    "F"
+}
+
 fn components(board: Board) -> Vec<Component> {
     let parts: Vec<Component> = []
     let positions: Map<str, u64> = Map.new()
@@ -35,7 +57,7 @@ fn components(board: Board) -> Vec<Component> {
         let index = positions.get(ref) ?? parts.len()
         if index == parts.len() {
             positions.insert(ref, index)
-            parts.push(Component { ref, origin: c.a, extent: envelope(c) })
+            parts.push(component(board, ref, c))
         }
         let local = relative(c.a, parts[index].origin)
         parts[index].pads.push(Terminal { number: name[1], feature: i, local })
@@ -58,12 +80,13 @@ fn pin_table(board: Board) -> str {
 }
 
 fn component_table(board: Board) -> str {
-    let text = "ref\tpins\tx_mm\ty_mm\tleft_mm\ttop_mm\tright_mm\tbottom_mm"
+    let text = "ref\tpins\tx_mm\ty_mm\tleft_mm\ttop_mm\tright_mm\tbottom_mm\tface\tcw_deg\tpattern\tvalue"
     for part in components(board) {
         let box = part.extent
         text.push("\n${part.ref}\t${part.pads.len()}\t${mm(part.origin.x)}\t${mm(part.origin.y)}")
         text.push("\t${half_mm(box.left)}\t${half_mm(box.top)}")
         text.push("\t${half_mm(box.right)}\t${half_mm(box.bottom)}")
+        text.push("\t${face_name(part.face)}\t${part.angle}\t${part.pattern}\t${part.value}")
     }
     text
 }
