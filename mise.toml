@@ -46,3 +46,6 @@ run = "python3 tools/audit.py"
 
 [tasks.viewer]
 run = "node tools/viewer.mjs"
+
+[tasks.mechanics]
+run = "python3 tools/mechanics.py"
