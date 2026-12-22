@@ -82,7 +82,7 @@ fn edit_instruction(mut plan: EditPlan, board: Board, original: Vec<str>, fields
 fn parse_edits(board: Board, original: Vec<str>, script: str) -> EditPlan fails { Invalid } {
     let plan = EditPlan {}
     let lines = script.split("\n")
-    if lines.len() > 2049 { fail Invalid { why: "edit plan exceeds 2048 lines" } }
+    if physical_lines(lines) > 2048 { fail Invalid { why: "edit plan exceeds 2048 lines" } }
     for i: u64 in 0..lines.len() {
         let n = i + 1
         if lines[i].len > 4096 { fail Invalid { why: "edit line $n: more than 4096 bytes" } }

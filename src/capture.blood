@@ -25,7 +25,7 @@ fn capture_row(grid: Matrix, state: [u64], tick: u64, status: i32) -> str {
 
 fn replay_capture(grid: Matrix, source: str) -> str fails { Invalid, Findings } {
     let lines = source.split("\n")
-    if lines.len() > 1026 { fail Invalid { why: "capture limited to 1024 frames" } }
+    if physical_lines(lines) > 1025 { fail Invalid { why: "capture limited to 1024 frames" } }
     let settle: u64 = 0
     let gap: u64 = 0
     let count: u64 = 0

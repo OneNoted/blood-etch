@@ -1,0 +1,30 @@
+namespace etch
+
+test "line limits count the last board statement even without an LF" {
+    let source = "${std.text.repeat("\n",8191)}board Deck 12 15"
+    for end in ["", "\n", "\r\n"] {
+        assert try { let board = parse_board("$source$end")?; board.name == "Deck" } catch { _ => false }
+        assert try { let _ = parse_board("\n$source$end")?; false } catch { Invalid { why } => why.contains("8192") }
+    }
+}
+
+test "matrix permits all 128 physical lines with a newline after the last row" {
+    let source = "${std.text.repeat("\n",125)}matrix Duo plain 16 17\nrow A B\nrow - C"
+    assert allowed_grid(source)
+    assert allowed_grid("$source\n")
+    assert !allowed_grid("\n$source")
+}
+
+test "an unterminated fixture command after the limit is rejected" {
+    let board = Board { name: "Deck" }
+    let source = "${std.text.repeat("\n",511)}fixture Deck F 0.2 0.05 2"
+    assert try { let _ = read_jig(board, "$source\n")?; true } catch { _ => false }
+    assert try { let _ = read_jig(board, "\n$source")?; false } catch { Invalid { why } => why.contains("512") }
+}
+
+test "only the trailing split artifact is excluded, even after blank records" {
+    assert physical_lines("".split("\n")) == 0
+    assert physical_lines("\n\n".split("\n")) == 2
+    assert physical_lines("\n\n ".split("\n")) == 3
+    assert physical_lines("A\r\nB\n".split("\n")) == 2
+}

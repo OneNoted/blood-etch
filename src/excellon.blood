@@ -77,7 +77,7 @@ fn drill_line(mut reader: DrillReader, text: str, line: u64) fails { Invalid } {
 fn excellon(text: str) -> Artwork fails { Invalid } {
     if text.len > 524288 { fail Invalid { why: "drill file exceeds 512 KiB" } }
     let lines = text.split("\n")
-    if lines.len() > 32769 { fail Invalid { why: "too many drill lines" } }
+    if physical_lines(lines) > 32768 { fail Invalid { why: "too many drill lines" } }
     let reader = DrillReader {}
     for i: u64 in 0..lines.len() {
         let line = i + 1

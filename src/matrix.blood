@@ -67,7 +67,7 @@ fn matrix_line(mut grid: Matrix, fields: Vec<str>) fails { Invalid } {
 fn read_matrix(source: str) -> Matrix fails { Invalid } {
     let grid = Matrix {}
     let lines = source.split("\n")
-    if lines.len() > 128 { fail Invalid { why: "matrix exceeds 128 lines" } }
+    if physical_lines(lines) > 128 { fail Invalid { why: "matrix exceeds 128 lines" } }
     for i: u64 in 0..lines.len() {
         let n = i + 1
         if lines[i].len > 256 { fail Invalid { why: "matrix line $n exceeds 256 bytes" } }

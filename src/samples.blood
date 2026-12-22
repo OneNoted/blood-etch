@@ -22,7 +22,7 @@ fn read_bits(grid: Matrix, text: str) -> u64 fails { Invalid } {
 
 fn read_samples(grid: Matrix, source: str) -> Vec<ScanSample> fails { Invalid } {
     let lines = source.split("\n")
-    if lines.len() > 514 { fail Invalid { why: "expected up to 512 samples" } }
+    if physical_lines(lines) > 513 { fail Invalid { why: "expected up to 512 samples" } }
     let samples: Vec<ScanSample> = []
     let distinct: Map<str, u64> = Map.new()
     let named = false

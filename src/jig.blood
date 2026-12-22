@@ -60,7 +60,7 @@ fn jig_line(board: Board, mut jig: Jig, fields: Vec<str>) fails { Invalid } {
 fn read_jig(board: Board, source: str) -> Jig fails { Invalid } {
     let jig = Jig {}
     let lines = source.split("\n")
-    if lines.len() > 513 { fail Invalid { why: "jig exceeds 512 lines" } }
+    if physical_lines(lines) > 512 { fail Invalid { why: "jig exceeds 512 lines" } }
     for i: u64 in 0..lines.len() {
         let n = i + 1
         if lines[i].len > 4096 { fail Invalid { why: "jig line $n exceeds 4096 bytes" } }

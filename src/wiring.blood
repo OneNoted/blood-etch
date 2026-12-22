@@ -35,7 +35,7 @@ fn schedule_line(mut schedule: Schedule, fields: Vec<str>, line: u64) fails { In
 fn wiring(text: str) -> Schedule fails { Invalid } {
     if text.len > 524288 { fail Invalid { why: "wiring exceeds 512 KiB" } }
     let lines = text.split("\n")
-    if lines.len() > 8193 { fail Invalid { why: "wiring exceeds 8192 lines" } }
+    if physical_lines(lines) > 8192 { fail Invalid { why: "wiring exceeds 8192 lines" } }
     let schedule = Schedule {}
     for i: u64 in 0..lines.len() {
         let fields = lines[i].split_whitespace()

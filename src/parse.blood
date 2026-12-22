@@ -91,7 +91,7 @@ fn parse_board(text: str) -> Board fails { Invalid } {
     let board = Board {}
     let draft = Pattern {}
     let lines = text.split("\n")
-    if lines.len() > 8193 { fail Invalid { why: "source exceeds 8192 lines" } }
+    if physical_lines(lines) > 8192 { fail Invalid { why: "source exceeds 8192 lines" } }
     for i: u64 in 0..lines.len() {
         let n = i + 1
         if lines[i].len > 4096 { fail Invalid { why: "line $n: more than 4096 bytes" } }

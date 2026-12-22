@@ -29,7 +29,7 @@ fn read_log(board: Board, fixture: Fixture, source: str) -> Observations fails {
     let separated: Vec<Separation> = []
     let named = false
     let lines = source.split("\n")
-    if lines.len() > 8193 { fail Invalid { why: "observation log exceeds 8192 lines" } }
+    if physical_lines(lines) > 8192 { fail Invalid { why: "observation log exceeds 8192 lines" } }
     for i: u64 in 0..lines.len() {
         let n = i + 1
         if lines[i].len > 4096 { fail Invalid { why: "log line $n exceeds 4096 bytes" } }
