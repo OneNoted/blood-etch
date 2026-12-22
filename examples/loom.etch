@@ -1,0 +1,27 @@
+board Loom 40 31
+rules 0.25 0.5 0.2 0.3 0.15
+router 0.85 0.4 4
+
+net A
+net B
+net C
+net D
+net E
+net F
+net G
+net H
+
+footprint Strip
+body -1.5 -12 1.5 12 0.4
+land 1 0 -10.5 3 1.5 rect off
+land 2 0 -7.5 3 1.5 oval off
+land 3 0 -4.5 3 1.5 oval off
+land 4 0 -1.5 3 1.5 oval off
+land 5 0 1.5 3 1.5 oval off
+land 6 0 4.5 3 1.5 oval off
+land 7 0 7.5 3 1.5 oval off
+land 8 0 10.5 3 1.5 oval off
+end
+
+place J1 Strip Input F 4 15.5 0 A B C D E F G H
+place J2 Strip Output B 36 15.5 0 B A D C F E H G
