@@ -13,7 +13,7 @@ test "all moves around odd lands, long tracks and drill edges match an exhaustiv
         let text = "${smd_fixture()}track N F 0.4 3 2 11 10\nvia M 4 5 1 0.4\ntrack M B 0.301 1 1 13 1"
         let board = parse_board(text)?
         let grid = routing_grid(board, pt(2250, 3250), pt(14000, 10400), 301, 1500)?
-        let tiles = obstacle_tiles(board, grid, 301)?
+        let tiles = obstacle_tiles(board, grid, 301, 0)?
         let valid = true
         let effort = Effort {}
         let checks: u64 = 0
@@ -38,7 +38,7 @@ test "an obstacle between free endpoints still blocks a move" {
     let ok = try {
         let board = parse_board("board A 20 20\nnet N\nnet M\ntrack M F 0.2 7.5 2 7.5 8")?
         let grid = routing_grid(board, pt(5000, 5000), pt(10000, 5000), 200, 5000)?
-        let tiles = obstacle_tiles(board, grid, 200)?
+        let tiles = obstacle_tiles(board, grid, 200, 0)?
         let effort = Effort {}
         let a = grid_point(grid, grid.source)
         let b = grid_point(grid, grid.target)
@@ -54,7 +54,7 @@ test "routing accepts minimum gap and ignores same net copper" {
     let ok = try {
         let b = parse_board("board A 20 20\nnet N\nnet M\ntrack M F 0.2 5 5.4 10 5.4\ntrack N F 0.2 7 3 7 8")?
         let grid = routing_grid(b, pt(5000, 5000), pt(10000, 5000), 200, 5000)?
-        let tiles = obstacle_tiles(b, grid, 200)?
+        let tiles = obstacle_tiles(b, grid, 200, 0)?
         let effort = Effort {}
         let trace = line_copper(pt(5000, 5000), pt(10000, 5000), 200)
         clear_trace(b, tiles, grid.source, trace, mut effort)?

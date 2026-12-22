@@ -23,7 +23,7 @@ test "router settings must respect drill and annular ring limits" {
 fn via_permitted(source: str, p: Point) -> bool fails { Invalid } {
     let b = parse_board(source)?
     let grid = routing_grid(b, p, pt(4000, 4000), 200, 500)?
-    let tiles = obstacle_tiles(b, grid, b.vias.width)?
+    let tiles = obstacle_tiles(b, grid, b.vias.width, 0)?
     let via = routing_via(b.vias, 0, p)
     let effort = Effort {}
     via_site(b, tiles, grid.source, via, mut effort)?

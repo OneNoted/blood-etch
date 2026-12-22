@@ -55,7 +55,8 @@ fn batch_step(mut plan: BatchPlan, board: Board, links: Links, wire: Airwire, wi
     }
     let start = board.copper[wire.first].pin
     let end = board.copper[wire.second].pin
-    let request = Request { layer: 3u8, width, pitch, start, end }
+    let minimum = net_class(board, board.copper[wire.first].net).track
+    let request = Request { layer: 3u8, width: larger(minimum, width), pitch, start, end }
     let result = try { solve_pair(board, links, request)? } catch {
         Invalid { why } => fail Invalid { why: "routing $start to $end after ${plan.routed} paths: $why" }
     }

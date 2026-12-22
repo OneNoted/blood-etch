@@ -18,7 +18,7 @@ test "off-grid hardware blocks both a long step and a nearby via" {
     let ok = try {
         let b = parse_board("board A 20 20\nnet N\nmount M1 8 5 1.4 3.4")?
         let grid = routing_grid(b, pt(5000, 5000), pt(10000, 5000), 200, 5000)?
-        let tiles = obstacle_tiles(b, grid, 1000)?
+        let tiles = obstacle_tiles(b, grid, 1000, 0)?
         let effort = Effort {}
         let trace = line_copper(pt(5000, 5000), pt(10000, 5000), 200)
         let via = routing_via(b.vias, 0, pt(10000, 5000))

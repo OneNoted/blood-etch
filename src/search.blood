@@ -39,10 +39,14 @@ fn search_path(board: Board, start: Anchor, end: Anchor, run: RunSpec, pitch: i6
     if same_point(start.at, end.at) && common_face(start.layers, end.layers) {
         fail Invalid { why: "identical path endpoints" }
     }
+    let profile = net_class(board, run.net)
+    if run.width < profile.track {
+        fail Invalid { why: "route width below ${mm(profile.track)} mm minimum for ${profile.name}" }
+    }
     let grid = routing_grid(board, start.at, end.at, run.width, pitch)?
     let width = run.width
     if run.layer == 3 { width = larger(width, board.vias.width) }
-    let tiles = obstacle_tiles(board, grid, width)?
+    let tiles = obstacle_tiles(board, grid, width, run.net)?
     let space = Space { grid, tiles, run, destination: end, vias: board.vias }
     let queue = initial_frontier(space, start)
     let effort = Effort {}

@@ -9,6 +9,7 @@ struct Tiles {
     grid_columns: u64,
     cells: Vec<Bucket> = [],
     boxes: Vec<Bounds> = [],
+    gaps: Vec<i64> = [],
     assignments: u64 = 0
 }
 
@@ -37,22 +38,25 @@ fn first_tile(coords: Vec<i64>, doubled: i64) -> u64 {
     a / 4
 }
 
-fn obstacle_box(board: Board, index: u64) -> Bounds {
+fn obstacle_box(board: Board, index: u64, gap: i64) -> Bounds {
     if index < board.copper.len() {
-        return grown(envelope(board.copper[index]), 2 * board.rules.gap)
+        return grown(envelope(board.copper[index]), 2 * gap)
     }
     let m = board.mounts[index - board.copper.len()]
     let p = twice(m.center)
     grown(Bounds { left: p.x, right: p.x, top: p.y, bottom: p.y }, relief_diameter(board, m))
 }
 
-fn obstacle_tiles(board: Board, grid: Grid, width: i64) -> Tiles fails { Invalid } {
+fn obstacle_tiles(board: Board, grid: Grid, width: i64, net: u64) -> Tiles fails { Invalid } {
     let columns = (grid.xs.len() + 3) / 4
     let rows = (grid.ys.len() + 3) / 4
     let tiles = Tiles { columns, grid_columns: grid.xs.len() }
     for i: u64 in 0..(columns * rows) { tiles.cells.push(Bucket {}) }
     for i: u64 in 0..(board.copper.len() + board.mounts.len()) {
-        let clearance = obstacle_box(board, i)
+        let gap: i64 = 0
+        if i < board.copper.len() { gap = net_gap(board, net, board.copper[i].net) }
+        tiles.gaps.push(gap)
+        let clearance = obstacle_box(board, i, gap)
         tiles.boxes.push(clearance)
         let reach = grown(clearance, 2 * grid.pitch + width)
         let left = first_tile(grid.xs, reach.left)
@@ -98,7 +102,7 @@ fn clear_trace(board: Board, tiles: Tiles, vertex: u64, trace: Copper, mut effor
         if !common_face(trace.layers, other.layers) { continue }
         if trace.net == other.net && (trace.kind != "via" || other.kind == "track") { continue }
         charge_distance(mut effort)?
-        if under_gap(trace, other, board.rules.gap) { return false }
+        if under_gap(trace, other, tiles.gaps[i]) { return false }
     }
     true
 }
