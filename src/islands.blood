@@ -44,13 +44,18 @@ fn record_contact(mut contact: Contact, subject: Copper, other: Copper) {
     }
 }
 
-fn trace_links(board: Board, pairs: Vec<Neighbor>) -> Links {
+fn isolated_links(count: u64) -> Links {
     let links = Links {}
-    for i: u64 in 0..board.copper.len() {
+    for i: u64 in 0..count {
         links.parents.push(i)
         links.sizes.push(1)
-        links.contacts.push(Contact {})
     }
+    links
+}
+
+fn trace_links(board: Board, pairs: Vec<Neighbor>) -> Links {
+    let links = isolated_links(board.copper.len())
+    for i: u64 in 0..board.copper.len() { links.contacts.push(Contact {}) }
     for pair in pairs {
         let i = pair.first
         let j = pair.second

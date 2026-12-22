@@ -1,0 +1,74 @@
+namespace etch
+
+struct Grade {
+    confirmed: u64 = 0,
+    opens: u64 = 0,
+    shorts: u64 = 0,
+    unknown: u64 = 0,
+    issues: str = ""
+}
+
+fn audit_observations(board: Board, fixture: Fixture, log: Observations) -> Grade {
+    let result = Grade {}
+    for i: u64 in 0..fixture.features.len() {
+        let a = board.copper[fixture.features[i]]
+        for j: u64 in (i + 1)..fixture.features.len() {
+            let b = board.copper[fixture.features[j]]
+            let state = observed_state(log, i, j)
+            if state == "unknown" {
+                result.unknown += 1
+                continue
+            }
+            if state == expected_state(a.net == b.net) {
+                result.confirmed += 1
+                continue
+            }
+            let code = "open"
+            if state == "join" {
+                code = "short"
+                result.shorts += 1
+            } else { result.opens += 1 }
+            if result.opens + result.shorts <= 32 {
+                result.issues.push("\n[$code] ${i + 1} ${a.pin} (${board.nets[a.net]}) / ${j + 1} ${b.pin} (${board.nets[b.net]})")
+            }
+        }
+    }
+    result
+}
+
+fn next_reading(board: Board, fixture: Fixture, log: Observations) -> str {
+    for check in comparison_sequence(board, fixture) {
+        if observed_state(log, check.left, check.right) != "unknown" { continue }
+        let a = board.copper[fixture.features[check.left]]
+        let b = board.copper[fixture.features[check.right]]
+        return "\nNext: ${check.left + 1} ${a.pin} / ${check.right + 1} ${b.pin}"
+    }
+    ""
+}
+
+fn grade_log(board: Board, fixture: Fixture, source: str) -> str fails { Invalid, Findings } {
+    let log = read_log(board, fixture, source)?
+    let result = audit_observations(board, fixture, log)
+    let summary = "${board.name} / ${log.count} observations"
+    summary.push("\nTerminal pairs: ${result.confirmed} confirmed, ${result.opens} open, ${result.shorts} short, ${result.unknown} unresolved")
+    let faults = result.opens + result.shorts
+    if faults > 0 {
+        summary.push(result.issues)
+        if faults > 32 { summary.push("\n${faults - 32} more mismatched pairs") }
+        fail Findings { text: "FAIL $summary" }
+    }
+    if result.unknown > 0 {
+        fail Findings { text: "INCOMPLETE $summary${next_reading(board, fixture, log)}" }
+    }
+    "PASS $summary"
+}
+
+fn grade_command(path: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, Findings, std.sys.IoError } {
+    let jig = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
+    let input = std.sys.Env.arg(3) ?? fail Invalid { why: usage() }
+    let wires = std.sys.Env.arg(4) ?? ""
+    if (std.sys.Env.arg(5) ?? "") != "" { fail Invalid { why: usage() } }
+    let board = parse_board(read_text(path)?)?
+    let fixture = plan_fixture(board, read_text(jig)?, optional_schedule(wires)?)?
+    grade_log(board, fixture, read_text(input)?)?
+}

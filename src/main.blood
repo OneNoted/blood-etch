@@ -11,6 +11,7 @@ fn usage() -> str {
     text.push("  bom BOARD    group parts by footprint and value\n")
     text.push("  parts BOARD  list component origins and pad bounds\n")
     text.push("  jigmap BOARD FILE.jig F|B OUT.svg [PINOUT.wires]   print probe centers\n")
+    text.push("  grade BOARD FILE.jig OBSERVATIONS [PINOUT.wires]   check recorded outcomes\n")
     text.push("  sequence BOARD FILE.jig [PINOUT.wires]   schedule lead pairs and expected states\n")
     text.push("  fixture BOARD FILE.jig [PINOUT.wires]   assign one probe per terminal\n")
     text.push("  access BOARD F|B TIP ERROR   list bare-board probe sites\n")
@@ -79,6 +80,7 @@ fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid
     let action = std.sys.Env.arg(0) ?? ""
     if action == "--help" || action == "-h" { return usage() }
     let path = std.sys.Env.arg(1) ?? fail Invalid { why: usage() }
+    if action == "grade" { return grade_command(path)? }
     if action == "jigmap" { return map_command(path)? }
     if action == "fixture" || action == "sequence" { return fixture_command(path, action)? }
     if action == "access" { return access_command(path)? }
