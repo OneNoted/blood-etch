@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Etch · Bench</title>
+<style>@@STYLE@@</style>
+<main>
+<header>
+<div><small>ETCH / BARE BOARD</small><h1 id="board"></h1></div>
+<div class="tools"><button id="resume">Resume</button><input hidden id="upload" type="file"><button id="save">Save readings</button></div>
+</header>
+<div id="status" role="status"></div>
+<section class="meter"><span id="position"></span><progress></progress><span id="count"></span></section>
+<div class="leads">
+<article id="left"></article><article id="right"></article>
+</div>
+<div id="maps"></div>
+<section class="controls">
+<button id="back">← Prev</button>
+<button id="join">Join <kbd>J</kbd></button>
+<button id="apart">Apart <kbd>A</kbd></button>
+<button id="next">Next →</button>
+</section>
+<section class="review">
+<button id="clear">Clear step</button><span id="outcome"></span><button id="pending">Next blank</button>
+</section>
+<footer>
+<p id="info"></p>
+<p>Use an unpowered, unpopulated board. Confirm the face and probe numbers on the fixture. The maps are guides only. Record the observed connection or separation. Save before closing, then verify the readings with <code>grade</code>.</p>
+</footer>
+</main>
+<script type="application/json" id="data">@@SCENE@@</script>
+<script>@@SCRIPT@@</script>
+</html>

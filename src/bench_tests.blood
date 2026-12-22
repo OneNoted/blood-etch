@@ -1,0 +1,22 @@
+namespace etch
+
+test "bench includes lead pairs and mask openings without net or expected outcome fields" {
+    let text = try {
+        let board = parse_board(revision_board())?
+        let jig = "fixture Test both 0.2 0.05 2\ncontact J1.1 B W"
+        bench_data(board, plan_fixture(board, jig, Schedule {})?)
+    } catch { _ => "" }
+    assert text.contains("\"pin\":\"J1.1\",\"face\":2,\"target\":[24600,4000],\"pad\":[6000,4000]")
+    assert text.contains("\"steps\":[[1,3],[2,4],[2,1]]")
+    assert !text.contains("\"net\"") && !text.contains("apart") && !text.contains("join")
+    assert !text.contains("\"A\"") && !text.contains("\"B\"")
+}
+
+test "bench carries registration holes and actual jig dimensions" {
+    let text = try {
+        let b = parse_board("${revision_board()}mount H1 25 4 2.2 5")?
+        let jig = "fixture Test F 0.201 0.031 2"
+        bench_data(b, plan_fixture(b, jig, Schedule {})?)
+    } catch { _ => "" }
+    assert text.contains("\"tip\":201,\"error\":31,\"pitch\":2000,\"mounts\":[[25000,4000,2200]]")
+}
