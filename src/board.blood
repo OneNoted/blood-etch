@@ -28,6 +28,7 @@ struct Board {
     width: i64 = 0,
     height: i64 = 0,
     rules: Rules = Rules {},
+    vias: ViaPolicy = ViaPolicy {},
     explicit_rules: bool = false,
     nets: Vec<str> = [],
     signals: Map<str, u64> = Map.new(),

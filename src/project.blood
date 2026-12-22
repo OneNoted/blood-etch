@@ -15,17 +15,15 @@ fn project_rules(rules: Rules) -> str {
     text
 }
 
-fn default_class(rules: Rules) -> str {
+fn default_class(rules: Rules, policy: ViaPolicy) -> str {
     let track = larger(250, rules.track)
-    let drill = larger(400, rules.drill)
-    let via = drill + 2 * larger(200, rules.ring)
     let text = "  \"net_settings\": {\n    \"meta\": {\"version\": 3},\n"
     text.push("    \"classes\": [{\n")
     text.push("      \"name\": \"Default\",\n")
     text.push("      \"clearance\": ${mm(rules.gap)},\n")
     text.push("      \"track_width\": ${mm(track)},\n")
-    text.push("      \"via_diameter\": ${mm(via)},\n")
-    text.push("      \"via_drill\": ${mm(drill)}\n")
+    text.push("      \"via_diameter\": ${mm(policy.width)},\n")
+    text.push("      \"via_drill\": ${mm(policy.hole)}\n")
     text.push("    }]\n  }")
     text
 }
@@ -34,7 +32,7 @@ fn project_file(board: Board) -> str {
     let text = "{\n  \"meta\": {\"version\": 1},\n"
     text.push(project_rules(board.rules))
     text.push(",\n")
-    text.push(default_class(board.rules))
+    text.push(default_class(board.rules, board.vias))
     text.push("\n}\n")
     text
 }

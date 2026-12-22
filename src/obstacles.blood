@@ -75,7 +75,8 @@ fn clear_trace(board: Board, tiles: Tiles, vertex: u64, trace: Copper, mut effor
     for i in candidates {
         if !overlaps(box, tiles.boxes[i]) { continue }
         let other = board.copper[i]
-        if trace.net == other.net || !common_face(trace.layers, other.layers) { continue }
+        if !common_face(trace.layers, other.layers) { continue }
+        if trace.net == other.net && (trace.kind != "via" || other.kind == "track") { continue }
         effort.exact += 1
         if effort.exact > 100000 { fail Invalid { why: "routing distance budget exhausted" } }
         if under_gap(trace, other, board.rules.gap) { return false }

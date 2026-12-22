@@ -45,14 +45,17 @@ fn board_line(mut board: Board, f: Vec<str>, line: u64) fails { Invalid } {
         return
     }
     if op == "rules" {
-        if f.len() != 6 || board.explicit_rules || board.copper.len() != 0 {
-            fail Invalid { why: "define rules GAP EDGE TRACK DRILL RING once before copper" }
+        if f.len() != 6 || board.explicit_rules || board.vias.configured || board.copper.len() != 0 {
+            fail Invalid { why: "define rules GAP EDGE TRACK DRILL RING once before copper and router settings" }
         }
         board.rules = Rules {
             gap: positive(f[1])?, edge: positive(f[2])?, track: positive(f[3])?,
             drill: positive(f[4])?, ring: positive(f[5])?
         }
         board.explicit_rules = true
+        board.vias = via_defaults(board.rules)
+    } else if op == "router" {
+        router_line(mut board, f)?
     } else if op == "net" {
         if f.len() != 2 { fail Invalid { why: "expected net NAME" } }
         token(f[1])?

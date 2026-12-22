@@ -1,7 +1,7 @@
 namespace etch
 
 test "companion project defaults allow routing wider than the fabrication minima" {
-    let text = default_class(Rules {})
+    let text = default_class(Rules {}, ViaPolicy {})
     assert text.contains("\"track_width\": 0.25")
     assert text.contains("\"via_diameter\": 0.8")
     assert text.contains("\"via_drill\": 0.4")
@@ -10,7 +10,7 @@ test "companion project defaults allow routing wider than the fabrication minima
 
 test "KiCad class follows stricter ring, gap, width and drill choices" {
     let r = Rules { gap: 367, edge: 800, track: 350, drill: 600, ring: 210 }
-    let text = default_class(r)
+    let text = default_class(r, via_defaults(r))
     assert text.contains("\"via_diameter\": 1.02")
     assert text.contains("\"via_drill\": 0.6")
     assert text.contains("\"clearance\": 0.367")
