@@ -1,0 +1,68 @@
+namespace etch
+
+fn smaller(a: i64, b: i64) -> i64 {
+    if a < b { return a }
+    b
+}
+
+fn larger(a: i64, b: i64) -> i64 {
+    if a > b { return a }
+    b
+}
+
+fn squared(n: i64) -> i64 { n * n }
+
+fn points_squared(a: Point, b: Point) -> i64 {
+    squared(a.x - b.x) + squared(a.y - b.y)
+}
+
+fn orientation(a: Point, b: Point, p: Point) -> i64 {
+    (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)
+}
+
+fn opposite(a: i64, b: i64) -> bool {
+    (a < 0 && b > 0) || (a > 0 && b < 0)
+}
+
+fn spans(a: Point, b: Point, c: Point, d: Point) -> bool {
+    opposite(orientation(a, b, c), orientation(a, b, d))
+}
+
+fn to_segment4(p: Point, a: Point, b: Point) -> i64 {
+    let dx = b.x - a.x
+    let dy = b.y - a.y
+    let x = p.x - a.x
+    let y = p.y - a.y
+    let along = x * dx + y * dy
+    if along <= 0 { return 4 * (squared(x) + squared(y)) }
+    if along >= squared(dx) + squared(dy) { return 4 * points_squared(p, b) }
+    if dx == 0 { return 4 * squared(x) }
+    if dy == 0 { return 4 * squared(y) }
+    if dx == dy { return 2 * squared(x - y) }
+    2 * squared(x + y)
+}
+
+fn axis_squared4(lhs: Copper, rhs: Copper) -> i64 {
+    let a = lhs.a
+    let b = lhs.b
+    let c = rhs.a
+    let d = rhs.b
+    if lhs.kind != "track" { return to_segment4(a, c, d) }
+    if rhs.kind != "track" { return to_segment4(c, a, b) }
+    if spans(a, b, c, d) && spans(c, d, a, b) { return 0 }
+    let left = smaller(to_segment4(a, c, d), to_segment4(b, c, d))
+    let right = smaller(to_segment4(c, a, b), to_segment4(d, a, b))
+    smaller(left, right)
+}
+
+fn required4(lhs: Copper, rhs: Copper, gap: i64) -> i64 {
+    squared(lhs.width + rhs.width + 2 * gap)
+}
+
+fn under_gap(lhs: Copper, rhs: Copper, gap: i64) -> bool {
+    axis_squared4(lhs, rhs) < required4(lhs, rhs, gap)
+}
+
+fn tangent_or_closer(lhs: Copper, rhs: Copper, gap: i64) -> bool {
+    axis_squared4(lhs, rhs) <= required4(lhs, rhs, gap)
+}
