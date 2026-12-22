@@ -3,7 +3,8 @@ namespace etch
 test "interleaved standalone pads share a reference in first appearance order" {
     let text = "board Test 10 10\nnet A\npad J1.A A 1 4 1 0.4\npad J2.Z A 8 4 1 0.4\npad J1.B A 5 4 1 0.4"
     let refs = try { scene_probes(parse_board(text)?) } catch { _ => "" }
-    assert refs == ",\"refs\":[{\"name\":\"J1\",\"pads\":[0,2]},{\"name\":\"J2\",\"pads\":[1]}]"
+    assert refs.contains("\"refs\":[{\"name\":\"J1\",\"pads\":[0,2],\"extent\":[500,3500,5500,4500]")
+    assert refs.contains("},{\"name\":\"J2\",\"pads\":[1],\"extent\":[7500,3500,8500,4500]")
 }
 
 test "one statement for a whole placement and no unrelated declarations" {
