@@ -1,0 +1,62 @@
+namespace etch
+
+copy struct Profile {
+    a: Point,
+    b: Point,
+    width: i64,
+    height: i64,
+    rect: bool
+}
+
+fn span_height(p: Profile) -> i64 {
+    if p.height == 0 { return p.width }
+    p.height
+}
+
+fn profile_diameter(p: Profile) -> i64 {
+    if p.rect { return 0 }
+    smaller(p.width, span_height(p))
+}
+
+fn profile_bounds(p: Profile) -> Bounds {
+    let h = span_height(p)
+    Bounds {
+        left: 2 * smaller(p.a.x, p.b.x) - p.width,
+        right: 2 * larger(p.a.x, p.b.x) + p.width,
+        top: 2 * smaller(p.a.y, p.b.y) - h,
+        bottom: 2 * larger(p.a.y, p.b.y) + h
+    }
+}
+
+fn profile_axis(p: Profile) -> Axis {
+    let a = twice(p.a)
+    let b = twice(p.b)
+    if p.height > 0 && !p.rect {
+        let d = profile_diameter(p)
+        let dx = p.width - d
+        let dy = p.height - d
+        a.x -= dx
+        b.x += dx
+        a.y -= dy
+        b.y += dy
+    }
+    Axis { a, b }
+}
+
+fn profile_distance16(lhs: Profile, rhs: Profile) -> i64 {
+    if lhs.rect && rhs.rect {
+        return box_distance4(profile_bounds(lhs), profile_bounds(rhs))
+    }
+    if lhs.rect {
+        let line = profile_axis(rhs)
+        return box_segment4(profile_bounds(lhs), line.a, line.b)
+    }
+    let first = profile_axis(lhs)
+    if rhs.rect { return box_segment4(profile_bounds(rhs), first.a, first.b) }
+    let second = profile_axis(rhs)
+    segment_squared4(first.a, first.b, second.a, second.b)
+}
+
+fn separation16(first: i64, second: i64, gap: i64) -> i64 {
+    4 * squared(first + second + 2 * gap)
+}

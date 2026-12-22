@@ -7,15 +7,7 @@ copy struct Bounds {
     bottom: i64
 }
 
-fn envelope(item: Copper) -> Bounds {
-    let height = physical_height(item)
-    Bounds {
-        left: 2 * smaller(item.a.x, item.b.x) - item.width,
-        right: 2 * larger(item.a.x, item.b.x) + item.width,
-        top: 2 * smaller(item.a.y, item.b.y) - height,
-        bottom: 2 * larger(item.a.y, item.b.y) + height
-    }
-}
+fn envelope(item: Copper) -> Bounds { profile_bounds(profile_of(item)) }
 
 fn half_mm(n: i64) -> str {
     if n % 2 == 0 { return mm(n / 2) }

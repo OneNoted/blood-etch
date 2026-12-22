@@ -1,0 +1,35 @@
+namespace etch
+
+fn bounded_profile(raw: [i32]) -> bool {
+    if raw.len != 7 { return false }
+    for i: u64 in 0..4 {
+        if raw[i] < -2000000 || raw[i] > 2000000 { return false }
+    }
+    if raw[4] <= 0 || raw[4] > 2000000 || raw[5] < 0 || raw[5] > 2000000 { return false }
+    if raw[6] != 0 && raw[6] != 1 { return false }
+    let dx = magnitude(raw[0].to_i64() - raw[2].to_i64())
+    let dy = magnitude(raw[1].to_i64() - raw[3].to_i64())
+    if raw[5] != 0 { return dx == 0 && dy == 0 }
+    raw[6] == 0 && (dx == 0 || dy == 0 || dx == dy)
+}
+
+fn packed_profile(raw: [i32]) -> Profile {
+    Profile {
+        a: Point { x: raw[0].to_i64(), y: raw[1].to_i64() },
+        b: Point { x: raw[2].to_i64(), y: raw[3].to_i64() },
+        width: raw[4].to_i64(), height: raw[5].to_i64(), rect: raw[6] == 1
+    }
+}
+
+@export("spacing")
+fn live_spacing(first: [i32], second: [i32], gap: i32) -> i32 {
+    if !bounded_profile(first) || !bounded_profile(second) || gap < 0 || gap > 500000 { return -1 }
+    let a = packed_profile(first)
+    let b = packed_profile(second)
+    let distance = profile_distance16(a, b)
+    let left = profile_diameter(a)
+    let right = profile_diameter(b)
+    if distance <= separation16(left, right, 0) { return 2 }
+    if distance < separation16(left, right, gap.to_i64()) { return 1 }
+    0
+}
