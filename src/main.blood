@@ -3,6 +3,7 @@ namespace etch
 fn usage() -> str {
     let text = "Etch | two-layer printed circuit workshop\n"
     text.push("  info BOARD   inspect dimensions, rules and feature counts\n")
+    text.push("  legend BOARD OUT.svg front|back   proof silkscreen artwork\n")
     text.push("  template BOARD OUT.svg front|back   print a full-scale mounting guide\n")
     text.push("  mounts BOARD  list unplated drill and hardware sizes\n")
     text.push("  bodies BOARD  report declared body and courtyard bounds\n")
@@ -130,11 +131,15 @@ fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid
         save_text(output, pcb_file(board, mode)?)?
         return "Wrote $mode KiCad board to $output"
     }
-    if action == "assembly" || action == "paste" || action == "template" {
+    if action == "assembly" || action == "paste" || action == "template" || action == "legend" {
         let output = std.sys.Env.arg(2) ?? fail Invalid { why: usage() }
         let view = std.sys.Env.arg(3) ?? fail Invalid { why: usage() }
         if (std.sys.Env.arg(4) ?? "") != "" { fail Invalid { why: usage() } }
         let board = parse_board(read_text(path)?)?
+        if action == "legend" {
+            save_text(output, legend_proof(board, view)?)?
+            return "Wrote $view legend to $output"
+        }
         if action == "template" {
             save_text(output, mount_template(board, view)?)?
             return "Wrote $view mounting template to $output"

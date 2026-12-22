@@ -1,0 +1,35 @@
+namespace etch
+
+fn lettering_example() -> str {
+    "board Tag 20 12\nlabel F 10 3 0 0.2 0.15 A + B\nsilk B 0.2 2 3 5 6 9 6"
+}
+
+test "expanded letters and free strokes have no electrical identity" {
+    let ok = try {
+        let board = parse_board(lettering_example())?
+        board.legends.len() == 2 && board.legends[0].text == "A + B" &&
+        board.legends[1].strokes.len() == 2 && board.ink_count > 10 &&
+        board.copper.len() == 0 && board.nets.len() == 0
+    } catch { _ => false }
+    assert ok
+}
+
+test "standalone proof isolates the requested face and mirrors the underside" {
+    let ok = try {
+        let board = parse_board(lettering_example())?
+        let front = legend_proof(board, "front")?
+        let back = legend_proof(board, "back")?
+        front.contains("Legend line 2") && !front.contains("Legend line 3") &&
+        back.contains("translate(40000 0) scale(-1 1)") && back.contains("M4000 6000L10000 12000") &&
+        back.split("<path").len() == 3
+    } catch { _ => false }
+    assert ok
+}
+
+test "reject off-board letters, invalid pen weights and diagonal errors" {
+    for s in ["silk F 0.1 2 2 2 2", "silk B 0.2 1 1 2 3", "label F 0 1 0 0.2 0.15 ABC",
+        "label B 10 3 90 0.1 0.2 A", "label F 10 3 0 0.2 0.15", "silk X 0.1 2 2 2 3"] {
+        let ok = try { let _ = parse_board("board T 20 10\n$s")?; false } catch { _ => true }
+        assert ok
+    }
+}

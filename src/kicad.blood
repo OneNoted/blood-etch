@@ -51,6 +51,7 @@ fn pcb_file(board: Board, mode: str) -> str fails { Findings, Invalid } {
     if mode == "checked" {
         let _ = result_text(board, check_board(board)?)?
     } else if mode != "draft" { fail Invalid { why: "expected draft or checked" } }
+    if board.ink_count > 0 { fail Invalid { why: "legend output requires silkscreen layers" } }
     let text = pcb_header(board)
     for part in components(board) { text.push(pcb_footprint(board, part)) }
     for mount in board.mounts { text.push(pcb_mount(mount)) }

@@ -48,6 +48,7 @@ fn production_check(board: Board, schedule: Schedule) fails { Invalid, Findings 
 
 fn production_files(board: Board, schedule: Schedule) -> Vec<PlotFile> fails { Invalid, Findings } {
     production_check(board, schedule)?
+    if board.ink_count > 0 { fail Invalid { why: "legend output requires silkscreen layers" } }
     let table = crc_table()
     let files: Vec<PlotFile> = []
     for film in layer_stack() {

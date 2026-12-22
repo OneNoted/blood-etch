@@ -36,6 +36,8 @@ struct Board {
     pins: Map<str, u64> = Map.new(),
     copper: Vec<Copper> = [],
     mounts: Vec<Mount> = [],
+    legends: Vec<Legend> = [],
+    ink_count: u64 = 0,
     hardware: Map<str, u64> = Map.new(),
     patterns: Map<str, Pattern> = Map.new(),
     placements: Vec<Placement> = [],

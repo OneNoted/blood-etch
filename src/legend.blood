@@ -1,0 +1,83 @@
+namespace etch
+
+struct Legend {
+    line: u64,
+    layer: u8,
+    width: i64,
+    text: str = "",
+    strokes: Vec<Axis> = []
+}
+
+fn parse_label(fields: Vec<str>, line: u64) -> Legend fails { Invalid } {
+    if fields.len() < 8 { fail Invalid { why: "expected label F|B X Y ANGLE STEP WIDTH TEXT" } }
+    let label = Typeset {
+        center: point(fields, 2)?, face: layer_id(fields[1])?,
+        angle: quarter_turn(fields[4])?, step: positive(fields[5])?
+    }
+    let width = positive(fields[6])?
+    if width > label.step { fail Invalid { why: "letter stroke exceeds grid step" } }
+    let text = fields[7]
+    for i: u64 in 8..fields.len() { text.push(" ${fields[i]}") }
+    Legend { line, layer: label.face, width, text, strokes: letter_strokes(label, text)? }
+}
+
+fn parse_silk(fields: Vec<str>, line: u64) -> Legend fails { Invalid } {
+    if fields.len() < 7 || fields.len() % 2 == 0 { fail Invalid { why: "expected silk F|B WIDTH X Y X Y ..." } }
+    let art = Legend { line, layer: layer_id(fields[1])?, width: positive(fields[2])? }
+    let a = point(fields, 3)?
+    let i: u64 = 5
+    while i < fields.len() {
+        let b = point(fields, i)?
+        check_step(a, b)?
+        art.strokes.push(Axis { a, b })
+        a = b
+        i += 2
+    }
+    art
+}
+
+fn read_legend(mut board: Board, fields: Vec<str>, line: u64) fails { Invalid } {
+    if board.legends.len() == 128 { fail Invalid { why: "more than 128 legend statements" } }
+    let art = if fields[0] == "label" { parse_label(fields, line)? } else { parse_silk(fields, line)? }
+    for axis in art.strokes {
+        if !inside(board, axis.a) || !inside(board, axis.b) {
+            fail Invalid { why: "legend point outside board outline" }
+        }
+    }
+    board.ink_count += art.strokes.len()
+    if board.ink_count > 4096 { fail Invalid { why: "more than 4096 legend strokes" } }
+    board.legends.push(art)
+}
+
+fn ink_geometry(art: Legend, stroke: Axis) -> Copper {
+    segment(RunSpec { net: 0, layer: art.layer, width: art.width, line: art.line }, stroke.a, stroke.b)
+}
+
+fn svg_legend(board: Board, face: u8, ink: str) -> str {
+    let out = "<g stroke-linecap='round' stroke='$ink'>\n"
+    for art in board.legends {
+        if art.layer != face { continue }
+        out.push("<g stroke-width='${2 * art.width}'><title>Legend line ${art.line}</title>\n")
+        for axis in art.strokes {
+            out.push("<path d='M${2 * axis.a.x} ${2 * axis.a.y}L${2 * axis.b.x} ${2 * axis.b.y}'/>\n")
+        }
+        out.push("</g>\n")
+    }
+    out.push("</g>\n")
+    out
+}
+
+fn legend_proof(board: Board, view: str) -> str fails { Invalid } {
+    let face = 1u8
+    if view == "back" { face = 2u8 }
+    else if view != "front" { fail Invalid { why: "legend view must be front or back" } }
+    let w = 2 * board.width
+    let h = 2 * board.height
+    let out = "<svg xmlns='http://www.w3.org/2000/svg' width='${mm(board.width)}mm' "
+    out.push("height='${mm(board.height)}mm' viewBox='0 0 $w $h'>\n<title>${board.name} / $view legend</title>\n")
+    if face == 2 { out.push("<g transform='translate($w 0) scale(-1 1)'>\n") }
+    out.push(svg_legend(board, face, "#101820"))
+    if face == 2 { out.push("</g>\n") }
+    out.push("</svg>\n")
+    out
+}
