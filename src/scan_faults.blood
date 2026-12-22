@@ -1,0 +1,50 @@
+namespace etch
+
+struct ScanFault {
+    kind: str = "healthy",
+    target: str = "",
+    block: u64 = 0,
+    held: u64 = 0,
+    back: u64 = 0,
+    mute: u64 = 0
+}
+
+fn fault_catalog(grid: Matrix) -> Vec<ScanFault> {
+    let list: Vec<ScanFault> = [ScanFault {}]
+    for key in grid.keys {
+        let bit = cell_bit(grid, key.row, key.column)
+        list.push(ScanFault { kind: "open", target: key.label, block: bit })
+        list.push(ScanFault { kind: "stuck", target: key.label, held: bit })
+        if grid.isolated {
+            list.push(ScanFault { kind: "reverse", target: key.label, block: bit, back: bit })
+            list.push(ScanFault { kind: "bypass", target: key.label, back: bit })
+        }
+    }
+    for i: u64 in 0..grid.rows {
+        let mask = ((1u64 << grid.columns) - 1) << (grid.columns * i)
+        list.push(ScanFault { kind: "row", target: "R${i + 1}", mute: mask })
+    }
+    for i: u64 in 0..grid.columns {
+        let mask: u64 = 0
+        for row: u64 in 0..grid.rows {
+            mask = mask | cell_bit(grid, row + 1, i + 1)
+        }
+        list.push(ScanFault { kind: "column", target: "C${i + 1}", mute: mask })
+    }
+    list
+}
+
+fn select_fault(grid: Matrix, kind: str, target: str) -> ScanFault fails { Invalid } {
+    for fault in fault_catalog(grid) {
+        if fault.kind == kind && fault.target == target && kind != "healthy" { return fault }
+    }
+    fail Invalid { why: "unknown fault '$kind $target' for ${grid.name}" }
+}
+
+fn sensed(grid: Matrix, pressed: u64, fault: ScanFault) -> u64 {
+    let contacts = pressed | fault.held
+    let forward = contacts - (contacts & fault.block)
+    let reverse = if grid.isolated { contacts & fault.back } else { forward }
+    let raw = scan_bits(grid.rows, grid.columns, forward, reverse)
+    raw - (raw & fault.mute)
+}

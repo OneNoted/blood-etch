@@ -60,8 +60,11 @@ fn sense_row(grid: Matrix, bits: u64, row: u64) -> str {
 }
 
 fn scan_report(grid: Matrix, pressed: u64) -> str fails { Findings } {
-    let reverse = if grid.isolated { 0u64 } else { pressed }
-    let actual = scan_bits(grid.rows, grid.columns, pressed, reverse)
+    fault_report(grid, pressed, ScanFault {})?
+}
+
+fn fault_report(grid: Matrix, pressed: u64, fault: ScanFault) -> str fails { Findings } {
+    let actual = sensed(grid, pressed, fault)
     let text = "row\tlow\tkeys"
     for r: u64 in 0..grid.rows {
         let row = r + 1
@@ -70,11 +73,13 @@ fn scan_report(grid: Matrix, pressed: u64) -> str fails { Findings } {
         for c: u64 in 0..grid.columns {
             let column = c + 1
             let flag = cell_bit(grid, row, column)
-            if (actual & flag) == 0 { continue }
+            if ((actual | pressed) & flag) == 0 { continue }
             if !first { text.push(", ") }
             first = false
             let label = matrix_label(grid, row, column)
             if label == "" { text.push("hole R$row C$column") }
+            else if (actual & flag) == 0 { text.push("miss $label") }
+            else if (pressed & flag) == 0 && (fault.held & flag) != 0 { text.push("stuck $label") }
             else if (pressed & flag) == 0 { text.push("ghost $label") }
             else { text.push(label) }
         }
@@ -93,9 +98,17 @@ fn scan_command(path: str, action: str) -> str needs { std.sys.Fs, std.sys.Env }
         return ghost_table(grid)?
     }
     let labels: Vec<str> = []
-    for i: u64 in 3..40 {
+    let first: u64 = 3
+    let fault = ScanFault {}
+    if action == "inject" {
+        let kind = std.sys.Env.arg(3) ?? fail Invalid { why: usage() }
+        let target = std.sys.Env.arg(4) ?? fail Invalid { why: usage() }
+        fault = select_fault(grid, kind, target)?
+        first = 5
+    }
+    for i: u64 in first..(first + 37) {
         let key = std.sys.Env.arg(i) ?? break
         labels.push(key)
     }
-    scan_report(grid, pressed_mask(grid, labels)?)?
+    fault_report(grid, pressed_mask(grid, labels)?, fault)?
 }
