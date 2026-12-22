@@ -13,6 +13,8 @@ mise run test
 mise run run -- --help
 ```
 
+Use `mise run run -- help routing` for a topic, `mise run run -- help path` for one command or `mise run run -- help all` for the full list.
+
 ## Build a keypad
 
 ```sh
@@ -131,6 +133,19 @@ connect 0.3 0.5 best
 - The summary marks removed routing as `clear`, rebuilt routing as `reset` and newly extended nets as `extend`. Deltas round after subtraction. Lengths exclude via barrels.
 
 Write up to 2,048 lines with 4,096 bytes per line. All changes are evaluated together. Recheck labels and component selection after moving parts. `mise run revisions` verifies the two plans and partial row removal with KiCad CLI.
+
+## Compare two revisions
+
+```sh
+mise run run -- edit examples/beacon.etch examples/underside.edit revised.etch examples/beacon.wires
+mise run run -- changes examples/beacon.etch revised.etch examples/beacon.wires
+mise run run -- redline examples/beacon.etch revised.etch F.Cu front-change.svg
+mise run run -- redline examples/beacon.etch revised.etch B.Cu back-change.svg back
+```
+
+`changes BASE REVISION [PINOUT.wires]` validates both designs and lists changed settings, mounts, placements, pad details and plot counts. The example returns 1 for three changed fields and seven affected layers. An unchecked design also returns 1 with its violations. The count includes all changed fields, with details for the first 64. Use `redline BASE REVISION LAYER OUT.svg [front|back]` for one fabrication layer. Red marks removals on the left. Green marks additions on the right. Gray marks match. Select a face independently of the layer. The back view mirrors both boards around the same full span.
+
+The review compares the realized design. It ignores unused definitions, document order and source-only edits. Plot operations match by coordinates, tool geometry and relevant attributes. A split track and a single equivalent stroke differ. Tooltips show the source line and metric plot coordinates with Y increasing upward. Mask marks show openings. Print without scaling and check the gauge. `mise run review` compares counts across ten KiCad layers and renders each proof with rsvg-convert and Poppler.
 
 ## Plan bare-board contacts
 
