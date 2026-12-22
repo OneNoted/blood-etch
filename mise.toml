@@ -89,3 +89,6 @@ run = "node tools/bench.mjs"
 
 [tasks.evidence]
 run = "python3 tools/evidence.py"
+
+[tasks.keypads]
+run = "python3 tools/keypads.py"
