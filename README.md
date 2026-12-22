@@ -48,6 +48,17 @@ For `diagnose`, start a log with `samples NAME`. Write `read 1100/0100/0000/0000
 
 Diagnosis exits 0 only for a unique healthy match in this model. An ambiguous set gives a next chord when available. It minimizes the worst remaining group among the planned vectors. Analog thresholds, timing, bounce, wiring mistakes and multiple faults can invalidate these predictions. Run `mise run scans` to compare native diagnosis and the WebAssembly scan kernel to graph walks.
 
+## Trace a key chord offline
+
+```sh
+mise run lab -- relay.etch examples/relay.matrix lab.html
+mise run run -- explain relay.etch examples/relay.matrix --fault reverse 4 7 4 5
+```
+
+Open `lab.html` locally. Tap 7, 4 and 5, select `reverse 4` and choose the R1 C2 reading. Inspect the conducting path to the extra 8. The diagram highlights entire nets including branches. It follows the low signal from row to column, opposite conventional current. Keycaps cover the actual switch centers. Toggle with Enter or Space and use Release all to clear.
+
+Capture one simulated sample or the full set of diagnostic vectors. Each scenario keeps its own samples in memory until you close or reload the page. Download `Relay-simulation.samples` to use with `diagnose`. The exporter requires trusted `lab/` files and a fresh WebAssembly build. The mise task builds it. Run `mise run lab-test` with Chromium for an offline browser check.
+
 ## Move parts offline
 
 ```sh
