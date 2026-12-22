@@ -70,7 +70,7 @@ fn decode_report(grid: Matrix, low: u64) -> str fails { Findings } {
     }
     if required == possible { return "Unique chord: ${chord_labels(grid, required)}" }
     let smallest = minimum_chord(grid, possible, low)
-    let text = "Ambiguous scan\nRequired: ${chord_labels(grid, required)}"
+    let text = "Ambiguous scan, ${possible_chords(grid, possible, low)} compatible chords\nRequired: ${chord_labels(grid, required)}"
     text.push("\nUncertain: ${chord_labels(grid, possible - required)}")
     text.push("\nMinimum ${chord_size(smallest)}: ${chord_labels(grid, smallest)}")
     text.push("\nMaximum ${chord_size(possible)}: ${chord_labels(grid, possible)}")
