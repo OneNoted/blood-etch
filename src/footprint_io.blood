@@ -26,10 +26,8 @@ fn pcb_pad(board: Board, pad: Terminal, angle: i64) -> str {
 }
 
 fn pcb_angle(angle: i64) -> str {
-    if angle == 90 { return " -90" }
-    if angle == 180 { return " 180" }
-    if angle == 270 { return " 90" }
-    ""
+    if angle == 0 { return "" }
+    " ${counterclockwise(angle)}"
 }
 
 fn pcb_footprint(board: Board, part: Component) -> str {
