@@ -1,0 +1,6 @@
+fixture Lantern both 0.2 0.05 2.2
+contact J1.1 B W
+contact J1.2 B S
+contact J1.3 B S
+contact J1.4 B E
+exclude F 6 12 0.35

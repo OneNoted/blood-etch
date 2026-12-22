@@ -1,0 +1,3 @@
+fixture Beacon F 0.2 0.05 2.4
+contact J1.1 F W
+contact J1.9 F E
