@@ -37,3 +37,6 @@ run = "python3 tools/pathfinding.py"
 
 [tasks.weaving]
 run = "python3 tools/weaving.py"
+
+[tasks.fabrication]
+run = "python3 tools/fabrication.py"
