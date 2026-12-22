@@ -1,0 +1,92 @@
+namespace etch
+
+struct Grid {
+    xs: Vec<i64>,
+    ys: Vec<i64>,
+    source: u64,
+    target: u64,
+    pitch: i64,
+    count: u64
+}
+
+fn insert_coordinate(mut coords: Vec<i64>, value: i64) {
+    if coords.len() == 0 || coords[coords.len() - 1] != value { coords.push(value) }
+}
+
+fn grid_axis(limit: i64, edge: i64, pitch: i64, start: i64, end: i64) -> Vec<i64> fails { Invalid } {
+    let a = smaller(start, end)
+    let b = larger(start, end)
+    let last = limit - edge
+    if a < edge || b > last { fail Invalid { why: "route endpoint too near board edge for this width" } }
+    if pitch <= 0 { fail Invalid { why: "grid pitch must be positive" } }
+    if (last - edge) / pitch > 2048 { fail Invalid { why: "more than 2048 grid intervals on one axis" } }
+    let coords: Vec<i64> = []
+    let value = edge
+    while true {
+        insert_coordinate(mut coords, value)
+        if value == last { break }
+        let next = smaller(last, (value / pitch + 1) * pitch)
+        if a > value && a < next { insert_coordinate(mut coords, a) }
+        if b > value && b < next { insert_coordinate(mut coords, b) }
+        value = next
+    }
+    coords
+}
+
+fn coordinate_index(coords: Vec<i64>, value: i64) -> u64 fails { Invalid } {
+    for i: u64 in 0..coords.len() {
+        if coords[i] == value { return i }
+    }
+    fail Invalid { why: "point absent from routing grid" }
+}
+
+fn routing_grid(board: Board, start: Point, end: Point, width: i64, pitch: i64) -> Grid fails { Invalid } {
+    if width < board.rules.track {
+        fail Invalid { why: "route width below ${mm(board.rules.track)} mm minimum" }
+    }
+    let edge = board.rules.edge + (width + 1) / 2
+    let xs = grid_axis(board.width, edge, pitch, start.x, end.x)?
+    let ys = grid_axis(board.height, edge, pitch, start.y, end.y)?
+    let count = xs.len() * ys.len()
+    if count > 65536 { fail Invalid { why: "more than 65536 grid points, increase pitch" } }
+    let source = coordinate_index(xs, start.x)? + xs.len() * coordinate_index(ys, start.y)?
+    let target = coordinate_index(xs, end.x)? + xs.len() * coordinate_index(ys, end.y)?
+    Grid { xs, ys, source, target, pitch, count }
+}
+
+fn grid_point(grid: Grid, index: u64) -> Point {
+    Point { x: grid.xs[index % grid.xs.len()], y: grid.ys[index / grid.xs.len()] }
+}
+
+fn octile(a: Point, b: Point) -> i64 {
+    let dx = magnitude(a.x - b.x)
+    let dy = magnitude(a.y - b.y)
+    1000 * larger(dx, dy) + 414 * smaller(dx, dy)
+}
+
+fn grid_steps(grid: Grid, index: u64) -> Vec<u64> {
+    let columns = grid.xs.len()
+    let x = index % columns
+    let y = index / columns
+    let west = x
+    let north = y
+    if x > 0 { west -= 1 }
+    if y > 0 { north -= 1 }
+    let east = x + 1
+    let south = y + 1
+    if east == columns { east = x }
+    if south == grid.ys.len() { south = y }
+    let steps: Vec<u64> = []
+    for row: u64 in north..(south + 1) {
+        for col: u64 in west..(east + 1) {
+            if row == y && col == x { continue }
+            if row != y && col != x {
+                let dx = magnitude(grid.xs[x] - grid.xs[col])
+                let dy = magnitude(grid.ys[y] - grid.ys[row])
+                if dx != dy { continue }
+            }
+            steps.push(row * columns + col)
+        }
+    }
+    steps
+}
