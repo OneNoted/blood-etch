@@ -23,6 +23,8 @@ net IN7
 net LED7
 net IN8
 net LED8
+class Return 0.4 0.5 GND
+class Channel 0.25 0.3 LED1 LED2 LED3 LED4 LED5 LED6 LED7 LED8
 
 footprint Header9
 body -11.43 -1.27 11.43 1.27 0.35
