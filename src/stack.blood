@@ -1,0 +1,51 @@
+namespace etch
+
+struct Film {
+    name: str,
+    suffix: str,
+    kind: str,
+    layer: u8,
+    purpose: str,
+    polarity: str = "Positive"
+}
+
+fn layer_stack() -> Vec<Film> {
+    [
+        Film { name: "F.Cu", suffix: "-F_Cu.gtl", kind: "copper", layer: 1u8, purpose: "Copper,L1,Top" },
+        Film { name: "B.Cu", suffix: "-B_Cu.gbl", kind: "copper", layer: 2u8, purpose: "Copper,L2,Bot" },
+        Film { name: "F.Mask", suffix: "-F_Mask.gts", kind: "mask", layer: 1u8, purpose: "Soldermask,Top", polarity: "Negative" },
+        Film { name: "B.Mask", suffix: "-B_Mask.gbs", kind: "mask", layer: 2u8, purpose: "Soldermask,Bot", polarity: "Negative" },
+        Film { name: "F.Paste", suffix: "-F_Paste.gtp", kind: "paste", layer: 1u8, purpose: "Paste,Top" },
+        Film { name: "B.Paste", suffix: "-B_Paste.gbp", kind: "paste", layer: 2u8, purpose: "Paste,Bot" },
+        Film { name: "Edge.Cuts", suffix: "-Edge_Cuts.gm1", kind: "profile", layer: 3u8, purpose: "Profile,NP", polarity: "" },
+        Film { name: "drill", suffix: ".drl", kind: "drill", layer: 3u8, purpose: "MixedPlating,1,2", polarity: "" }
+    ]
+}
+
+fn film_by_name(name: str) -> Film fails { Invalid } {
+    for film in layer_stack() {
+        if film.name == name { return film }
+    }
+    fail Invalid { why: "expected F.Cu, B.Cu, F.Mask, B.Mask, F.Paste, B.Paste, Edge.Cuts or drill" }
+}
+
+fn includes_item(film: Film, item: Copper) -> bool {
+    if film.kind == "drill" { return item.hole > 0 }
+    if !common_face(film.layer, item.layers) { return false }
+    if film.kind == "copper" { return true }
+    if item.kind != "pad" { return false }
+    if film.kind == "mask" { return true }
+    film.kind == "paste" && item.hole == 0 && item.paste.enabled
+}
+
+fn aperture_role(film: Film, item: Copper) -> str {
+    if film.kind == "drill" {
+        if item.kind == "via" { return "Plated,PTH,ViaDrill" }
+        return "Plated,PTH,ComponentDrill"
+    }
+    if film.kind != "copper" { return "" }
+    if item.kind == "via" { return "ViaPad" }
+    if item.kind == "track" { return "Conductor" }
+    if item.hole == 0 { return "SMDPad,CuDef" }
+    "ComponentPad"
+}

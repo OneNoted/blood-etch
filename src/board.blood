@@ -25,6 +25,7 @@ struct Copper {
 
 struct Board {
     name: str = "",
+    line: u64 = 1,
     width: i64 = 0,
     height: i64 = 0,
     rules: Rules = Rules {},

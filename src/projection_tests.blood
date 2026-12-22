@@ -1,0 +1,56 @@
+namespace etch
+
+fn project_layer(board: Board, name: str) -> Artwork fails { Invalid } {
+    projection(board, film_by_name(name)?)?
+}
+
+test "plated pads and vias appear on both copper faces, masks omit vias" {
+    let ok = try {
+        let board = transition_board()?
+        let front = project_layer(board, "F.Cu")?
+        let back = project_layer(board, "B.Cu")?
+        let mask = project_layer(board, "B.Mask")?
+        front.flashes == 3 && back.flashes == 3 && front.draws == 1 && back.draws == 1 &&
+        front.marks[0].pin == "1" && front.marks[0].net == "S" && back.tools[1].role == "ViaPad" &&
+        mask.flashes == 2 && mask.draws == 0 && mask.marks[0].component == "J1" &&
+        mask.marks[0].pin == "" && mask.marks[0].net == "" && mask.polarity == "Negative"
+    } catch { _ => false }
+    assert ok
+}
+
+test "surface openings account for orientation, inset and paste suppression" {
+    let ok = try {
+        let b = reduced_lands()?
+        let paste = project_layer(b, "B.Paste")?
+        let mask = project_layer(b, "B.Mask")?
+        paste.flashes == 1 && paste.tools[0].form == "O" && paste.tools[0].width == 1350000 &&
+        paste.tools[0].height == 850000 && paste.marks[0].start.y == 0 - 6000000 &&
+        mask.flashes == 2 && mask.tools[0].width == 1500000 && project_layer(b, "F.Paste")?.flashes == 0
+    } catch { _ => false }
+    assert ok
+}
+
+test "drill projection groups equal bits by role" {
+    let ok = try {
+        let text = "${route_fixture()}via N 4 5 0.8 0.4"
+        let art = project_layer(parse_board(text)?, "drill")?
+        art.hits == 3 && art.tools.len() == 2 && art.tools[0].uses == 2 && art.tools[1].uses == 1 &&
+        art.tools[1].role == "Plated,PTH,ViaDrill" && art.format == "Excellon"
+    } catch { _ => false }
+    assert ok
+}
+
+test "edge profile is closed at the source origin with a 50 micron tool" {
+    let ok = try {
+        let art = project_layer(parse_board("\nboard Z 20.25 14.5")?, "Edge.Cuts")?
+        art.draws == 4 && art.tools[0].width == 50000 && art.marks[0].line == 2 &&
+        art.marks[0].stop.x == 20250000 && art.marks[2].stop.y == 0 - 14500000 &&
+        art.marks[3].stop.x == 0 && art.marks[3].stop.y == 0
+    } catch { _ => false }
+    assert ok
+}
+
+test "select layers by exact canonical names" {
+    assert try { let _ = film_by_name("Top")?; false } catch { _ => true }
+    assert layer_stack().len() == 8
+}

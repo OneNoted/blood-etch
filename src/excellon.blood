@@ -96,6 +96,10 @@ fn excellon(text: str) -> Artwork fails { Invalid } {
 
 fn inspect_artwork(action: str, source: str, mode: str) -> str fails { Invalid } {
     let art = if action == "drill" { excellon(source)? } else { gerber(source)? }
+    describe_artwork(art, mode)?
+}
+
+fn describe_artwork(art: Artwork, mode: str) -> str fails { Invalid } {
     if mode == "objects" { return object_table(art) }
     if mode == "tools" { return art_summary(art) }
     fail Invalid { why: "expected tools or objects" }

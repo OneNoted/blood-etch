@@ -40,6 +40,7 @@ fn board_line(mut board: Board, f: Vec<str>, line: u64) fails { Invalid } {
         if op != "board" || f.len() != 4 { fail Invalid { why: "start with board NAME WIDTH HEIGHT" } }
         token(f[1])?
         board.name = f[1]
+        board.line = line
         board.width = positive(f[2])?
         board.height = positive(f[3])?
         return

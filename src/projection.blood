@@ -1,0 +1,80 @@
+namespace etch
+
+fn plot_location(p: Point) -> Nano {
+    Nano { x: 1000 * p.x, y: 0 - 1000 * p.y }
+}
+
+fn plot_aperture(film: Film, c: Copper) -> Aperture {
+    let item = c
+    let form = "C"
+    if film.kind == "paste" { item = paste_land(c) }
+    if item.shape == "rect" { form = "R" }
+    if item.shape == "oval" { form = "O" }
+    let width = item.width
+    let height = physical_height(item)
+    if film.kind == "drill" { width = item.hole; height = item.hole }
+    Aperture {
+        code: "", form, width: width * 1000, height: height * 1000,
+        role: aperture_role(film, item)
+    }
+}
+
+fn aperture_key(tool: Aperture) -> str {
+    "${tool.form}/${tool.width}/${tool.height}/${tool.role}"
+}
+
+fn assign_aperture(mut art: Artwork, mut tools: Map<str, u64>, tool: Aperture) -> u64 fails { Invalid } {
+    let key = aperture_key(tool)
+    let index = tools.get(key) ?? art.tools.len()
+    if index == art.tools.len() {
+        let local = tool
+        local.code = "D${index + 10}"
+        if art.format == "Excellon" { local.code = "T${index + 1}" }
+        declare_tool(mut art, local)?
+        tools.insert(key, index)
+    }
+    index
+}
+
+fn plotted_mark(film: Film, item: Copper, signal: str, tool: u64) -> Mark {
+    let kind = "flash"
+    if item.kind == "track" { kind = "draw" }
+    if film.kind == "drill" { kind = "hit" }
+    let net = ""
+    if film.kind == "copper" { net = signal }
+    let component = ""
+    let pin = ""
+    if item.pin != "" && film.kind != "drill" {
+        let name = item.pin.split(".")
+        component = name[0]
+        if film.kind == "copper" { pin = name[1] }
+    }
+    Mark {
+        kind, start: plot_location(item.a), stop: plot_location(item.b), tool,
+        line: item.line, net, component, pin
+    }
+}
+
+fn plot_profile(board: Board, mut art: Artwork) fails { Invalid } {
+    let width = 1000 * board.width
+    let y = 0 - 1000 * board.height
+    let corners = [Nano {}, Nano { x: width }, Nano { x: width, y }, Nano { y }, Nano {}]
+    declare_tool(mut art, Aperture { code: "D10", form: "C", width: 50000, height: 50000, role: "Profile" })?
+    for i: u64 in 0..4 {
+        add_mark(mut art, Mark { kind: "draw", tool: 0, start: corners[i], stop: corners[i + 1], line: board.line })?
+    }
+}
+
+fn projection(board: Board, film: Film) -> Artwork fails { Invalid } {
+    let art = Artwork { format: "Gerber", purpose: film.purpose, polarity: film.polarity }
+    if film.kind == "profile" { plot_profile(board, mut art)?; return art }
+    if film.kind == "drill" { art.format = "Excellon" }
+    let tools: Map<str, u64> = Map.new()
+    for c in board.copper {
+        if !includes_item(film, c) { continue }
+        let tool = assign_aperture(mut art, mut tools, plot_aperture(film, c))?
+        let mark = plotted_mark(film, c, board.nets[c.net], tool)
+        add_mark(mut art, mark)?
+    }
+    art
+}
