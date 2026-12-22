@@ -29,6 +29,26 @@ Drag to pan and use the wheel or `+` and `-` to zoom. `F` fits the board. `1`, `
 
 The `scene` command exports the same data as JSON. Coordinates are integer microns with the top-left origin. Net, copper and island indices start at zero. `routing` follows `nets` order. `islands` partitions `copper` by connectivity, and airwire endpoints and finding feature lists refer to copper indices. Source line numbers start at one. Only the first 64 findings have details. `mise run viewer` exercises HTML and JSON exports in a temporary Chromium profile with Node 26 and Chromium on PATH.
 
+## Letter an indicator board
+
+```sh
+mise run run -- check examples/beacon.etch examples/beacon.wires
+mise run run -- viewer examples/beacon.etch beacon.html examples/beacon.wires
+mise run run -- legend examples/beacon.etch rear.svg back
+mise run run -- pack examples/beacon.etch beacon.zip examples/beacon.wires
+```
+
+[Beacon](examples/beacon.etch) is an eight-channel indicator layout with idealized LEDs and series resistors. Nine header terminals fan out to the channels and common return. The viewer overlays the front legend in Both and Front and the underside artwork in Back. Toggle it with `S` or select a stroke to see its source statement.
+
+```text
+label F 15 27 0 0.38 0.22 BEACON
+silk F 0.18 8.5 30 12 30 13.5 28.5 15 30
+```
+
+`label FACE X Y ANGLE STEP WIDTH TEXT` centers a string with a grid height of six steps and a four-step glyph width. Choose widths from 0.12 mm through one grid step. The built-in font accepts up to 64 uppercase letters, digits, spaces and `+ - _ / . : > < =`. Whitespace between words collapses. Angle is clockwise as seen on that face in 90 degree increments. Centers always use front coordinates. Etch reverses the rear lettering in board space for printing. `silk FACE WIDTH X Y X Y ...` draws an axis or 45-degree polyline directly in front coordinates.
+
+Up to 128 statements and 4096 strokes. The edge margin applies. The board gap separates distinct statements, exposed pads and hardware circles. Strokes within one statement may touch. Check readability, body occlusion and your fabricator’s minimum widths before use. Ink does not add copper. KiCad receives board lines. `adopt` requires those lines to agree with the source. When either face has ink, `job`, `pack` and `audit` include **both** `F.SilkS` and `B.SilkS`. Add both to the KiCad export list in the audit example.
+
 ## Fit a switch panel
 
 ```sh
@@ -243,7 +263,7 @@ Edit ordinary tracks or through vias in the exported PCB between export and `mat
 
 Use Etch exports or KiCad 10 saves of those exports. Etch reads a bounded subset of the [KiCad PCB format](https://dev-docs.kicad.org/en/file-formats/sexpr-pcb/), including numbered and directly named nets. The file limit is 512 KiB, with up to 24,576 lists, 65,536 atoms, 32 levels and 4,096 bytes per atom. Use micron coordinates in the original frame and axis or 45-degree segments. Route arcs, zones, groups, locked traces, partial-stack vias and unknown board items prevent transfer. The source retains authority over placements, rules, values, fabrication graphics and hardware. Project settings and metadata do not come back. `adopt` transfers routes only. Use `audit` to compare fabrication geometry independently.
 
-`mise run transfer` exercises five boards through a KiCad save and compares all forty re-imported production layers with the donor plots. It also checks two edited widths and six incompatible donors. This suite uses `kicad-cli pcb upgrade` on temporary copies only.
+`mise run transfer` exercises six boards through a KiCad save and compares all fifty re-imported production layers with the donor plots. It also checks two edited widths and six incompatible donors. This suite uses `kicad-cli pcb upgrade` on temporary copies only.
 
 ## Plot and pack
 
@@ -255,13 +275,13 @@ mise run run -- pack examples/lantern.etch lantern.zip examples/lantern.wires
 mise run run -- recheck examples/lantern.etch lantern.zip examples/lantern.wires
 ```
 
-`job` previews all eight checked files, including empty layers. `pack` writes the same set to one new [stored ZIP](https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT) with a fixed date and `pcb-BOARD` filename stem. The seven [X2 Gerbers](https://www.ucamco.com/en/gerber/downloads) use absolute 4.6 mm coordinates. The combined metric Excellon file distinguishes plated, via and non-plated tools using KiCad-style machine attributes. No separate plating files, silkscreen, manifest, BOM, placement data or source are included. Artwork contains pin, net and component names. Check the recipient's file requirements and inspect the plots before sharing. Empty layers are intentional and may need to be omitted for some workflows.
+`job` previews all eight or ten checked files, including empty layers. `pack` writes the same set to one new [stored ZIP](https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT) with a fixed date and `pcb-BOARD` filename stem. The seven or nine [X2 Gerbers](https://www.ucamco.com/en/gerber/downloads) use absolute 4.6 mm coordinates. The combined metric Excellon file distinguishes plated, via and non-plated tools using KiCad-style machine attributes. No separate plating files, manifest, BOM, placement data or source are included. Artwork contains pin, net and component names. Check the recipient's file requirements and inspect the plots before sharing. Empty layers are intentional and may need to be omitted for some workflows.
 
-Etch parses each plot and verifies its object list before writing. `recheck` rebuilds the job and compares bytes, without unpacking or modifying input. Renaming a file inside the archive, changing timestamps or recompressing it breaks the comparison. A match only confirms the same fabrication bytes. Source changes that do not alter the files can pass. Use `audit` to compare an unpacked job by geometry and attributes. `mise run pack` verifies ZIP fields, repeatability, rejection of changes and agreement with independent KiCad plots for Lantern, Tally and Keys.
+Etch parses each plot and verifies its object list before writing. `recheck` rebuilds the job and compares bytes, without unpacking or modifying input. Renaming a file inside the archive, changing timestamps or recompressing it breaks the comparison. A match only confirms the same fabrication bytes. Source changes that do not alter the files can pass. Use `audit` to compare an unpacked job by geometry and attributes. `mise run pack` verifies ZIP fields, repeatability, rejection of changes and agreement with independent KiCad plots for Lantern, Tally, Keys and Beacon.
 
 ## Audit a KiCad job
 
-Run `mise run run -- compare examples/fab/testpoint.etch F.Cu examples/fab/testpoint.gbr` for a standalone comparison. `expect BOARD LAYER [tools|objects]` lists the source projection. Supported layers are `F.Cu`, `B.Cu`, `F.Mask`, `B.Mask`, `F.Paste`, `B.Paste`, `Edge.Cuts` and `drill`.
+Run `mise run run -- compare examples/fab/testpoint.etch F.Cu examples/fab/testpoint.gbr` for a standalone comparison. `expect BOARD LAYER [tools|objects]` lists the source projection. Supported layers are `F.Cu`, `B.Cu`, `F.Mask`, `B.Mask`, `F.Paste`, `B.Paste`, `F.SilkS`, `B.SilkS`, `Edge.Cuts` and `drill`.
 
 For a complete check, start in the repository root with a fresh output directory and KiCad CLI on PATH. The CLI writes to the selected directory, so choose an unused job name.
 
@@ -274,7 +294,7 @@ kicad-cli pcb export drill -o lantern-job lantern-job/lantern.kicad_pcb
 mise run run -- audit examples/lantern.etch lantern-job/lantern examples/lantern.wires
 ```
 
-Keep the default absolute origin, X2 and net attributes, Protel extensions and combined decimal metric drill output. The stem is the path through the common basename. All eight files must match, even if a layer is empty. The comparison counts exact drawing operations and relevant attributes while ignoring record order, tool numbers and stroke direction. Splitting one stroke or dropping attributes changes the result. Unused tools and unrelated files, including legends and job manifests, are outside this check. `mise run audit` exercises the real export flow with three layouts and six simultaneous discrepancies.
+Keep the default absolute origin, X2 and net attributes, Protel extensions and combined decimal metric drill output. The stem is the path through the common basename. All eight files in this example must match, even if a layer is empty. The comparison counts exact drawing operations and relevant attributes while ignoring record order, tool numbers and stroke direction. Splitting one stroke or dropping attributes changes the result. Unused tools and unrelated files, including job manifests, are outside this check. `mise run audit` exercises the real export flow with three layouts and six simultaneous discrepancies.
 
 ## Limits
 
