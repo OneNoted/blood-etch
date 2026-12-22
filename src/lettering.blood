@@ -1,0 +1,90 @@
+namespace etch
+
+fn glyph_path(c: str) -> str fails { Invalid } {
+    if c == "A" { return "0602204246.0444" }
+    if c == "B" { return "06003041423303.3344453606" }
+    if c == "C" { return "4130100105163645" }
+    if c == "D" { return "06002042442606" }
+    if c == "E" { return "40000646.0333" }
+    if c == "F" { return "060040.0333" }
+    if c == "G" { return "41301001051636454323" }
+    if c == "H" { return "0006.4046.0343" }
+    if c == "I" { return "0040.2026.0646" }
+    if c == "J" { return "104045361605" }
+    if c == "K" { return "0006.4004.1346" }
+    if c == "L" { return "000646" }
+    if c == "M" { return "0600224046" }
+    if c == "N" { return "0600.0145.4046" }
+    if c == "O" { return "103041453616050110" }
+    if c == "P" { return "06003041423303" }
+    if c == "Q" { return "103041442616050110.2446" }
+    if c == "R" { return "06003041423303.1346" }
+    if c == "S" { return "413010010213334445361605" }
+    if c == "T" { return "0040.2026" }
+    if c == "U" { return "000516364540" }
+    if c == "V" { return "0004264440" }
+    if c == "W" { return "0006244640" }
+    if c == "X" { return "00014546.40410506" }
+    if c == "Y" { return "0001234140.2326" }
+    if c == "Z" { return "004041050646" }
+    if c == "0" { return "103041453616050110.0541" }
+    if c == "1" { return "022026.0646" }
+    if c == "2" { return "01103041420646" }
+    if c == "3" { return "01103041423313.334445361605" }
+    if c == "4" { return "400444.4046" }
+    if c == "5" { return "400003334445361605" }
+    if c == "6" { return "30200205163645443303" }
+    if c == "7" { return "0040411416" }
+    if c == "8" { return "103041423313020110.1304051636454433" }
+    if c == "9" { return "4333130201103041442616" }
+    if c == "+" { return "0343.2125" }
+    if c == "-" { return "0343" }
+    if c == "_" { return "0646" }
+    if c == "/" { return "0541" }
+    if c == "." { return "2526" }
+    if c == ":" { return "2122.2425" }
+    if c == ">" { return "104316" }
+    if c == "<" { return "300336" }
+    if c == "=" { return "0242.0444" }
+    if c == " " { return "" }
+    fail Invalid { why: "unsupported legend character $c" }
+}
+
+copy struct Typeset {
+    center: Point,
+    face: u8,
+    angle: i64,
+    step: i64
+}
+
+fn glyph_point(label: Typeset, origin: i64, data: str, i: u64) -> Point {
+    let x = origin + data[i].to_i64() - 48
+    let y = data[i + 1].to_i64() - 51
+    let delta = rotate(Point { x: x * label.step, y: y * label.step }, label.angle)
+    if label.face == 2 { delta.x = 0 - delta.x }
+    Point { x: label.center.x + delta.x, y: label.center.y + delta.y }
+}
+
+fn letter_strokes(label: Typeset, text: str) -> Vec<Axis> fails { Invalid } {
+    if text.len == 0 || text.len > 64 { fail Invalid { why: "expected a legend of 1 to 64 characters" } }
+    let origin = 1 - text.len.to_i64() * 3
+    let strokes: Vec<Axis> = []
+    for i: u64 in 0..text.len {
+        if text[i] > 126 { fail Invalid { why: "legend requires ASCII" } }
+        let path = glyph_path(text[i..i+1])?
+        for strip in path.split(".") {
+            if strip.len < 4 { continue }
+            let a = glyph_point(label, origin, strip, 0)
+            let j: u64 = 2
+            while j < strip.len {
+                let b = glyph_point(label, origin, strip, j)
+                strokes.push(Axis { a, b })
+                a = b
+                j += 2
+            }
+        }
+        origin += 6
+    }
+    if strokes.len() == 0 { fail Invalid { why: "empty label" } }
+    strokes
+}
