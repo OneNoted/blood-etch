@@ -130,9 +130,27 @@ mise run run -- svg routed.etch route.svg front
 mise run paths
 ```
 
-`path BOARD F|B WIDTH PITCH FROM TO [OUT.etch]` requires separate pins on the same net and selected face. The input must pass `rules`. A* searches a bounded grid augmented with exact terminal rows, columns and board edge limits. Diagonals require equal spans in both axes. Grid costs use 1000 per axial micrometer and 1414 per micrometer of diagonal projection. All steps check the complete swept width against other nets. Etch reparses the revised text and verifies placement, clearance and connectivity of the chosen pair before writing. Run `check` separately for remaining routes and budgets.
+`path BOARD F|B|both WIDTH PITCH FROM TO [OUT.etch]` requires separate pins on the same net and selected face. The input must pass `rules`. A* searches a bounded grid augmented with exact terminal rows, columns and board edge limits. Diagonals require equal spans in both axes. Grid costs use 1000 per axial micrometer and 1414 per micrometer of diagonal projection. All steps check the complete swept width against other nets. Etch reparses the revised text and verifies placement, clearance and connectivity of the chosen pair before writing. Run `check` separately for remaining routes and budgets.
 
 The grid allows 65,536 points with up to 2048 regular pitch intervals on either axis. One path allows 131,072 tile entries, 32,768 vertex expansions, 1,500,000 candidate probes, 100,000 exact tests and 512 compacted segments. A finer pitch can reveal narrow passages but uses more memory. No path on one grid says nothing about routability at other pitches. `mise run paths` uses Python Dijkstra and KiCad CLI to check solutions independently.
+
+## Switch faces and finish a board
+
+[Loom](examples/loom.etch) is a pair-swapping adapter with one row of contact lands per face. It starts with eight missing links. To connect them all, try the following commands.
+
+```sh
+mise run run -- airwires examples/loom.etch
+mise run run -- weave examples/loom.etch 0.3 0.5 woven.etch best
+mise run run -- check woven.etch examples/loom.wires
+mise run run -- svg woven.etch loom.svg
+mise run weaving
+```
+
+`path` accepts `both` to permit vias. Use `router DIAMETER DRILL COST` once after any `rules` and before copper. The last field is the equivalent distance in millimeters for each layer change. Defaults are 0.8, 0.4 and 8. The first two increase as needed for board minima. New vias keep clear of all existing pads and vias, including those on the same net. Through terminals can start or end on either layer.
+
+`weave BOARD WIDTH PITCH OUT.etch [nets|reverse|short|long|best]` attempts a minimum tree of links in declaration order by net, reversed order, or by increasing or decreasing span. `best` compares distinct orders, preferring the lowest sum of grid and via costs, then fewer vias and segments. Each order has a 128-link, 150,000-expansion, 4,000,000-probe and 300,000-exact-test limit. Single-path limits apply within each order. The router is greedy. It keeps existing signals and successful earlier routes fixed, so an order can fail on a routable design. No output is created unless the final source passes `check`. Verify independent wiring schedules separately.
+
+`mise run weaving` compares two-face paths against an independent solver and checks automatically routed Loom and Keys exports with KiCad CLI.
 
 ## Review a layout
 
