@@ -1,0 +1,20 @@
+board Axis 34 20
+net P
+net CLK
+net DATA
+net GND
+
+footprint Row4
+hole 1 -3.81 0 1.8 1
+hole 2 -1.27 0 1.8 1
+hole 3 1.27 0 1.8 1
+hole 4 3.81 0 1.8 1
+end
+
+place J1 Row4 Header F 5 10 90 P CLK DATA GND
+place J2 Row4 Header B 29 10 270 P CLK DATA GND
+
+track P F 0.6 5 6.19 29 6.19
+track CLK F 0.3 5 8.73 29 8.73
+track DATA B 0.3 5 11.27 29 11.27
+track GND B 0.6 5 13.81 29 13.81
