@@ -166,3 +166,11 @@ new ResizeObserver(viewport).observe(plot)
 draw()
 fit()
 showRows()
+
+function focusBounds([l,t,r,b]) {
+  const ratio=plot.clientWidth/Math.max(1,plot.clientHeight)
+  center=[(l+r)/2,(t+b)/2]
+  zoom=Math.max(1,Math.min(60,.5*Math.max(width,height*ratio)/Math.max(r-l,(b-t)*ratio,1)))
+  viewport()
+  drawMeasure()
+}

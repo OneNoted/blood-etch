@@ -52,7 +52,7 @@ function segment(parent, a, b, color, size, rest = {}) {
 
 function textAt(parent, x, y, label, size, color) {
   const element = shape(parent, "text", {
-    "text-anchor": "middle", "font-size": size, fill: color, "font-family": "monospace",
+    "dominant-baseline":"central", "text-anchor": "middle", "font-size": size, fill: color, "font-family": "monospace",
     transform: `translate(${x} ${y}) scale(${face === 2 ? -1 : 1} 1)`
   })
   element.textContent = label
@@ -62,8 +62,7 @@ function textAt(parent, x, y, label, size, color) {
 function drawPart(p) {
   const group = shape(drawing, "g", {"data-ref": p.ref})
   const color = p.face === 1 ? "#beefd8" : "#b2daff"
-  const size = Math.min(1150, scale * .03)
-  const [x,y] = p.anchor
+  const label = references.get(p.ref).label
   if (p.bounds) {
     const [l,t,r,b] = p.bounds
     shape(group, "rect", {
@@ -71,9 +70,7 @@ function drawPart(p) {
       stroke:color, "stroke-width":100, "stroke-dasharray":p.face === 2 ? "250 170" : "none"
     })
   }
-  const top = p.bounds?.[1] ?? y - size
-  const labelY = top < size * 1.5 ? (p.bounds?.[3] ?? y) + size * 1.2 : top - size * .35
-  textAt(group, x, labelY, p.ref, size, color)
+  if (label) textAt(group, label[0], label[1], p.ref, label[2], color)
   bodyElements.set(p.ref, group)
 }
 
@@ -104,7 +101,10 @@ function draw() {
   drawing.setAttribute("transform", face === 2 ? `translate(${width} 0) scale(-1 1)` : "")
   shape(drawing, "rect", { width, height, fill:"#133f36", stroke:"#82b89c", "stroke-width":scale/560 })
   shape(drawing, "rect", { width, height, fill:"url(#grid)" })
-  if (bodies) parts.filter(p => p.face & face).forEach(drawPart)
+  if (bodies) for (const ref of refs) {
+    const p = placements.get(ref.name) ?? {ref:ref.name,face:1}
+    if (p.face & face) drawPart(p)
+  }
   for (const side of [2,1,3]) {
     if (!(side & face)) continue
     for (const track of [true,false]) {

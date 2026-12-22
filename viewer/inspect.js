@@ -134,13 +134,15 @@ function selectIsland(index) {
 
 function selectPart(ref) {
   if (!ref) return
-  showDetails({kind:"part",ref:ref.name,ids:ref.pads},ref.name)
   const p=placements.get(ref.name)
+  if (p && !(p.face & face)) setFace(p.face)
+  showDetails({kind:"part",ref:ref.name,ids:ref.pads},ref.name)
   if (p) {
     add(detail,"p",`${p.pattern} · ${p.value} · ${layer(p.face)}`)
     add(detail,"p",`${xy(p.anchor)} mm · ${p.angle}° clockwise`)
     sourceLine(p.line)
   }
+  row(detail,"Center part","Zoom",()=>focusBounds(ref.extent))
   for (const id of ref.pads) padRow(id)
 }
 
@@ -148,6 +150,7 @@ function selectItem(id) {
   const c=copper[id]
   const net=c.net
   const ref=c.pin.split(".")[0]
+  if (!(c.layers & face)) setFace(c.layers)
   showDetails({kind:"item",net,ref,ids:signal[net].all,mark:[id]},c.pin || c.kind)
   const position=c.kind==="track" ? `${xy(c.a)} → ${xy(c.b)}` : xy(c.a)
   add(detail,"p",`${layer(c.layers)} · ${position} mm`)
