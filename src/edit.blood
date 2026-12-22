@@ -80,12 +80,14 @@ fn scheduled_edit(source: str, script: str, schedule: Schedule) -> EditResult fa
         if missing > 0 {
             let repair = select_order(result.source, plan.width, plan.pitch, plan.order)?
             result.source = repair.source
+            draft = parse_board(repair.source)?
             result.summary.push("\n${repair.order} routing added paths ${repair.routed}, segments ${repair.segments}, vias ${repair.vias}")
         }
-        production_check(parse_board(result.source)?, schedule)?
+        production_check(draft, schedule)?
         result.summary.push("\nFull layout check passed")
         result.checked = true
     }
+    result.summary.push(routing_impact(board, draft, plan))
     result
 }
 
