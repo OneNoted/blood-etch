@@ -1,0 +1,43 @@
+namespace etch
+
+fn keypad_source(mode: str) -> str {
+    "matrix Slate $mode 16 19.05\nrow UP - GO\nrow LT DN RT\n"
+}
+
+test "matrix schedule leaves skipped cells unassigned without renumbering switches" {
+    let ok = try {
+        let grid = read_matrix(keypad_source("plain"))?
+        let source = matrix_wires(grid)
+        let w = wiring(source)?
+        grid.rows == 2 && grid.columns == 3 && grid.dx == 16000 && grid.dy == 19050 &&
+        source.contains("R1 J1.1 SW11.1 SW11.3 SW13.1 SW13.3") &&
+        source.contains("C2 J2.2 SW22.2 SW22.4") && !source.contains("SW12") &&
+        w.nets.len() == 5 && w.expected.len() == 25
+    } catch { _ => false }
+    assert ok
+}
+
+test "diode schedule puts the cathode on the row and uses a private switched net" {
+    let ok = try {
+        let source = matrix_wires(read_matrix(keypad_source("isolated"))?)
+        let w = wiring(source)?
+        source.contains("R1 J1.1 D11.K D13.K") && source.contains("K13 D13.A SW13.1 SW13.3") &&
+        w.nets.len() == 10 && w.expected.len() == 35
+    } catch { _ => false }
+    assert ok
+}
+
+fn allowed_grid(text: str) -> bool {
+    try { let m = read_matrix(text)?; m.rows > 0 } catch { _ => false }
+}
+
+test "matrix rejects empty axes, ambiguities, duplicate keys and unsupported dimensions" {
+    let header = "matrix Deck plain 16 16\n"
+    for entries in ["row A B", "row A B\nrow - -", "row A -\nrow B -", "row A B\nrow A C", "row A B\nrow C D E", "row A b\nrow C D", "row ABCDE B\nrow C D", "row A\nrow B", "row A B C D E F G\nrow 1 2 3 4 5 6 7"] {
+        assert !allowed_grid("$header$entries")
+    }
+    for fields in ["?", "plain 15.999 16", "plain 16 25.001", "reversed 16 16"] {
+        assert !allowed_grid("matrix Keys $fields\nrow 1 2\nrow 3 4")
+    }
+    assert allowed_grid("matrix Keys isolated 16 25\r\nrow F1 F2\r\nrow PREV NEXT")
+}
