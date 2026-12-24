@@ -1,0 +1,13 @@
+Beacon -> Beacon   3 changed fields, 7 changed layers
+field	before_mm	after_mm
+part R4	Chip 1k F 42,16 90deg body 41.375,15..42.625,17 margin 0.25	Chip 1k B 43.5,10 270deg body 42.875,9..44.125,11 margin 0.25
+pin R4.1	LED4 F 42,15 rect 1.4x1 inset 0.05	LED4 B 43.5,9 rect 1.4x1 inset 0.05
+pin R4.2	IN4 F 42,17 rect 1.4x1 inset 0.05	IN4 B 43.5,11 rect 1.4x1 inset 0.05
+layer	kept	removed	added
+F.Cu	69	5	2
+B.Cu	13	0	9
+F.Mask	43	2	0
+B.Mask	13	0	2
+F.Paste	30	2	0
+B.Paste	0	0	2
+drill	14	0	1

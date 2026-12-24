@@ -1,0 +1,62 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='214mm' height='89mm' viewBox='0 0 214000 89000' font-family='monospace' font-size='2350' fill='#162d30'>
+<rect width='214000' height='89000' fill='white'/>
+<text x='10000' y='10000' font-size='3100' font-weight='bold'>B.Mask / back view / 13 kept</text>
+<g transform='translate(10000 27000)'>
+<text y='-9400' font-weight='bold'>BASE / Beacon</text>
+<text y='-4500' fill='#b6372e'>0 removed / 92 x 44 mm</text>
+<g transform='translate(92000 0) scale(-1 1)'>
+<rect width='92000' height='44000' fill='#f4f6f7' stroke='#495b66' stroke-width='100'/>
+<g transform='scale(.001 -.001)' stroke-linecap='round' fill='currentColor'>
+<g color='#a9b5b9' fill='#a9b5b9'>
+<circle cx='35840000' cy='-39000000' r='900000'><title>line 55 flash at 35.84,-39 C 1.8x1.8 ref J1</title></circle>
+<circle cx='38380000' cy='-39000000' r='900000'><title>line 55 flash at 38.38,-39 C 1.8x1.8 ref J1</title></circle>
+<circle cx='40920000' cy='-39000000' r='900000'><title>line 55 flash at 40.92,-39 C 1.8x1.8 ref J1</title></circle>
+<circle cx='43460000' cy='-39000000' r='900000'><title>line 55 flash at 43.46,-39 C 1.8x1.8 ref J1</title></circle>
+<circle cx='46000000' cy='-39000000' r='900000'><title>line 55 flash at 46,-39 C 1.8x1.8 ref J1</title></circle>
+<circle cx='48540000' cy='-39000000' r='900000'><title>line 55 flash at 48.54,-39 C 1.8x1.8 ref J1</title></circle>
+<circle cx='51080000' cy='-39000000' r='900000'><title>line 55 flash at 51.08,-39 C 1.8x1.8 ref J1</title></circle>
+<circle cx='53620000' cy='-39000000' r='900000'><title>line 55 flash at 53.62,-39 C 1.8x1.8 ref J1</title></circle>
+<circle cx='56160000' cy='-39000000' r='900000'><title>line 55 flash at 56.16,-39 C 1.8x1.8 ref J1</title></circle>
+<circle cx='3500000' cy='-3500000' r='1100000'><title>line 4 flash at 3.5,-3.5 C 2.2x2.2 ref H1</title></circle>
+<circle cx='88500000' cy='-3500000' r='1100000'><title>line 5 flash at 88.5,-3.5 C 2.2x2.2 ref H2</title></circle>
+<circle cx='3500000' cy='-40500000' r='1100000'><title>line 6 flash at 3.5,-40.5 C 2.2x2.2 ref H3</title></circle>
+<circle cx='88500000' cy='-40500000' r='1100000'><title>line 7 flash at 88.5,-40.5 C 2.2x2.2 ref H4</title></circle>
+</g>
+<g id='removed' color='#b6372e' fill='#b6372e'>
+</g>
+</g>
+</g>
+</g>
+<g transform='translate(112000 27000)'>
+<text y='-9400' font-weight='bold'>REVISION / Beacon</text>
+<text y='-4500' fill='#00745b'>2 added / 92 x 44 mm</text>
+<g transform='translate(92000 0) scale(-1 1)'>
+<rect width='92000' height='44000' fill='#f4f6f7' stroke='#495b66' stroke-width='100'/>
+<g transform='scale(.001 -.001)' stroke-linecap='round' fill='currentColor'>
+<g color='#a9b5b9' fill='#a9b5b9'>
+<circle cx='35840000' cy='-39000000' r='900000'><title>line 55 flash at 35.84,-39 C 1.8x1.8 ref J1</title></circle>
+<circle cx='38380000' cy='-39000000' r='900000'><title>line 55 flash at 38.38,-39 C 1.8x1.8 ref J1</title></circle>
+<circle cx='40920000' cy='-39000000' r='900000'><title>line 55 flash at 40.92,-39 C 1.8x1.8 ref J1</title></circle>
+<circle cx='43460000' cy='-39000000' r='900000'><title>line 55 flash at 43.46,-39 C 1.8x1.8 ref J1</title></circle>
+<circle cx='46000000' cy='-39000000' r='900000'><title>line 55 flash at 46,-39 C 1.8x1.8 ref J1</title></circle>
+<circle cx='48540000' cy='-39000000' r='900000'><title>line 55 flash at 48.54,-39 C 1.8x1.8 ref J1</title></circle>
+<circle cx='51080000' cy='-39000000' r='900000'><title>line 55 flash at 51.08,-39 C 1.8x1.8 ref J1</title></circle>
+<circle cx='53620000' cy='-39000000' r='900000'><title>line 55 flash at 53.62,-39 C 1.8x1.8 ref J1</title></circle>
+<circle cx='56160000' cy='-39000000' r='900000'><title>line 55 flash at 56.16,-39 C 1.8x1.8 ref J1</title></circle>
+<circle cx='3500000' cy='-3500000' r='1100000'><title>line 4 flash at 3.5,-3.5 C 2.2x2.2 ref H1</title></circle>
+<circle cx='88500000' cy='-3500000' r='1100000'><title>line 5 flash at 88.5,-3.5 C 2.2x2.2 ref H2</title></circle>
+<circle cx='3500000' cy='-40500000' r='1100000'><title>line 6 flash at 3.5,-40.5 C 2.2x2.2 ref H3</title></circle>
+<circle cx='88500000' cy='-40500000' r='1100000'><title>line 7 flash at 88.5,-40.5 C 2.2x2.2 ref H4</title></circle>
+</g>
+<g id='added' color='#00745b' fill='#00745b'>
+<rect x='42800000' y='-9500000' width='1400000' height='1000000'><title>line 63 flash at 43.5,-9 R 1.4x1 ref R4</title></rect>
+<rect x='42800000' y='-11500000' width='1400000' height='1000000'><title>line 63 flash at 43.5,-11 R 1.4x1 ref R4</title></rect>
+</g>
+</g>
+</g>
+</g>
+<g id='gauge' transform='translate(10000 81500)'>
+<path d='M0 0H20000 M0 -1400V1400 M10000 -700V700 M20000 -1400V1400' fill='none' stroke='#14191d' stroke-width='180'/>
+<text x='24000' y='800' font-size='2300'>Check 20 mm after printing at 100%</text>
+</g>
+</svg>

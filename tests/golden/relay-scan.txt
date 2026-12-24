@@ -1,0 +1,5 @@
+cell	result	low_path
+R1 C1	7	J1.1 -> D11 -> SW11 (7) -> J2.1
+R1 C2	ghost 8	J1.1 -> D11 -> SW11 (7) -> C1 -> SW21 (4) -> reverse D21 -> R2 -> D22 -> SW22 (5) -> J2.2
+R2 C1	miss 4	-
+R2 C2	5	J1.2 -> D22 -> SW22 (5) -> J2.2

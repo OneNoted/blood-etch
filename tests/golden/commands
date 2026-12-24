@@ -1,0 +1,43 @@
+bridge.json scene examples/bridge.etch --wires examples/bridge.wires
+beacon-info.txt info examples/beacon.etch
+beacon-classes.tsv list classes examples/beacon.etch
+beacon-margins.tsv margins examples/beacon.etch
+keys-lengths.tsv list lengths examples/keys.etch
+lantern-front.svg draw examples/lantern.etch --view front
+lantern-back.svg draw examples/lantern.etch --view back
+lantern-paste.svg draw examples/lantern.etch --style paste --view back
+lantern-assembly.svg draw examples/lantern.etch --style assembly --view back
+loom-airwires.svg draw examples/loom.etch --airwires
+tally-assembly.svg draw examples/tally.etch --style assembly
+tally-template.svg draw examples/tally.etch --style template --view back
+beacon-silk.svg draw examples/beacon.etch --style silk --view back
+loom-open.txt check examples/loom.etch
+loom.etch autoroute examples/loom.etch
+detour.etch route examples/slalom.etch J1.1 J2.1 --side front
+underside.etch edit examples/beacon.etch examples/underside.edit --wires examples/beacon.wires
+underside.diff diff examples/beacon.etch tests/golden/underside.etch
+underside.svg redline examples/beacon.etch tests/golden/underside.etch B.Mask --view back
+lantern-B_Cu.gbl fab plot examples/lantern.etch B.Cu
+lantern.drl fab plot examples/lantern.etch drill
+lantern-positions.csv fab positions examples/lantern.etch --all
+beacon-job.tsv fab job examples/beacon.etch
+lantern.kicad_pcb kicad export examples/lantern.etch
+beacon.kicad_pro kicad project examples/beacon.etch
+beacon.kicad_dru kicad rules examples/beacon.etch
+lantern-tracks.txt kicad tracks tests/golden/lantern.kicad_pcb
+lantern-sites.tsv probe sites examples/lantern.etch --side back
+lantern-plan.tsv probe plan examples/lantern.etch examples/lantern.jig
+lantern-probes.svg probe map examples/lantern.etch examples/lantern.jig --side back
+lantern-sequence.tsv probe sequence examples/lantern.etch examples/lantern.jig
+lantern-grade.txt probe grade examples/lantern.etch examples/lantern.jig examples/lantern.readings
+relay.etch keypad board examples/relay.matrix
+relay.wires keypad wires examples/relay.matrix
+relay-map.tsv keypad map tests/golden/relay.etch examples/relay.matrix
+relay-overlay.svg keypad overlay tests/golden/relay.etch examples/relay.matrix
+relay-scan.txt keypad scan tests/golden/relay.etch examples/relay.matrix 7 4 5 --fault reverse:4 --paths
+relay-diagnosis.txt keypad diagnose tests/golden/relay.etch examples/relay.matrix examples/relay.samples
+compass.etch keypad board examples/compass.matrix
+compass-ghosts.txt keypad ghosts tests/golden/compass.etch examples/compass.matrix
+compass-trials.tsv keypad trials tests/golden/compass.etch examples/compass.matrix
+pocket.etch keypad board examples/pocket.matrix
+pocket-replay.tsv keypad replay tests/golden/pocket.etch examples/pocket.matrix examples/pocket.capture

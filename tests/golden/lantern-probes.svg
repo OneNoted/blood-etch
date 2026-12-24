@@ -1,0 +1,57 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='182mm' height='229mm' viewBox='0 0 182000 229000' font-family='monospace' fill='#143248'>
+<title>Lantern / Back, mirrored / 8 probes</title>
+<rect width='182000' height='229000' fill='white'/>
+<text x='10000' y='10000' font-size='2900' font-weight='bold'>Lantern</text><text x='172000' y='10000' font-size='2600' text-anchor='end'>Back, mirrored / 8 probes</text>
+<text x='10000' y='16500' font-size='2350'>Plate 1:1 / tip 0.2 / error 0.05 / pitch 2.2 mm</text>
+<g id='plate' transform='translate(77500 24500)'>
+<g id='alignment' stroke='#193039' stroke-width='100' fill='none'>
+<rect width='27000' height='22000'/>
+<path d='M-700 0 h-3000 M0 -700 v-3000'/>
+<path d='M-700 22000 h-3000 M0 22700 v3000'/>
+<path d='M27700 0 h3000 M27000 -700 v-3000'/>
+<path d='M27700 22000 h3000 M27000 22700 v3000'/>
+</g>
+<g id='probe-1' transform='translate(19510 18000)'><title>1 / J1.1 / 19.51, 18 mm</title><path d='M-800 0H800 M0 -800V800' stroke='#131e29' stroke-width='120'/></g>
+<g id='probe-2' transform='translate(16270 18700)'><title>2 / J1.2 / 16.27, 18.7 mm</title><path d='M-800 0H800 M0 -800V800' stroke='#131e29' stroke-width='120'/></g>
+<g id='probe-3' transform='translate(13730 18700)'><title>3 / J1.3 / 13.73, 18.7 mm</title><path d='M-800 0H800 M0 -800V800' stroke='#131e29' stroke-width='120'/></g>
+<g id='probe-4' transform='translate(10490 18000)'><title>4 / J1.4 / 10.49, 18 mm</title><path d='M-800 0H800 M0 -800V800' stroke='#131e29' stroke-width='120'/></g>
+<g id='probe-7' transform='translate(15000 12000)'><title>7 / R2.1 / 15, 12 mm</title><path d='M-800 0H800 M0 -800V800' stroke='#131e29' stroke-width='120'/></g>
+<g id='probe-8' transform='translate(15000 14375)'><title>8 / R2.2 / 15, 14.375 mm</title><path d='M-800 0H800 M0 -800V800' stroke='#131e29' stroke-width='120'/></g>
+<g id='probe-13' transform='translate(15000 6000)'><title>13 / D2.K / 15, 6 mm</title><path d='M-800 0H800 M0 -800V800' stroke='#131e29' stroke-width='120'/></g>
+<g id='probe-14' transform='translate(15000 8350)'><title>14 / D2.A / 15, 8.35 mm</title><path d='M-800 0H800 M0 -800V800' stroke='#131e29' stroke-width='120'/></g>
+</g>
+<g id='gauge' transform='translate(10000 57000)'>
+<path d='M0 0H20000 M0 -1400V1400 M10000 -700V700 M20000 -1400V1400' fill='none' stroke='#14191d' stroke-width='180'/>
+<text x='24000' y='800' font-size='2300'>Check 20 mm after printing at 100%</text>
+</g>
+<text x='10000' y='69500' font-size='2500'>Probe key / 6x / red marks exclusions</text>
+<g id='key' transform='translate(10000 75500) scale(6)'>
+<rect width='27000' height='22000' fill='#f4f8fa' stroke='#427182' stroke-width='70'/>
+<clipPath id='board-mask'><rect width='54000' height='44000'/></clipPath>
+<g transform='scale(.5)' clip-path='url(#board-mask)'>
+<circle cx='37620' cy='36000' r='1800' fill='#b8d7dc'><title>CH1 / J1.1 / 1.8 mm / drill 1 mm / line 32</title></circle>
+<circle cx='37620' cy='36000' r='1000' fill='white'/>
+<circle cx='32540' cy='36000' r='1800' fill='#b8d7dc'><title>CH2 / J1.2 / 1.8 mm / drill 1 mm / line 32</title></circle>
+<circle cx='32540' cy='36000' r='1000' fill='white'/>
+<circle cx='27460' cy='36000' r='1800' fill='#b8d7dc'><title>CH3 / J1.3 / 1.8 mm / drill 1 mm / line 32</title></circle>
+<circle cx='27460' cy='36000' r='1000' fill='white'/>
+<circle cx='22380' cy='36000' r='1800' fill='#b8d7dc'><title>GND / J1.4 / 1.8 mm / drill 1 mm / line 32</title></circle>
+<circle cx='22380' cy='36000' r='1000' fill='white'/>
+<rect x='28600' y='22950' width='2800' height='2100' fill='#b8d7dc'><title>LED2 / R2.1 / 1.4 mm x 1.05 mm rect / line 35</title></rect>
+<rect x='28600' y='26950' width='2800' height='2100' fill='#b8d7dc'><title>CH2 / R2.2 / 1.4 mm x 1.05 mm rect / line 35</title></rect>
+<rect x='28500' y='11000' width='3000' height='2000' fill='#b8d7dc'><title>GND / D2.K / 1.5 mm x 1 mm rect / line 39</title></rect>
+<rect x='28500' y='15000' width='3000' height='2000' rx='1000' fill='#b8d7dc'><title>LED2 / D2.A / 1.5 mm x 1 mm oval / line 39</title></rect>
+</g>
+<g text-anchor='middle' font-weight='bold' font-size='666' fill='#11384b' paint-order='stroke' stroke='white' stroke-width='133'>
+<text x='19510' y='18222'>1</text>
+<text x='16270' y='18922'>2</text>
+<text x='13730' y='18922'>3</text>
+<text x='10490' y='18222'>4</text>
+<text x='15000' y='12222'>7</text>
+<text x='15000' y='14597'>8</text>
+<text x='15000' y='6222'>13</text>
+<text x='15000' y='8572'>14</text>
+</g>
+</g>
+<text x='10000' y='219500' font-size='2350'>Bare board / crosses locate centers only / print at actual size</text>
+</svg>

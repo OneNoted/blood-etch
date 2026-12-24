@@ -1,0 +1,151 @@
+board Relay 89.15 91.15
+rules 0.25 0.5 0.2 0.3 0.15
+
+mount H1 3.5 3.5 2.2 5
+mount H2 85.65 3.5 2.2 5
+mount H3 3.5 87.65 2.2 5
+mount H4 85.65 87.65 2.2 5
+
+net R1
+net R2
+net R3
+net R4
+net C1
+net C2
+net C3
+net C4
+net K11
+net K12
+net K13
+net K14
+net K21
+net K22
+net K23
+net K24
+net K31
+net K32
+net K33
+net K34
+net K42
+net K43
+net K44
+
+footprint Header4
+body -5.08 -1.27 5.08 1.27 0.4
+hole 1 -3.81 0 1.8 1
+hole 2 -1.27 0 1.8 1
+hole 3 1.27 0 1.8 1
+hole 4 3.81 0 1.8 1
+end
+
+footprint Button
+body -3 -3 3 3 0.5
+hole 1 -3.25 -2.25 1.8 1
+hole 2 3.25 -2.25 1.8 1
+hole 3 -3.25 2.25 1.8 1
+hole 4 3.25 2.25 1.8 1
+end
+
+footprint Series
+body -0.75 -1.1 0.75 1.1 0.3
+land A 0 -1.2 1.6 1 oval 0.05
+land K 0 1.2 1.6 1 rect 0.05
+end
+
+place J1 Header4 Header F 5 55.825 90 R1 R2 R3 R4
+
+place J2 Header4 Header F 51.825 5 0 C1 C2 C3 C4
+
+place SW11 Button NO F 20 20 0 K11 C1 K11 C1
+place D11 Series Signal F 16.75 26.05 0 K11 R1
+place SW12 Button NO F 39.05 20 0 K12 C2 K12 C2
+place D12 Series Signal F 35.8 26.05 0 K12 R1
+place SW13 Button NO F 58.1 20 0 K13 C3 K13 C3
+place D13 Series Signal F 54.85 26.05 0 K13 R1
+place SW14 Button NO F 77.15 20 0 K14 C4 K14 C4
+place D14 Series Signal F 73.9 26.05 0 K14 R1
+place SW21 Button NO F 20 39.05 0 K21 C1 K21 C1
+place D21 Series Signal F 16.75 45.1 0 K21 R2
+place SW22 Button NO F 39.05 39.05 0 K22 C2 K22 C2
+place D22 Series Signal F 35.8 45.1 0 K22 R2
+place SW23 Button NO F 58.1 39.05 0 K23 C3 K23 C3
+place D23 Series Signal F 54.85 45.1 0 K23 R2
+place SW24 Button NO F 77.15 39.05 0 K24 C4 K24 C4
+place D24 Series Signal F 73.9 45.1 0 K24 R2
+place SW31 Button NO F 20 58.1 0 K31 C1 K31 C1
+place D31 Series Signal F 16.75 64.15 0 K31 R3
+place SW32 Button NO F 39.05 58.1 0 K32 C2 K32 C2
+place D32 Series Signal F 35.8 64.15 0 K32 R3
+place SW33 Button NO F 58.1 58.1 0 K33 C3 K33 C3
+place D33 Series Signal F 54.85 64.15 0 K33 R3
+place SW34 Button NO F 77.15 58.1 0 K34 C4 K34 C4
+place D34 Series Signal F 73.9 64.15 0 K34 R3
+place SW42 Button NO F 39.05 77.15 0 K42 C2 K42 C2
+place D42 Series Signal F 35.8 83.2 0 K42 R4
+place SW43 Button NO F 58.1 77.15 0 K43 C3 K43 C3
+place D43 Series Signal F 54.85 83.2 0 K43 R4
+place SW44 Button NO F 77.15 77.15 0 K44 C4 K44 C4
+place D44 Series Signal F 73.9 83.2 0 K44 R4
+
+route F 0.35 D11.A SW11.3 SW11.1
+route F 0.35 D12.A SW12.3 SW12.1
+route F 0.35 D13.A SW13.3 SW13.1
+route F 0.35 D14.A SW14.3 SW14.1
+route F 0.35 D21.A SW21.3 SW21.1
+route F 0.35 D22.A SW22.3 SW22.1
+route F 0.35 D23.A SW23.3 SW23.1
+route F 0.35 D24.A SW24.3 SW24.1
+route F 0.35 D31.A SW31.3 SW31.1
+route F 0.35 D32.A SW32.3 SW32.1
+route F 0.35 D33.A SW33.3 SW33.1
+route F 0.35 D34.A SW34.3 SW34.1
+route F 0.35 D42.A SW42.3 SW42.1
+route F 0.35 D43.A SW43.3 SW43.1
+route F 0.35 D44.A SW44.3 SW44.1
+route F 0.35 J1.1 8,52.015 8,27.25 D11.K D12.K D13.K D14.K
+route F 0.35 J1.2 10,54.555 10,46.3 D21.K D22.K D23.K D24.K
+route F 0.35 J1.3 10,57.095 10,65.35 D31.K D32.K D33.K D34.K
+route F 0.35 J1.4 8,59.635 8,84.4 D42.K D43.K D44.K
+route B 0.35 J2.1 48.015,8 23.25,8 SW11.2 SW11.4 SW21.2 SW21.4 SW31.2 SW31.4
+route B 0.35 J2.2 50.555,10 42.3,10 SW12.2 SW12.4 SW22.2 SW22.4 SW32.2 SW32.4 SW42.2 SW42.4
+route B 0.35 J2.3 53.095,10 61.35,10 SW13.2 SW13.4 SW23.2 SW23.4 SW33.2 SW33.4 SW43.2 SW43.4
+route B 0.35 J2.4 55.635,8 80.4,8 SW14.2 SW14.4 SW24.2 SW24.4 SW34.2 SW34.4 SW44.2 SW44.4
+
+label F 20 15 0 0.25 0.16 7
+silk F 0.2 15.75 28.45 17.75 28.45
+label F 39.05 15 0 0.25 0.16 8
+silk F 0.2 34.8 28.45 36.8 28.45
+label F 58.1 15 0 0.25 0.16 9
+silk F 0.2 53.85 28.45 55.85 28.45
+label F 77.15 15 0 0.25 0.16 UP
+silk F 0.2 72.9 28.45 74.9 28.45
+label F 20 34.05 0 0.25 0.16 4
+silk F 0.2 15.75 47.5 17.75 47.5
+label F 39.05 34.05 0 0.25 0.16 5
+silk F 0.2 34.8 47.5 36.8 47.5
+label F 58.1 34.05 0 0.25 0.16 6
+silk F 0.2 53.85 47.5 55.85 47.5
+label F 77.15 34.05 0 0.25 0.16 DN
+silk F 0.2 72.9 47.5 74.9 47.5
+label F 20 53.1 0 0.25 0.16 1
+silk F 0.2 15.75 66.55 17.75 66.55
+label F 39.05 53.1 0 0.25 0.16 2
+silk F 0.2 34.8 66.55 36.8 66.55
+label F 58.1 53.1 0 0.25 0.16 3
+silk F 0.2 53.85 66.55 55.85 66.55
+label F 77.15 53.1 0 0.25 0.16 ESC
+silk F 0.2 72.9 66.55 74.9 66.55
+label F 39.05 72.15 0 0.25 0.16 0
+silk F 0.2 34.8 85.6 36.8 85.6
+label F 58.1 72.15 0 0.25 0.16 DEL
+silk F 0.2 53.85 85.6 55.85 85.6
+label F 77.15 72.15 0 0.25 0.16 GO
+silk F 0.2 72.9 85.6 74.9 85.6
+label F 1.8 52.015 0 0.18 0.14 R1
+label F 1.8 54.555 0 0.18 0.14 R2
+label F 1.8 57.095 0 0.18 0.14 R3
+label F 1.8 59.635 0 0.18 0.14 R4
+label F 48.015 1.8 90 0.18 0.14 C1
+label F 50.555 1.8 90 0.18 0.14 C2
+label F 53.095 1.8 90 0.18 0.14 C3
+label F 55.635 1.8 90 0.18 0.14 C4

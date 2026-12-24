@@ -1,0 +1,5 @@
+Beacon   92 x 44 mm   two copper layers
+17 nets, 41 pads, 1 vias
+Track segments   32 front, 3 back
+4 mounting holes
+Minimums (mm)    gap 0.2  edge 0.5  track 0.2  drill 0.3  ring 0.15

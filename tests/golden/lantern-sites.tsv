@@ -1,0 +1,45 @@
+pin	net	face	site	x_mm	y_mm	reason
+J1.1	CH1	B	N	8.19	17.3	-
+J1.1	CH1	B	E	8.89	18	-
+J1.1	CH1	B	S	8.19	18.7	-
+J1.1	CH1	B	W	7.49	18	-
+J1.2	CH2	B	N	10.73	17.3	-
+J1.2	CH2	B	E	11.43	18	-
+J1.2	CH2	B	S	10.73	18.7	-
+J1.2	CH2	B	W	10.03	18	-
+J1.3	CH3	B	N	13.27	17.3	-
+J1.3	CH3	B	E	13.97	18	-
+J1.3	CH3	B	S	13.27	18.7	-
+J1.3	CH3	B	W	12.57	18	-
+J1.4	GND	B	N	15.81	17.3	-
+J1.4	GND	B	E	16.51	18	-
+J1.4	GND	B	S	15.81	18.7	-
+J1.4	GND	B	W	15.11	18	-
+R1.1	LED1	B	-	-	-	opposite face
+R1.2	CH1	B	-	-	-	opposite face
+R2.1	LED2	B	C	12	12	-
+R2.1	LED2	B	N	12	11.625	-
+R2.1	LED2	B	E	12.55	12	-
+R2.1	LED2	B	S	12	12.375	-
+R2.1	LED2	B	W	11.45	12	-
+R2.2	CH2	B	C	12	14	-
+R2.2	CH2	B	N	12	13.625	-
+R2.2	CH2	B	E	12.55	14	-
+R2.2	CH2	B	S	12	14.375	-
+R2.2	CH2	B	W	11.45	14	-
+R3.1	LED3	B	-	-	-	opposite face
+R3.2	CH3	B	-	-	-	opposite face
+D1.K	GND	B	-	-	-	opposite face
+D1.A	LED1	B	-	-	-	opposite face
+D2.K	GND	B	C	12	6	-
+D2.K	GND	B	N	12	5.65	-
+D2.K	GND	B	E	12.6	6	-
+D2.K	GND	B	S	12	6.35	-
+D2.K	GND	B	W	11.4	6	-
+D2.A	LED2	B	C	12	8	-
+D2.A	LED2	B	N	12	7.65	-
+D2.A	LED2	B	E	12.6	8	-
+D2.A	LED2	B	S	12	8.35	-
+D2.A	LED2	B	W	11.4	8	-
+D3.K	GND	B	-	-	-	opposite face
+D3.A	LED3	B	-	-	-	opposite face

@@ -1,0 +1,40 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='40mm' height='31mm' viewBox='0 0 80000 62000'>
+<title>Loom / both</title>
+<defs><pattern id='grid' width='2000' height='2000' patternUnits='userSpaceOnUse'><circle cx='1000' cy='1000' r='70' fill='#345068'/></pattern></defs>
+<rect width='80000' height='62000' fill='#172c3c'/>
+<rect width='80000' height='62000' fill='url(#grid)' stroke='#86a5b2' stroke-width='240'/>
+<g id='back' stroke-linecap='round'>
+<rect x='69000' y='8500' width='6000' height='3000' fill='#45ceec'><title>B / J2.1 / 3 mm x 1.5 mm rect / line 27</title></rect>
+<rect x='69000' y='14500' width='6000' height='3000' rx='1500' fill='#45ceec'><title>A / J2.2 / 3 mm x 1.5 mm oval / line 27</title></rect>
+<rect x='69000' y='20500' width='6000' height='3000' rx='1500' fill='#45ceec'><title>D / J2.3 / 3 mm x 1.5 mm oval / line 27</title></rect>
+<rect x='69000' y='26500' width='6000' height='3000' rx='1500' fill='#45ceec'><title>C / J2.4 / 3 mm x 1.5 mm oval / line 27</title></rect>
+<rect x='69000' y='32500' width='6000' height='3000' rx='1500' fill='#45ceec'><title>F / J2.5 / 3 mm x 1.5 mm oval / line 27</title></rect>
+<rect x='69000' y='38500' width='6000' height='3000' rx='1500' fill='#45ceec'><title>E / J2.6 / 3 mm x 1.5 mm oval / line 27</title></rect>
+<rect x='69000' y='44500' width='6000' height='3000' rx='1500' fill='#45ceec'><title>H / J2.7 / 3 mm x 1.5 mm oval / line 27</title></rect>
+<rect x='69000' y='50500' width='6000' height='3000' rx='1500' fill='#45ceec'><title>G / J2.8 / 3 mm x 1.5 mm oval / line 27</title></rect>
+</g>
+<g id='front' stroke-linecap='round'>
+<rect x='5000' y='8500' width='6000' height='3000' fill='#ff816a'><title>A / J1.1 / 3 mm x 1.5 mm rect / line 26</title></rect>
+<rect x='5000' y='14500' width='6000' height='3000' rx='1500' fill='#ff816a'><title>B / J1.2 / 3 mm x 1.5 mm oval / line 26</title></rect>
+<rect x='5000' y='20500' width='6000' height='3000' rx='1500' fill='#ff816a'><title>C / J1.3 / 3 mm x 1.5 mm oval / line 26</title></rect>
+<rect x='5000' y='26500' width='6000' height='3000' rx='1500' fill='#ff816a'><title>D / J1.4 / 3 mm x 1.5 mm oval / line 26</title></rect>
+<rect x='5000' y='32500' width='6000' height='3000' rx='1500' fill='#ff816a'><title>E / J1.5 / 3 mm x 1.5 mm oval / line 26</title></rect>
+<rect x='5000' y='38500' width='6000' height='3000' rx='1500' fill='#ff816a'><title>F / J1.6 / 3 mm x 1.5 mm oval / line 26</title></rect>
+<rect x='5000' y='44500' width='6000' height='3000' rx='1500' fill='#ff816a'><title>G / J1.7 / 3 mm x 1.5 mm oval / line 26</title></rect>
+<rect x='5000' y='50500' width='6000' height='3000' rx='1500' fill='#ff816a'><title>H / J1.8 / 3 mm x 1.5 mm oval / line 26</title></rect>
+</g>
+<g id='plated' stroke-linecap='round'>
+</g>
+<g id='drills' fill='#081119' pointer-events='none'>
+</g>
+<g id='airwires' fill='none' stroke-width='240' stroke-linecap='round'>
+<path d='M8000 10000 L72000 16000' stroke='#ff9af1' stroke-dasharray='750 500'><title>A / J1.1 to J2.2 / change</title></path>
+<path d='M8000 16000 L72000 10000' stroke='#ff9af1' stroke-dasharray='750 500'><title>B / J1.2 to J2.1 / change</title></path>
+<path d='M8000 22000 L72000 28000' stroke='#ff9af1' stroke-dasharray='750 500'><title>C / J1.3 to J2.4 / change</title></path>
+<path d='M8000 28000 L72000 22000' stroke='#ff9af1' stroke-dasharray='750 500'><title>D / J1.4 to J2.3 / change</title></path>
+<path d='M8000 34000 L72000 40000' stroke='#ff9af1' stroke-dasharray='750 500'><title>E / J1.5 to J2.6 / change</title></path>
+<path d='M8000 40000 L72000 34000' stroke='#ff9af1' stroke-dasharray='750 500'><title>F / J1.6 to J2.5 / change</title></path>
+<path d='M8000 46000 L72000 52000' stroke='#ff9af1' stroke-dasharray='750 500'><title>G / J1.7 to J2.8 / change</title></path>
+<path d='M8000 52000 L72000 46000' stroke='#ff9af1' stroke-dasharray='750 500'><title>H / J1.8 to J2.7 / change</title></path>
+</g>
+</svg>

@@ -1,0 +1,12 @@
+ms	status	stable	down	up	pending	uncertain
+4294967288	ok	-	-	-	-	-
+4294967291	ok	-	-	-	UP	-
+4294967293	ok	-	-	-	-	-
+4294967295	ok	-	-	-	UP	-
+4	ok	UP	UP	-	-	-
+8	ambiguous	UP	-	-	DN	UP GO LT RT
+13	ambiguous	UP DN	DN	-	-	UP GO LT RT
+18	ok	UP DN	-	-	LT	-
+23	ok	UP LT DN	LT	-	-	-
+31	gap	UP LT DN	-	-	UP LT DN	-
+36	ok	-	-	UP LT DN	-	-

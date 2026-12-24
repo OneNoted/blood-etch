@@ -102,9 +102,22 @@ test "help, version and mistakes on the command line" {
     }
 }
 
+test "the examples give what tests/golden recorded" {
+    provide { std.sys.SystemFs, std.sys.Stdio.Capture } {
+        let changed: Vec<str> = []
+        for line in std.sys.Fs.read_text("tests/golden/commands")?.lines() {
+            let space = line.find(" ")?
+            let shown = show(line[space + 1..])
+            let recorded = std.sys.Fs.read_text("tests/golden/${line[..space]}")?
+            if shown.status > 1 || "${shown.out}${shown.err}" != recorded { changed.push("$line") }
+        }
+        assert changed == []
+    }
+}
+
 test "all versions are the same" {
     provide { std.sys.Host } {
-        for path in ["package.blood", "engine/package.blood", "kernel/package.blood"] {
+        for path in ["package.blood", "engine/package.blood", "kernel/package.blood", "wasm/package.blood"] {
             assert std.sys.Fs.read_text(path)?.contains("version: \"$VERSION\"")
         }
     }

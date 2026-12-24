@@ -1,0 +1,71 @@
+board Pocket 67 52
+rules 0.25 0.5 0.2 0.3 0.15
+
+mount H1 3.5 3.5 2.2 5
+mount H2 63.5 3.5 2.2 5
+mount H3 3.5 48.5 2.2 5
+mount H4 63.5 48.5 2.2 5
+
+net R1
+net R2
+net C1
+net C2
+net C3
+
+footprint Header2
+body -2.54 -1.27 2.54 1.27 0.4
+hole 1 -1.27 0 1.8 1
+hole 2 1.27 0 1.8 1
+end
+
+footprint Header3
+body -3.81 -1.27 3.81 1.27 0.4
+hole 1 -2.54 0 1.8 1
+hole 2 0 0 1.8 1
+hole 3 2.54 0 1.8 1
+end
+
+footprint Button
+body -3 -3 3 3 0.5
+hole 1 -3.25 -2.25 1.8 1
+hole 2 3.25 -2.25 1.8 1
+hole 3 -3.25 2.25 1.8 1
+hole 4 3.25 2.25 1.8 1
+end
+
+place J1 Header2 Header F 5 36.25 90 R1 R2
+
+place J2 Header3 Header F 40.75 5 0 C1 C2 C3
+
+place SW11 Button NO F 20 20 0 R1 C1 R1 C1
+place SW13 Button NO F 55 20 0 R1 C3 R1 C3
+place SW21 Button NO F 20 38 0 R2 C1 R2 C1
+place SW22 Button NO F 37.5 38 0 R2 C2 R2 C2
+place SW23 Button NO F 55 38 0 R2 C3 R2 C3
+
+node N11 R1 F 16.75 27.25
+route F 0.35 @N11 SW11.3 SW11.1
+node N13 R1 F 51.75 27.25
+route F 0.35 @N13 SW13.3 SW13.1
+node N21 R2 F 16.75 45.25
+route F 0.35 @N21 SW21.3 SW21.1
+node N22 R2 F 34.25 45.25
+route F 0.35 @N22 SW22.3 SW22.1
+node N23 R2 F 51.75 45.25
+route F 0.35 @N23 SW23.3 SW23.1
+route F 0.35 J1.1 8,34.98 8,27.25 @N11 @N13
+route F 0.35 J1.2 8,37.52 8,45.25 @N21 @N22 @N23
+route B 0.35 J2.1 38.21,8 23.25,8 SW11.2 SW11.4 SW21.2 SW21.4
+route B 0.35 J2.2 SW22.2 SW22.4
+route B 0.35 J2.3 43.29,8 58.25,8 SW13.2 SW13.4 SW23.2 SW23.4
+
+label F 20 15 0 0.25 0.16 UP
+label F 55 15 0 0.25 0.16 GO
+label F 20 33 0 0.25 0.16 LT
+label F 37.5 33 0 0.25 0.16 DN
+label F 55 33 0 0.25 0.16 RT
+label F 1.8 34.98 0 0.18 0.14 R1
+label F 1.8 37.52 0 0.18 0.14 R2
+label F 38.21 1.8 90 0.18 0.14 C1
+label F 40.75 1.8 90 0.18 0.14 C2
+label F 43.29 1.8 90 0.18 0.14 C3

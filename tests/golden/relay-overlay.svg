@@ -1,0 +1,112 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='130mm' height='126.15mm' viewBox='0 0 130000 126150' font-family='monospace' fill='#17252f'>
+<title>Relay / front key overlay</title>
+<rect width='130000' height='126150' fill='white'/>
+<text x='10000' y='8500' font-size='2900' font-weight='bold'>Relay / FRONT</text>
+<g id='datum' transform='translate(20425 16000)'>
+<g id='alignment' stroke='#193039' stroke-width='100' fill='none'>
+<rect width='89150' height='91150'/>
+<path d='M-700 0 h-3000 M0 -700 v-3000'/>
+<path d='M-700 91150 h-3000 M0 91850 v3000'/>
+<path d='M89850 0 h3000 M89150 -700 v-3000'/>
+<path d='M89850 91150 h3000 M89150 91850 v3000'/>
+<g transform='translate(3500 3500)'><circle r='2200' transform='scale(.5)' stroke-width='200'><title>H1</title></circle><path d='M-350 0H350 M0 -350V350'/></g>
+<g transform='translate(85650 3500)'><circle r='2200' transform='scale(.5)' stroke-width='200'><title>H2</title></circle><path d='M-350 0H350 M0 -350V350'/></g>
+<g transform='translate(3500 87650)'><circle r='2200' transform='scale(.5)' stroke-width='200'><title>H3</title></circle><path d='M-350 0H350 M0 -350V350'/></g>
+<g transform='translate(85650 87650)'><circle r='2200' transform='scale(.5)' stroke-width='200'><title>H4</title></circle><path d='M-350 0H350 M0 -350V350'/></g>
+</g>
+<g id='SW11' transform='translate(20000 20000)' text-anchor='middle'>
+<title>7 / J1.1 / J2.1</title>
+<circle r='5900' stroke='#174955' stroke-width='200' fill='#e8f4f3'/>
+<text y='900' font-size='3000' font-weight='bold'>7</text>
+<text y='3650' font-size='1450'>SW11</text>
+</g>
+<g id='SW12' transform='translate(39050 20000)' text-anchor='middle'>
+<title>8 / J1.1 / J2.2</title>
+<circle r='5900' stroke='#174955' stroke-width='200' fill='#e8f4f3'/>
+<text y='900' font-size='3000' font-weight='bold'>8</text>
+<text y='3650' font-size='1450'>SW12</text>
+</g>
+<g id='SW13' transform='translate(58100 20000)' text-anchor='middle'>
+<title>9 / J1.1 / J2.3</title>
+<circle r='5900' stroke='#174955' stroke-width='200' fill='#e8f4f3'/>
+<text y='900' font-size='3000' font-weight='bold'>9</text>
+<text y='3650' font-size='1450'>SW13</text>
+</g>
+<g id='SW14' transform='translate(77150 20000)' text-anchor='middle'>
+<title>UP / J1.1 / J2.4</title>
+<circle r='5900' stroke='#174955' stroke-width='200' fill='#e8f4f3'/>
+<text y='900' font-size='3000' font-weight='bold'>UP</text>
+<text y='3650' font-size='1450'>SW14</text>
+</g>
+<g id='SW21' transform='translate(20000 39050)' text-anchor='middle'>
+<title>4 / J1.2 / J2.1</title>
+<circle r='5900' stroke='#174955' stroke-width='200' fill='#e8f4f3'/>
+<text y='900' font-size='3000' font-weight='bold'>4</text>
+<text y='3650' font-size='1450'>SW21</text>
+</g>
+<g id='SW22' transform='translate(39050 39050)' text-anchor='middle'>
+<title>5 / J1.2 / J2.2</title>
+<circle r='5900' stroke='#174955' stroke-width='200' fill='#e8f4f3'/>
+<text y='900' font-size='3000' font-weight='bold'>5</text>
+<text y='3650' font-size='1450'>SW22</text>
+</g>
+<g id='SW23' transform='translate(58100 39050)' text-anchor='middle'>
+<title>6 / J1.2 / J2.3</title>
+<circle r='5900' stroke='#174955' stroke-width='200' fill='#e8f4f3'/>
+<text y='900' font-size='3000' font-weight='bold'>6</text>
+<text y='3650' font-size='1450'>SW23</text>
+</g>
+<g id='SW24' transform='translate(77150 39050)' text-anchor='middle'>
+<title>DN / J1.2 / J2.4</title>
+<circle r='5900' stroke='#174955' stroke-width='200' fill='#e8f4f3'/>
+<text y='900' font-size='3000' font-weight='bold'>DN</text>
+<text y='3650' font-size='1450'>SW24</text>
+</g>
+<g id='SW31' transform='translate(20000 58100)' text-anchor='middle'>
+<title>1 / J1.3 / J2.1</title>
+<circle r='5900' stroke='#174955' stroke-width='200' fill='#e8f4f3'/>
+<text y='900' font-size='3000' font-weight='bold'>1</text>
+<text y='3650' font-size='1450'>SW31</text>
+</g>
+<g id='SW32' transform='translate(39050 58100)' text-anchor='middle'>
+<title>2 / J1.3 / J2.2</title>
+<circle r='5900' stroke='#174955' stroke-width='200' fill='#e8f4f3'/>
+<text y='900' font-size='3000' font-weight='bold'>2</text>
+<text y='3650' font-size='1450'>SW32</text>
+</g>
+<g id='SW33' transform='translate(58100 58100)' text-anchor='middle'>
+<title>3 / J1.3 / J2.3</title>
+<circle r='5900' stroke='#174955' stroke-width='200' fill='#e8f4f3'/>
+<text y='900' font-size='3000' font-weight='bold'>3</text>
+<text y='3650' font-size='1450'>SW33</text>
+</g>
+<g id='SW34' transform='translate(77150 58100)' text-anchor='middle'>
+<title>ESC / J1.3 / J2.4</title>
+<circle r='5900' stroke='#174955' stroke-width='200' fill='#e8f4f3'/>
+<text y='900' font-size='3000' font-weight='bold'>ESC</text>
+<text y='3650' font-size='1450'>SW34</text>
+</g>
+<g id='SW42' transform='translate(39050 77150)' text-anchor='middle'>
+<title>0 / J1.4 / J2.2</title>
+<circle r='5900' stroke='#174955' stroke-width='200' fill='#e8f4f3'/>
+<text y='900' font-size='3000' font-weight='bold'>0</text>
+<text y='3650' font-size='1450'>SW42</text>
+</g>
+<g id='SW43' transform='translate(58100 77150)' text-anchor='middle'>
+<title>DEL / J1.4 / J2.3</title>
+<circle r='5900' stroke='#174955' stroke-width='200' fill='#e8f4f3'/>
+<text y='900' font-size='3000' font-weight='bold'>DEL</text>
+<text y='3650' font-size='1450'>SW43</text>
+</g>
+<g id='SW44' transform='translate(77150 77150)' text-anchor='middle'>
+<title>GO / J1.4 / J2.4</title>
+<circle r='5900' stroke='#174955' stroke-width='200' fill='#e8f4f3'/>
+<text y='900' font-size='3000' font-weight='bold'>GO</text>
+<text y='3650' font-size='1450'>SW44</text>
+</g>
+</g>
+<g id='gauge' transform='translate(10000 118150)'>
+<path d='M0 0H20000 M0 -1400V1400 M10000 -700V700 M20000 -1400V1400' fill='none' stroke='#14191d' stroke-width='180'/>
+<text x='24000' y='800' font-size='2300'>Check 20 mm after printing at 100%</text>
+</g>
+</svg>

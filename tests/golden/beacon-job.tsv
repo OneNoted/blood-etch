@@ -1,0 +1,11 @@
+layer	objects	bytes	crc32	file
+F.Cu	74	5021	8899A6D2	pcb-Beacon-F_Cu.gtl
+B.Cu	13	1026	323BA05A	pcb-Beacon-B_Cu.gbl
+F.Mask	45	2163	46ADB8B6	pcb-Beacon-F_Mask.gts
+B.Mask	13	699	28488642	pcb-Beacon-B_Mask.gbs
+F.Paste	32	1597	8783B139	pcb-Beacon-F_Paste.gtp
+B.Paste	0	127	3087D866	pcb-Beacon-B_Paste.gbp
+Edge.Cuts	4	285	07FFEB26	pcb-Beacon-Edge_Cuts.gm1
+drill	14	468	BAFFCAF1	pcb-Beacon.drl
+F.SilkS	256	12444	42BBEFD4	pcb-Beacon-F_Silkscreen.gto
+B.SilkS	206	10096	13BD443D	pcb-Beacon-B_Silkscreen.gbo

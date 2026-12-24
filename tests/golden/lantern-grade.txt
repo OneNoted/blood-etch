@@ -1,0 +1,3 @@
+INCOMPLETE Lantern / 5 observations
+Terminal pairs: 8 confirmed, 0 open, 0 short, 112 unresolved
+Next: 1 J1.1 / 6 R1.2

@@ -1,0 +1,84 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='56mm' height='30mm' viewBox='0 0 112000 60000'>
+<title>Tally / front assembly</title>
+<rect width='112000' height='60000' fill='white' stroke='#102939' stroke-width='360'/>
+<g id='mounts' stroke='#102939' stroke-width='130' fill='none'>
+<g><title>H1 / NPTH 2.2 mm / hardware 5 mm</title>
+<circle cx='6000' cy='6000' r='5000' stroke-dasharray='360 240'/>
+<circle cx='6000' cy='6000' r='2200' fill='white'/>
+<text x='6000' y='6000' text-anchor='middle' dominant-baseline='central' font-family='monospace' font-size='2200' fill='#102939' stroke='none'>H1</text>
+</g>
+<g><title>H2 / NPTH 2.2 mm / hardware 5 mm</title>
+<circle cx='106000' cy='6000' r='5000' stroke-dasharray='360 240'/>
+<circle cx='106000' cy='6000' r='2200' fill='white'/>
+<text x='106000' y='6000' text-anchor='middle' dominant-baseline='central' font-family='monospace' font-size='2200' fill='#102939' stroke='none'>H2</text>
+</g>
+<g><title>H3 / NPTH 2.2 mm / hardware 5 mm</title>
+<circle cx='6000' cy='54000' r='5000' stroke-dasharray='360 240'/>
+<circle cx='6000' cy='54000' r='2200' fill='white'/>
+<text x='6000' y='54000' text-anchor='middle' dominant-baseline='central' font-family='monospace' font-size='2200' fill='#102939' stroke='none'>H3</text>
+</g>
+<g><title>H4 / NPTH 2.2 mm / hardware 5 mm</title>
+<circle cx='106000' cy='54000' r='5000' stroke-dasharray='360 240'/>
+<circle cx='106000' cy='54000' r='2200' fill='white'/>
+<text x='106000' y='54000' text-anchor='middle' dominant-baseline='central' font-family='monospace' font-size='2200' fill='#102939' stroke='none'>H4</text>
+</g>
+</g>
+<circle cx='20000' cy='18000' r='1800' fill='#bec9ce'><title>NORTH / SW1.1 / 1.8 mm / drill 1 mm / line 30</title></circle>
+<circle cx='20000' cy='18000' r='1000' fill='white'/>
+<circle cx='20000' cy='30000' r='1800' fill='#bec9ce'><title>COMMON / SW1.2 / 1.8 mm / drill 1 mm / line 30</title></circle>
+<circle cx='20000' cy='30000' r='1000' fill='white'/>
+<circle cx='44000' cy='18000' r='1800' fill='#bec9ce'><title>EAST / SW2.1 / 1.8 mm / drill 1 mm / line 31</title></circle>
+<circle cx='44000' cy='18000' r='1000' fill='white'/>
+<circle cx='44000' cy='30000' r='1800' fill='#bec9ce'><title>COMMON / SW2.2 / 1.8 mm / drill 1 mm / line 31</title></circle>
+<circle cx='44000' cy='30000' r='1000' fill='white'/>
+<circle cx='68000' cy='18000' r='1800' fill='#bec9ce'><title>SOUTH / SW3.1 / 1.8 mm / drill 1 mm / line 32</title></circle>
+<circle cx='68000' cy='18000' r='1000' fill='white'/>
+<circle cx='68000' cy='30000' r='1800' fill='#bec9ce'><title>COMMON / SW3.2 / 1.8 mm / drill 1 mm / line 32</title></circle>
+<circle cx='68000' cy='30000' r='1000' fill='white'/>
+<circle cx='92000' cy='18000' r='1800' fill='#bec9ce'><title>WEST / SW4.1 / 1.8 mm / drill 1 mm / line 33</title></circle>
+<circle cx='92000' cy='18000' r='1000' fill='white'/>
+<circle cx='92000' cy='30000' r='1800' fill='#bec9ce'><title>COMMON / SW4.2 / 1.8 mm / drill 1 mm / line 33</title></circle>
+<circle cx='92000' cy='30000' r='1000' fill='white'/>
+<circle cx='45840' cy='49000' r='1800' fill='#bec9ce'><title>NORTH / J1.1 / 1.8 mm / drill 1 mm / line 34</title></circle>
+<circle cx='45840' cy='49000' r='1000' fill='white'/>
+<circle cx='50920' cy='49000' r='1800' fill='#bec9ce'><title>EAST / J1.2 / 1.8 mm / drill 1 mm / line 34</title></circle>
+<circle cx='50920' cy='49000' r='1000' fill='white'/>
+<circle cx='56000' cy='49000' r='1800' fill='#bec9ce'><title>SOUTH / J1.3 / 1.8 mm / drill 1 mm / line 34</title></circle>
+<circle cx='56000' cy='49000' r='1000' fill='white'/>
+<circle cx='61080' cy='49000' r='1800' fill='#bec9ce'><title>WEST / J1.4 / 1.8 mm / drill 1 mm / line 34</title></circle>
+<circle cx='61080' cy='49000' r='1000' fill='white'/>
+<circle cx='66160' cy='49000' r='1800' fill='#bec9ce'><title>COMMON / J1.5 / 1.8 mm / drill 1 mm / line 34</title></circle>
+<circle cx='66160' cy='49000' r='1000' fill='white'/>
+<g><title>SW1 / NO / Contact / SW1.1</title>
+<rect x='13000' y='15200' width='14000' height='17600' stroke='#448b89' stroke-width='130' stroke-dasharray='420 280' fill='none'/>
+<rect x='14000' y='17600' width='12000' height='12800' stroke='#102939' stroke-width='220' fill='#b9e8e4' fill-opacity='0.35'/>
+<circle cx='20000' cy='18000' r='1940' stroke-width='230' fill='none' stroke='#bf3822'/>
+</g>
+<g><title>SW2 / NO / Contact / SW2.1</title>
+<rect x='37000' y='15200' width='14000' height='17600' stroke='#448b89' stroke-width='130' stroke-dasharray='420 280' fill='none'/>
+<rect x='38000' y='17600' width='12000' height='12800' stroke='#102939' stroke-width='220' fill='#b9e8e4' fill-opacity='0.35'/>
+<circle cx='44000' cy='18000' r='1940' stroke-width='230' fill='none' stroke='#bf3822'/>
+</g>
+<g><title>SW3 / NO / Contact / SW3.1</title>
+<rect x='61000' y='15200' width='14000' height='17600' stroke='#448b89' stroke-width='130' stroke-dasharray='420 280' fill='none'/>
+<rect x='62000' y='17600' width='12000' height='12800' stroke='#102939' stroke-width='220' fill='#b9e8e4' fill-opacity='0.35'/>
+<circle cx='68000' cy='18000' r='1940' stroke-width='230' fill='none' stroke='#bf3822'/>
+</g>
+<g><title>SW4 / NO / Contact / SW4.1</title>
+<rect x='85000' y='15200' width='14000' height='17600' stroke='#448b89' stroke-width='130' stroke-dasharray='420 280' fill='none'/>
+<rect x='86000' y='17600' width='12000' height='12800' stroke='#102939' stroke-width='220' fill='#b9e8e4' fill-opacity='0.35'/>
+<circle cx='92000' cy='18000' r='1940' stroke-width='230' fill='none' stroke='#bf3822'/>
+</g>
+<g><title>J1 / Header / Row5 / J1.1</title>
+<rect x='42500' y='45660' width='27000' height='6680' stroke='#448b89' stroke-width='130' stroke-dasharray='420 280' fill='none'/>
+<rect x='43300' y='46460' width='25400' height='5080' stroke='#102939' stroke-width='220' fill='#b9e8e4' fill-opacity='0.35'/>
+<circle cx='45840' cy='49000' r='1940' stroke-width='230' fill='none' stroke='#bf3822'/>
+</g>
+<g text-anchor='middle' dominant-baseline='central' font-family='sans-serif' font-weight='700' fill='#102939' stroke='white' paint-order='stroke' stroke-linejoin='round'>
+<text x='20000' y='24000' font-size='3200' stroke-width='1066'>SW1</text>
+<text x='44000' y='24000' font-size='3200' stroke-width='1066'>SW2</text>
+<text x='68000' y='24000' font-size='3200' stroke-width='1066'>SW3</text>
+<text x='92000' y='24000' font-size='3200' stroke-width='1066'>SW4</text>
+<text x='56000' y='49000' font-size='3048' stroke-width='1016'>J1</text>
+</g>
+</svg>

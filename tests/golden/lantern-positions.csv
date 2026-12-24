@@ -1,0 +1,8 @@
+Ref,Val,Package,PosX,PosY,Rot,Side
+"J1","Header","Row4",12,-18,0,top
+"R1","1k","Chip",6,-13,-90,top
+"R2","1k","Chip",12,-13,90,bottom
+"R3","1k","Chip",18,-13,-90,top
+"D1","Red","Lamp",6,-7,-90,top
+"D2","Amber","Lamp",12,-7,90,bottom
+"D3","Green","Lamp",18,-7,-90,top

@@ -1,0 +1,6 @@
+4 paths, 0 ghost keys, 4 asserted holes
+chord	return	row	column	false_key
+N OK W	OK	R1	C1	-
+N OK E	OK	R1	C3	-
+S OK W	OK	R3	C1	-
+S OK E	OK	R3	C3	-

@@ -1,0 +1,68 @@
+board Compass 67 66
+rules 0.25 0.5 0.2 0.3 0.15
+
+mount H1 3.5 3.5 2.2 5
+mount H2 63.5 3.5 2.2 5
+mount H3 3.5 62.5 2.2 5
+mount H4 63.5 62.5 2.2 5
+
+net R1
+net R2
+net R3
+net C1
+net C2
+net C3
+
+footprint Header3
+body -3.81 -1.27 3.81 1.27 0.4
+hole 1 -2.54 0 1.8 1
+hole 2 0 0 1.8 1
+hole 3 2.54 0 1.8 1
+end
+
+footprint Button
+body -3 -3 3 3 0.5
+hole 1 -3.25 -2.25 1.8 1
+hole 2 3.25 -2.25 1.8 1
+hole 3 -3.25 2.25 1.8 1
+hole 4 3.25 2.25 1.8 1
+end
+
+place J1 Header3 Header F 5 43.25 90 R1 R2 R3
+
+place J2 Header3 Header F 40.75 5 0 C1 C2 C3
+
+place SW12 Button NO F 37.5 20 0 R1 C2 R1 C2
+place SW21 Button NO F 20 36 0 R2 C1 R2 C1
+place SW22 Button NO F 37.5 36 0 R2 C2 R2 C2
+place SW23 Button NO F 55 36 0 R2 C3 R2 C3
+place SW32 Button NO F 37.5 52 0 R3 C2 R3 C2
+
+node N12 R1 F 34.25 27.25
+route F 0.35 @N12 SW12.3 SW12.1
+node N21 R2 F 16.75 43.25
+route F 0.35 @N21 SW21.3 SW21.1
+node N22 R2 F 34.25 43.25
+route F 0.35 @N22 SW22.3 SW22.1
+node N23 R2 F 51.75 43.25
+route F 0.35 @N23 SW23.3 SW23.1
+node N32 R3 F 34.25 59.25
+route F 0.35 @N32 SW32.3 SW32.1
+route F 0.35 J1.1 8,40.71 8,27.25 @N12
+route F 0.35 J1.2 @N21 @N22 @N23
+route F 0.35 J1.3 8,45.79 8,59.25 @N32
+route B 0.35 J2.1 38.21,8 23.25,8 SW21.2 SW21.4
+route B 0.35 J2.2 SW12.2 SW12.4 SW22.2 SW22.4 SW32.2 SW32.4
+route B 0.35 J2.3 43.29,8 58.25,8 SW23.2 SW23.4
+
+label F 37.5 15 0 0.25 0.16 N
+label F 20 31 0 0.25 0.16 W
+label F 37.5 31 0 0.25 0.16 OK
+label F 55 31 0 0.25 0.16 E
+label F 37.5 47 0 0.25 0.16 S
+label F 1.8 40.71 0 0.18 0.14 R1
+label F 1.8 43.25 0 0.18 0.14 R2
+label F 1.8 45.79 0 0.18 0.14 R3
+label F 38.21 1.8 90 0.18 0.14 C1
+label F 40.75 1.8 90 0.18 0.14 C2
+label F 43.29 1.8 90 0.18 0.14 C3

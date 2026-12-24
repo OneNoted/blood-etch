@@ -1,0 +1,39 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='27mm' height='22mm' viewBox='0 0 54000 44000'>
+<title>Lantern / back</title>
+<defs><pattern id='grid' width='2000' height='2000' patternUnits='userSpaceOnUse'><circle cx='1000' cy='1000' r='70' fill='#345068'/></pattern></defs>
+<rect width='54000' height='44000' fill='#172c3c'/>
+<g transform='translate(54000 0) scale(-1 1)'>
+<rect width='54000' height='44000' fill='url(#grid)' stroke='#86a5b2' stroke-width='240'/>
+<g id='back' stroke-linecap='round'>
+<rect x='22600' y='22950' width='2800' height='2100' fill='#45ceec'><title>LED2 / R2.1 / 1.4 mm x 1.05 mm rect / line 35</title></rect>
+<rect x='22600' y='26950' width='2800' height='2100' fill='#45ceec'><title>CH2 / R2.2 / 1.4 mm x 1.05 mm rect / line 35</title></rect>
+<rect x='22500' y='11000' width='3000' height='2000' fill='#45ceec'><title>GND / D2.K / 1.5 mm x 1 mm rect / line 39</title></rect>
+<rect x='22500' y='15000' width='3000' height='2000' rx='1000' fill='#45ceec'><title>LED2 / D2.A / 1.5 mm x 1 mm oval / line 39</title></rect>
+<path d='M21460 36000 L24000 33460' stroke='#45ceec' stroke-width='600'><title>CH2 / track / 0.3 mm / line 43</title></path>
+<path d='M24000 33460 L24000 28000' stroke='#45ceec' stroke-width='600'><title>CH2 / track / 0.3 mm / line 43</title></path>
+<path d='M24000 24000 L24000 16000' stroke='#45ceec' stroke-width='600'><title>LED2 / track / 0.3 mm / line 47</title></path>
+<path d='M31620 36000 L44000 36000' stroke='#45ceec' stroke-width='1000'><title>GND / track / 0.5 mm / line 50</title></path>
+<path d='M44000 36000 L48000 32000' stroke='#45ceec' stroke-width='1000'><title>GND / track / 0.5 mm / line 50</title></path>
+<path d='M48000 32000 L48000 12000' stroke='#45ceec' stroke-width='1000'><title>GND / track / 0.5 mm / line 50</title></path>
+<path d='M48000 12000 L44000 8000' stroke='#45ceec' stroke-width='1000'><title>GND / track / 0.5 mm / line 50</title></path>
+<path d='M44000 8000 L12000 8000' stroke='#45ceec' stroke-width='1000'><title>GND / track / 0.5 mm / line 50</title></path>
+<path d='M24000 12000 L24000 8000' stroke='#45ceec' stroke-width='800'><title>GND / track / 0.4 mm / line 51</title></path>
+</g>
+<g id='plated' stroke-linecap='round'>
+<circle cx='16380' cy='36000' r='1800' fill='#f6ad55'><title>CH1 / J1.1 / 1.8 mm / drill 1 mm / line 32</title></circle>
+<circle cx='21460' cy='36000' r='1800' fill='#f6ad55'><title>CH2 / J1.2 / 1.8 mm / drill 1 mm / line 32</title></circle>
+<circle cx='26540' cy='36000' r='1800' fill='#f6ad55'><title>CH3 / J1.3 / 1.8 mm / drill 1 mm / line 32</title></circle>
+<circle cx='31620' cy='36000' r='1800' fill='#f6ad55'><title>GND / J1.4 / 1.8 mm / drill 1 mm / line 32</title></circle>
+<circle cx='12000' cy='8000' r='800' fill='#f6cf77'><title>GND / via / 0.8 mm / drill 0.4 mm / line 54</title></circle>
+<circle cx='36000' cy='8000' r='800' fill='#f6cf77'><title>GND / via / 0.8 mm / drill 0.4 mm / line 55</title></circle>
+</g>
+<g id='drills' fill='#081119' pointer-events='none'>
+<circle cx='16380' cy='36000' r='1000'/>
+<circle cx='21460' cy='36000' r='1000'/>
+<circle cx='26540' cy='36000' r='1000'/>
+<circle cx='31620' cy='36000' r='1000'/>
+<circle cx='12000' cy='8000' r='400'/>
+<circle cx='36000' cy='8000' r='400'/>
+</g>
+</g>
+</svg>
