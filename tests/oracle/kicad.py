@@ -182,6 +182,9 @@ def examine(shop, source, wires):
 
 
 def design_boards(shop):
+    dice = shop.path / "dice.etch"
+    etch("autoroute", EXAMPLES / "dice.etch", "--width", "0.4", "--pitch", "0.635", "-o", dice)
+    examine(shop, dice, EXAMPLES / "dice.wires")
     loom = shop.path / "loom.etch"
     etch("autoroute", EXAMPLES / "loom.etch", "-o", loom)
     examine(shop, loom, EXAMPLES / "loom.wires")

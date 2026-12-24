@@ -38,7 +38,7 @@ try {
             same(answer({ ask: "draw", board, style, back: true }), etch("draw", file, "--style", style, "--view", "back"))
         }
         same(answer({ ask: "draw", board, style: "copper" }), etch("draw", file, "--airwires"))
-        if (name === "loom" || name === "slalom") continue
+        if (["dice", "loom", "slalom"].includes(name)) continue
         same(answer({ ask: "export", board }), etch("kicad", "export", file))
         const { files, zip } = answer({ ask: "pack", board, wires })
         assert.deepEqual(Buffer.from(zip, "base64"), etch("fab", "pack", file, "-w", `examples/${name}.wires`))
