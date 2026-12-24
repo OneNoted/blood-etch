@@ -24,6 +24,8 @@ function show(board, { value, error }) {
     if (board !== source.value) return
     root.classList.toggle("old", !value)
     $("findings").replaceChildren()
+    $("route").disabled = !value?.wires.length
+    $("rip").disabled = !value?.copper.some(({ kind }) => kind === "track" || kind === "via")
     if (!value) {
         mark(error.line ? [error.line] : [])
         return tell(`${error.line ? `Line ${error.line}: ` : ""}${error.message}`, true)
@@ -148,7 +150,7 @@ async function run(request, done) {
     document.body.setAttribute("aria-busy", "true")
     const { value, error } = await ask({ board, ...request })
     document.body.removeAttribute("aria-busy")
-    if (error) return tell(`${error.line ? `Line ${error.line}: ` : ""}${error.message}`, true)
+    if (error) return tell(`${error.line ? `Line ${error.line}: ` : ""}${error.message.split("\n", 2).join("\n")}`, true)
     if (board === source.value) await done(value)
 }
 

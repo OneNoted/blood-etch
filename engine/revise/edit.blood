@@ -22,7 +22,7 @@ pub fn edit_layout(source: str, script: str, wiring: Option<Wiring>) -> Edited f
     let lines = source.split("\n")
     let placements = plan.rewrite_placements(board, mut lines)?
     let draft = board.strip_routes(lines, plan.cleared)?
-    if placements.is_empty() && draft.removed == 0 { fail Fault.wrong("plan makes no changes") }
+    if placements.is_empty() && draft.removed == 0 { fail Fault.wrong("this script changes nothing") }
     let text = draft.source.clone()
     let result = Board.read(text)?
     let report = result.check_rules()?

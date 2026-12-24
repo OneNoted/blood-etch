@@ -19,7 +19,7 @@ pub fn Board.missing_links(board: Board, islands: Vec<Island>) -> Vec<Airwire> f
         if island.pads.is_empty() { continue }
         let net = island.net
         work += island.pads.len() * pads[net]
-        if work > MAX_PIN_PAIRS { fail Fault.wrong("airwire plan exceeds $MAX_PIN_PAIRS terminal pairs") }
+        if work > MAX_PIN_PAIRS { fail Fault.too_many(MAX_PIN_PAIRS, "pairs of unconnected pins") }
         pads[net] += island.pads.len()
         nets[net].push(Cluster { pads: island.pads.clone() })
     }

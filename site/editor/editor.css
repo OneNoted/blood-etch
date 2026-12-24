@@ -13,7 +13,7 @@ input:focus-visible + .file, .file:has(+ input:focus-visible) { outline: 3px sol
 .text { display: flex; flex-direction: column }
 .paper { display: grid; grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); border: 1.5px solid var(--ink); background: var(--film); min-height: 420px; height: calc(100svh - 150px); position: relative }
 .paper.over { outline: 4px solid var(--mark) }
-#lines { min-height: 0; margin: 0; padding: 10px 0; list-style: none; overflow: hidden; text-align: right; color: var(--soft); border-right: 1px solid var(--rule); font: .84rem/1.5 var(--code); user-select: none; -webkit-user-select: none }
+#lines { min-height: 0; margin: 0; padding: 10px 0 40px; list-style: none; overflow: hidden; text-align: right; color: var(--soft); border-right: 1px solid var(--rule); font: .84rem/1.5 var(--code); user-select: none; -webkit-user-select: none }
 #lines li { padding: 0 8px 0 10px }
 #lines .marked { background: var(--mark); color: var(--mark-ink); font-weight: 700 }
 #lines .current { background: var(--ink); color: var(--film); font-weight: 700 }

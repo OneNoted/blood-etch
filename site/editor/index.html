@@ -87,9 +87,9 @@
 </div>
 <svg id="board" class="board" viewBox="0 0 76200 35560" role="group" aria-label="The board. Choose a part, then move it with the arrow keys, turn it with R or change its side with B"></svg>
 <form id="router">
-<button class="main" type="submit">Route what is missing</button>
-<label>Track <input id="width" type="number" min="0.1" max="10" step="any" value="0.4"> mm</label>
-<label>Grid <input id="pitch" type="number" min="0.05" max="10" step="any" value="0.635"> mm</label>
+<button id="route" class="main" type="submit">Route what is missing</button>
+<label>Track <input id="width" type="number" min="0.1" max="10" step="any" value="0.4" required> mm</label>
+<label>Grid <input id="pitch" type="number" min="0.05" max="10" step="any" value="0.635" required> mm</label>
 <button id="rip" type="button">Remove all tracks</button>
 <button id="undo" type="button" disabled>Undo</button>
 </form>

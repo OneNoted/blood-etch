@@ -36,8 +36,8 @@ pub fn Order.arrange(order: Order, move wires: Vec<Airwire>) -> Vec<Airwire> {
 
 priv fn Board.wires_to_route(board: Board) -> Vec<Airwire> fails { Fault } {
     let wires = board.airwires()?
-    if wires.is_empty() { fail Fault.wrong("no unconnected pin pairs") }
-    if wires.len() > MAX_AIRWIRES { fail Fault.wrong("batch exceeds $MAX_AIRWIRES airwires") }
+    if wires.is_empty() { fail Fault.wrong("nothing to route, every pin is connected") }
+    if wires.len() > MAX_AIRWIRES { fail Fault.too_many(MAX_AIRWIRES, "missing connections in one run") }
     wires
 }
 
@@ -119,5 +119,5 @@ priv fn route_best(source: str, width: i64, pitch: i64) -> Autoroute fails { Fau
         all.append_move(move notes)
         fail Rejected { notes: all, report: report.clone() }
     }
-    fail Fault.wrong("no feasible routing order\n${std.text.join(notes, "\n")}")
+    fail Fault.wrong("no order of the connections gives a complete board\n${std.text.join(notes, "\n")}")
 }
