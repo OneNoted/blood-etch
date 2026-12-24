@@ -32,7 +32,7 @@ test "faults name the line and what is wrong" {
 }
 
 test "the board statement comes first and settings come before copper" {
-    assert fault_of("").contains("missing board")
+    assert fault_of("").contains("the layout is empty")
     assert fault_of("net G").contains("start with board")
     assert fault_of("board A 3 0").contains("positive")
     assert fault_of("board A 3 4\nnet A<").contains("ASCII")

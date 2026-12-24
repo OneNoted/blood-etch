@@ -52,7 +52,7 @@ pub fn Keypad.fault_named(keypad: Keypad, title: str) -> ScanFault fails { Fault
     for fault in keypad.faults() {
         if !(fault is .Healthy) && keypad.fault_title(fault) == title { return fault }
     }
-    fail Fault.wrong("unknown fault '$title' for ${keypad.name}")
+    fail Fault.unknown("fault", "$title, expected open, stuck, reverse or bypass and a key, row R1 or column C1")
 }
 
 pub fn FaultMasks.edges(masks: FaultMasks, pressed: u64, is_isolated: bool) -> Edges {

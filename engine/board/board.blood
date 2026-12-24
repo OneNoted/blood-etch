@@ -34,7 +34,7 @@ pub fn Board.new(move name: str, width: i64, height: i64) -> Board {
 
 pub fn Board.read(source: str) -> Board fails { Fault } {
     let statements = read_statements(source, .Layout)?
-    if statements.is_empty() { fail Fault.wrong("missing board declaration") }
+    if statements.is_empty() { fail Fault.wrong("the layout is empty, it starts with board NAME WIDTH HEIGHT") }
     let line: u64 = 0
     try {
         line = statements[0].line

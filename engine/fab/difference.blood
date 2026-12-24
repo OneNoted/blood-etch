@@ -76,7 +76,7 @@ pub fn Difference.count(diff: Difference) -> u64 { diff.fields.len() + diff.miss
 
 pub fn Difference.text(diff: Difference, layer: Layer) -> str {
     let counts = "${diff.matched} matched, ${diff.missing} missing, ${diff.extra} extra"
-    let out = "${layer.name()}   $counts, ${diff.fields.len()} metadata differences"
+    let out = "${layer.name()}   $counts, ${counted(diff.fields.len(), "metadata difference")}"
     for detail in diff.fields { out.push("\n  $detail") }
     for detail in diff.details { out.push("\n  $detail") }
     let hidden = diff.count() - diff.fields.len() - diff.details.len()

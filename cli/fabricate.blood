@@ -91,7 +91,7 @@ priv fn audit(board: etch.Board, stem: str) -> Answer needs { std.sys.Fs, std.sy
         }
     }
     let summary = "${board.name}   $matching/${layers.len()} files match, $matched matched objects"
-    Answer { text: "$summary, $differences differences in comparable files$details", is_clean: matching == layers.len() }
+    Answer { text: "$summary, ${etch.counted(differences, "difference")} in comparable files$details", is_clean: matching == layers.len() }
 }
 
 priv fn incomparable(layer: etch.Layer, reason: str) -> str {

@@ -9,7 +9,7 @@ pub fn read_bytes(path: str) -> std.bytes.Bytes needs { std.sys.Fs, std.sys.Stdi
     let source = std.sys.Fs.open(path, .Read)?
     defer std.sys.Fs.close_quiet(move source)
     let bytes = std.bytes.Bytes.new()
-    while std.sys.Fs.read_some(source, mut bytes)? > 0 {
+    while (std.sys.Fs.read_some(source, mut bytes) catch { e => fail e.with_path(path) }) > 0 {
         if bytes.len() > LONGEST_FILE { fail Unreadable { path: "$path", why: "the file is longer than 4 MiB" } }
     }
     bytes
