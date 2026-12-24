@@ -7,7 +7,8 @@
 - `etch.wasm` offers the whole engine to other web pages. [This is how to use it](docs/browser.md).
 - `etch example` prints or saves twelve example files. A new one is an electronic die that waits for its tracks.
 - The commands have a new form, see below. Every command explains its arguments with `--help`.
-- Results go to standard output unless `-o` names a file. `-` reads standard input. `--force` replaces an existing file, which was not possible before.
+- Results go to standard output unless `-o` names a file. So do findings, which used to go to standard error: `etch check board.etch > report.txt` works. `-` is standard input, and with `-o` standard output.
+- `--force` replaces an existing file, which was not possible before. It never replaces a layout, a recipe or a script with something else, such as a drawing. A full disk leaves no half of a file behind.
 - Error messages name the document and the line. A missing file is reported before a mistake in a layout, so some such cases exit with 3 instead of 2.
 - `keypad scan --paths` exits with 1 if the scan has findings, `route` without `-o` prints the whole layout, and `probe grade` lists open pairs before shorted ones.
 - ZIP files mark their names as UTF-8. `fab verify` compares the files inside, so ZIP files from earlier versions still pass.
