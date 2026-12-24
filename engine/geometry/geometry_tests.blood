@@ -142,6 +142,33 @@ test "exact clearance never exceeds what sampled points measure" {
     }
 }
 
+priv fn is_within_by_fractions(a: Line, b: Line, thickness: i64) -> bool {
+    if a.turning(b.a) * a.turning(b.b) < 0 && b.turning(a.a) * b.turning(a.b) < 0 { return true }
+    for (p, line) in [(a.a, b), (a.b, b), (b.a, a), (b.b, a)] {
+        let (d, v) = (line.b.minus(line.a), p.minus(line.a))
+        let (along, length) = (v.x * d.x + v.y * d.y, square(d.x) + square(d.y))
+        let (above, below): (i64, i64) = if along <= 0 { (p.squared_distance(line.a), 1) }
+            else if along >= length { (p.squared_distance(line.b), 1) }
+            else { (square(v.x * d.y - v.y * d.x), length) }
+        if 4 * above < below * square(thickness) { return true }
+    }
+    false
+}
+
+test "clearance of tracks and vias is decided like with exact fractions" {
+    let (near, far): (u64, u64) = (0, 0)
+    verify.property(seed: 11, trials: 2000) { mut t =>
+        let (first, second) = (draw_shape_from(mut t), draw_shape_from(mut t))
+        if first is .Land { .. } || second is .Land { .. } { return true }
+        let gap = t.int_span(0, 20)
+        let (a, b) = (Line { a: first.start(), b: first.end() }, Line { a: second.start(), b: second.end() })
+        let wanted = is_within_by_fractions(a, b, first.width() + second.width() + 2 * gap)
+        if wanted { near += 1 } else { far += 1 }
+        is_within(first, second, gap) == wanted
+    }
+    assert near > 200 && far > 100
+}
+
 test "moving a part and moving it back returns every point" {
     verify.property(seed: 3, trials: 200) { mut t =>
         let turn = Turn.values()[t.pick(4)]
