@@ -4,6 +4,7 @@ const {model,kernel}=JSON.parse(el("scene").textContent)
 const {keys,rows,columns,isolated,cases,vectors,width,height,nets,mounts,copper}=model
 const binary=Uint8Array.from(atob(kernel),c=>c.charCodeAt(0))
 const api=new WebAssembly.Instance(new WebAssembly.Module(binary)).exports
+api.__wasm_call_ctors()
 const nr=BigInt(rows),nc=BigInt(columns)
 const cell=(r,c)=>(r-1)*columns+c-1
 const bit=i=>1n<<BigInt(i)

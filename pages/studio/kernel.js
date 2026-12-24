@@ -9,6 +9,7 @@ const warningNames = new Map([
 class PlacementKernel {
   constructor(bytes) {
     this.api=new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports
+    this.api.__wasm_call_ctors()
     this.base=this.api.blood_alloc(5600,8)
     this.memory=new Int32Array(this.api.memory.buffer,this.base,1400)
   }

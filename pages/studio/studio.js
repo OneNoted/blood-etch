@@ -191,7 +191,7 @@ function startStudio() {
   $("board").textContent=job.board
   $("size").textContent=`${fmt(job.width)} × ${fmt(job.height)} mm`
   $("location").textContent=`${job.board} · ${job.parts.length} placements`
-  $("original").textContent=job.violations?`Source board has ${job.violations} findings. Use viewer for details.`:""
+  $("original").textContent=job.violations?`Source board has ${job.violations} ${job.violations===1?"finding":"findings"}. Use viewer for details.`:""
   if(!active) $("editing").textContent="No placed footprints. Inline pads and mounts are fixed."
   else {
     $("part").replaceChildren(...job.parts.map(p=>new Option(`${p.ref} · ${p.pattern}`,p.ref)))

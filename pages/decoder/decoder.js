@@ -31,6 +31,7 @@ export class Decoder {
   #base=this.#api.blood_alloc(384,8)
   #state=new BigUint64Array(this.#api.memory.buffer,this.#base,48)
   constructor() {
+    this.#api.__wasm_call_ctors()
     this.reset()
   }
   reset() {

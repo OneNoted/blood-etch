@@ -146,7 +146,7 @@ window.onkeydown=e=>{
 $("board").textContent=board
 document.title=`${board} | Etch`
 $("size").textContent=dimensions
-$("review").textContent=violations ? `${violations} findings` : "Checks passed"
+$("review").textContent=violations ? `${violations} ${violations===1?"finding":"findings"}` : "Checks passed"
 $("review").classList.toggle("bad",violations>0)
 $("review").onclick=()=>switchTab("issues")
 $("both").onclick=()=>setFace(3)
