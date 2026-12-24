@@ -1,0 +1,121 @@
+namespace etch.wasm
+
+@derive(std.Json)
+@std.Json(tag: "ask", rename_all: "snake_case")
+pub enum Request {
+    Inspect { board: str, @std.Json(default: true) wires: str }
+    Draw { board: str, style: Style, @std.Json(default: true) back: bool }
+    Route { board: str, width: str, pitch: str, @std.Json(default: true) from: str, @std.Json(default: true) to: str }
+    Edit { board: str, script: str, @std.Json(default: true) wires: str }
+    Pack { board: str, @std.Json(default: true) wires: str }
+    Export { board: str }
+    Keypad { recipe: str }
+    Lab { board: str, recipe: str }
+}
+
+@derive(std.Json, Copy, Eq)
+@std.Json(rename_all: "snake_case")
+pub enum Style { Copper, Silk, Assembly, Paste, Template }
+
+@derive(std.Json)
+pub struct Reply {
+    @std.Json(raw: true) pub value: str = "null"
+    pub error: Option<Mistake> = .None
+}
+
+@derive(std.Json)
+pub struct Mistake { pub message: str, pub document: Option<str> = .None, pub line: Option<u64> = .None }
+
+@derive(std.Json)
+pub struct Routed { pub board: str, pub paths: u64, pub vias: u64, pub segments: u64, pub expansions: u64 }
+
+@derive(std.Json)
+pub struct Job { pub files: Vec<JobFile>, pub zip: str }
+
+@derive(std.Json)
+pub struct JobFile { pub layer: str, pub name: str, pub text: str, pub objects: u64 }
+
+@derive(std.Json)
+pub struct Generated { pub board: str, pub wires: str }
+
+pub fn answer(request: [u8]) -> str {
+    let reply = try { Reply { value: respond(std.json.decode_bytes(request)?)? } } catch {
+        std.json.Bad { at, .. } => mistaken("the request cannot be read at byte $at", .None),
+        etch.Fault { problem, place } => mistaken(problem.text(), place),
+        etch.Rejected { notes, report } => mistaken(etch.Rejected { notes, report }.text(), .None),
+    }
+    std.json.encode(reply)
+}
+
+priv fn mistaken(message: str, place: Option<etch.Place>) -> Reply {
+    let document: Option<str> = if place is .Some(at) { .Some(at.document.title()) } else { .None }
+    let line: Option<u64> = if place is .Some(at) { .Some(at.line) } else { .None }
+    Reply { error: .Some(Mistake { message: "$message", document, line }) }
+}
+
+priv fn read_wires(text: str) -> Option<etch.Wiring> fails { etch.Fault } {
+    if text.trim() == "" { .None } else { .Some(etch.Wiring.read(text)?) }
+}
+
+priv fn respond(request: Request) -> str fails { etch.Fault, etch.Rejected } {
+    match request {
+        .Inspect { board, wires } => etch.Scene.read(board, read_wires(wires)?)?.to_json(),
+        .Draw { board, style, back } => {
+            let layout = etch.Board.read(board)?
+            let side: etch.Side = if back { .Back } else { .Front }
+            std.json.encode(match style {
+                .Copper => layout.draw_copper(if back { .Back } else { .Both }, true)?,
+                .Silk => layout.draw_silk(side),
+                .Assembly => layout.draw_assembly(side),
+                .Paste => layout.draw_paste(side)?,
+                .Template => layout.draw_drill_template(side)?,
+            })
+        },
+        .Route { board, width, pitch, from, to } => {
+            let (track, grid) = (etch.positive_microns(width)?, etch.positive_microns(pitch)?)
+            std.json.encode(if from == "" { route_all(board, track, grid)? } else { route_pair(board, from, to, track, grid)? })
+        },
+        .Edit { board, script, wires } => {
+            let edited = etch.edit_layout(board, script, read_wires(wires)?)?
+            let (paths, vias, segments, expansions): (u64, u64, u64, u64) = if edited.repair is .Some(r) {
+                (r.paths, r.vias, r.segments, r.effort.expansions)
+            } else { (0, 0, 0, 0) }
+            std.json.encode(Routed { board: edited.source, paths, vias, segments, expansions })
+        },
+        .Pack { board, wires } => {
+            let files = etch.Board.read(board)?.fabrication_files(read_wires(wires)?)?
+            let zip = std.enc.base64_str(etch.pack_files(files)?, .Standard)
+            std.json.encode(Job {
+                files: [
+                    JobFile { layer: f.layer.name(), name: f.name.clone(), text: f.text.clone(), objects: f.objects }
+                    for f in files
+                ],
+                zip,
+            })
+        },
+        .Export { board } => std.json.encode(etch.Board.read(board)?.to_kicad()),
+        .Keypad { recipe } => {
+            let keypad = etch.Keypad.read(recipe)?
+            std.json.encode(Generated { board: keypad.to_layout()?, wires: keypad.to_wiring() })
+        },
+        .Lab { board, recipe } => std.json.encode(etch.Keypad.read(recipe)?.to_lab(etch.Board.read(board)?)?),
+    }
+}
+
+priv fn route_all(board: str, width: i64, pitch: i64) -> Routed fails { etch.Fault, etch.Rejected } {
+    let plan = etch.autoroute(board, width, pitch, .None)?
+    Routed {
+        board: plan.source, paths: plan.paths, vias: plan.vias, segments: plan.segments,
+        expansions: plan.effort.expansions,
+    }
+}
+
+priv fn route_pair(board: str, from: str, to: str, width: i64, pitch: i64) -> Routed fails { etch.Fault, etch.Rejected } {
+    let request = etch.PairRequest { from: from.clone(), to: to.clone(), width, pitch }
+    let revision = etch.route_one_pair(board, request)?
+    let vias = revision.added.count { statement => statement.starts_with("via ") }
+    Routed {
+        board: revision.source, paths: 1, vias, segments: revision.added.len() - vias,
+        expansions: revision.effort.expansions,
+    }
+}

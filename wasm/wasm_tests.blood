@@ -1,0 +1,38 @@
+namespace etch.wasm
+
+priv const BOARD: str = "board Hop 20 10\\nnet S\\npad J1.1 S 18 5 1.6 0.8\\npad J1.2 S 2 5 1.6 0.8"
+
+priv fn has_all(text: str, parts: Vec<str>) -> bool { parts.all { part => text.contains(part) } }
+
+test "inspect answers with the scene of the page" {
+    let reply = answer("{\"ask\":\"inspect\",\"board\":\"$BOARD\",\"wires\":\"S J1.1 J1.2\"}")
+    assert has_all(reply, ["{\"value\":{\"schema\":1,", "\"violations\":1", "\"wires\":[{\"from\":0", "\"error\":null}"])
+}
+
+test "route answers with a new layout, all wires or one pair" {
+    let all = answer("{\"ask\":\"route\",\"board\":\"$BOARD\",\"width\":\"0.3\",\"pitch\":\"0.5\"}")
+    assert has_all(all, ["track S F 0.3 2 5 18 5", "\"paths\":1", "\"vias\":0"]) || all.contains("track S F 0.3 18 5 2 5")
+    let one = answer("{\"ask\":\"route\",\"board\":\"$BOARD\",\"width\":\"0.3\",\"pitch\":\"0.5\",\"from\":\"J1.2\",\"to\":\"J1.1\"}")
+    assert one.contains("track S F 0.3 2 5 18 5")
+}
+
+test "pack answers with every file and a ZIP" {
+    let reply = answer("{\"ask\":\"pack\",\"board\":\"$BOARD\\ntrack S F 0.3 2 5 18 5\"}")
+    assert has_all(reply, ["\"layer\":\"F.Cu\",\"name\":\"pcb-Hop-F_Cu.gtl\"", "\"name\":\"pcb-Hop.drl\"", "\"zip\":\"UEsDB"])
+}
+
+test "drawings, KiCad boards and keypads come back as text" {
+    assert answer("{\"ask\":\"draw\",\"board\":\"$BOARD\",\"style\":\"copper\"}").contains("<svg xmlns=")
+    assert answer("{\"ask\":\"export\",\"board\":\"$BOARD\"}").contains("(kicad_pcb (version")
+    let recipe = "matrix Duo plain 16 16\\nrow A B\\nrow C D"
+    let keypad = answer("{\"ask\":\"keypad\",\"recipe\":\"$recipe\"}")
+    assert has_all(keypad, ["{\"value\":{\"board\":\"board Duo 48 50", "\"wires\":\"R1 J1.1"])
+}
+
+test "mistakes come back with their document and line" {
+    assert answer("{\"ask\":\"inspect\",\"board\":\"board A 10 10\\nnet A\\nnet A\"}") ==
+        "{\"value\":null,\"error\":{\"message\":\"duplicate net A\",\"document\":\"layout\",\"line\":3}}"
+    assert answer("{\"ask\":\"pack\",\"board\":\"$BOARD\"}").contains("[open]")
+    assert answer("{\"ask\":\"draw\",\"board\":\"$BOARD\",\"style\":\"paste\"}").contains("no paste openings")
+    for request in ["{\"ask\":\"dance\"}", "", "[]"] { assert answer(request).contains("cannot be read") }
+}

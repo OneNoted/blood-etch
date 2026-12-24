@@ -10,7 +10,7 @@ run = "blood check"
 [tasks.lint]
 description = "Lint every package"
 depends = ["packages"]
-run = "blood lint engine kernel cli"
+run = "blood lint engine kernel wasm cli"
 
 [tasks.test]
 description = "Run every test"
@@ -22,6 +22,12 @@ description = "Build the program as build/etch"
 depends = ["packages"]
 run = ["mkdir -p build", "blood build -o build/etch"]
 
+[tasks.wasm]
+description = "Build the whole engine for browsers as build/etch.wasm"
+depends = ["packages"]
+wait_for = ["build"]
+run = ["mkdir -p build", "blood build etch.wasm --target wasm32-unknown-unknown --emit cdylib --opt z -o build/etch.wasm"]
+
 [tasks.pages]
 description = "Copy pages/, examples/ and the kernel into the program, after a change to one of them"
 depends = ["packages"]
@@ -30,3 +36,8 @@ run = [
     "blood build etch.kernel --target wasm32-unknown-unknown --emit cdylib --opt z -o build/kernel.wasm",
     "pages/embed.sh build/kernel.wasm",
 ]
+
+[tasks.golden]
+description = "Record the output of the examples again, after a change that is meant"
+depends = ["build"]
+run = "tests/golden/update.sh build/etch"

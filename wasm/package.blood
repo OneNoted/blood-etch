@@ -1,0 +1,7 @@
+Package {
+    name: "etch.wasm"
+    version: "0.26.0"
+    caps: []
+    deps: [Dep { name: "etch" }]
+    ffi: Ffi { symbols: ["etch_*"] }
+}
