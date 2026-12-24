@@ -26,7 +26,12 @@ run = ["mkdir -p build", "blood build -o build/etch"]
 description = "Build the whole engine for browsers as build/etch.wasm"
 depends = ["packages"]
 wait_for = ["build"]
-run = ["mkdir -p build", "blood build etch.wasm --target wasm32-unknown-unknown --emit cdylib --opt z -o build/etch.wasm"]
+run = ["mkdir -p build", "blood build etch.wasm --target wasm32-unknown-unknown --emit cdylib --opt 2 -o build/etch.wasm"]
+
+[tasks.site]
+description = "Build the website in build/site"
+depends = ["build", "wasm"]
+run = "site/build.sh"
 
 [tasks.pages]
 description = "Copy pages/, examples/ and the kernel into the program, after a change to one of them"
@@ -51,6 +56,11 @@ run = "node tests/library.mjs"
 description = "Use the generated pages in headless Chromium and the decoder module in Node (CHROMIUM names the browser)"
 depends = ["build"]
 run = "node --test tests/decoder.mjs tests/pages.mjs"
+
+[tasks.test-site]
+description = "Use the website in headless Chromium (needs Node, CHROMIUM names the browser)"
+depends = ["site"]
+run = "node --test tests/site.mjs"
 
 [tasks.oracle]
 description = "Compare boards, plots and findings with KiCad (needs Python and kicad-cli)"

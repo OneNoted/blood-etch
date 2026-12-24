@@ -42,9 +42,11 @@ export class Browser {
     #session
     #count = 0
     faults = []
+    allowed = /^(file|blob|data):/
 
-    static async open() {
+    static async open(home) {
         const browser = new Browser()
+        if (home) browser.allowed = { test: url => url.startsWith(home) || /^(blob|data):/.test(url) }
         browser.#listen()
         const { targetId } = await browser.call("Target.createTarget", { url: "about:blank" })
         browser.#session = (await browser.call("Target.attachToTarget", { targetId, flatten: true })).sessionId
@@ -67,7 +69,7 @@ export class Browser {
         if (id !== undefined) this.#waiting.get(id)?.({ result, error })
         if (method === "Runtime.exceptionThrown") this.faults.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text)
         if (method === "Log.entryAdded" && params.entry.level === "error") this.faults.push(params.entry.text)
-        if (method === "Network.requestWillBeSent" && !/^(file|blob|data):/.test(params.request.url)) this.faults.push(params.request.url)
+        if (method === "Network.requestWillBeSent" && !this.allowed.test(params.request.url)) this.faults.push(params.request.url)
     }
 
     call(method, params = {}) {
@@ -96,7 +98,7 @@ export class Browser {
     }
 
     async visit(path) {
-        const url = pathToFileURL(path).href
+        const url = /^https?:/.test(path) ? path : pathToFileURL(path).href
         await this.call("Page.navigate", { url })
         await until(() => this.run(`location.href === ${JSON.stringify(url)} && document.readyState === "complete"`), url)
         assert.equal(await this.run("document.documentElement.scrollWidth <= window.innerWidth"), true, `${path} scrolls sideways`)

@@ -1,0 +1,49 @@
+body { min-height: 100svh; display: grid; grid-template-rows: auto 1fr }
+.top h1 { font-size: 1.35rem; letter-spacing: 0; margin-right: auto; padding-left: 4px }
+.editor { display: grid; grid-template-columns: minmax(300px, 5fr) minmax(0, 8fr); gap: 24px; padding: 4px var(--gutter) 28px; align-items: stretch }
+.editor section { padding: 0; margin: 0; max-width: none; min-width: 0 }
+.editor h2, .editor h3 { font-size: 1.1rem; letter-spacing: 0; line-height: 1.2 }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 46px; margin-bottom: 10px }
+.bar h2 { margin-right: auto }
+.bar button, .bar select, .file, .saves button { font: 500 .98rem/1.2 Chakra, system-ui, sans-serif; padding: 8px 12px }
+select, .file { border: 1.5px solid var(--ink); background: var(--film); color: var(--ink); cursor: pointer; border-radius: 0 }
+select { max-width: 9.5rem }
+.file:hover { background: var(--ink); color: var(--film) }
+input:focus-visible + .file, .file:has(+ input:focus-visible) { outline: 3px solid var(--back); outline-offset: 2px }
+.text { display: flex; flex-direction: column }
+.paper { display: grid; grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); border: 1.5px solid var(--ink); background: var(--film); min-height: 420px; height: calc(100svh - 150px); position: relative }
+.paper.over { outline: 4px solid var(--mark) }
+#lines { min-height: 0; margin: 0; padding: 10px 0; list-style: none; overflow: hidden; text-align: right; color: var(--soft); border-right: 1px solid var(--rule); font: .84rem/1.5 var(--code); user-select: none; -webkit-user-select: none }
+#lines li { padding: 0 8px 0 10px }
+#lines .marked { background: var(--mark); color: var(--mark-ink); font-weight: 700 }
+#lines .current { background: var(--ink); color: var(--film); font-weight: 700 }
+#source { border: 0; background: none; resize: none; height: 100%; font: .84rem/1.5 var(--code); padding: 10px 12px; overflow: auto; white-space: pre; tab-size: 4 }
+#source:focus-visible { outline-offset: -3px }
+.view { display: flex; flex-direction: column; gap: 0 }
+.sides { display: flex }
+.sides button { border-radius: 0; border-right-width: 0 }
+.sides button:last-child { border-right-width: 1.5px }
+.view .board { height: auto; aspect-ratio: var(--ratio, 2.14); max-height: min(60svh, 680px); overflow: hidden; touch-action: pan-y }
+.board .film rect { fill: var(--film); stroke: var(--ink); stroke-width: 1.5px; vector-effect: non-scaling-stroke }
+.view .board[data-shown="front"] :is(.back, .part[data-side="2"]), .view .board[data-shown="back"] :is(.front, .silk, .part[data-side="1"]) { display: none }
+.view .board[data-shown="back"] .silk { display: inline }
+.view .board[data-shown="back"] .silk path { display: none }
+.view .board[data-shown="back"] .silk path[data-side="2"] { display: inline }
+.view .board.old { opacity: .35 }
+#router { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-top: 14px }
+#router label { display: flex; align-items: center; gap: 6px }
+#router input { width: 5.2rem; font: 500 1rem/1.2 Chakra, system-ui, sans-serif; padding: 9px 8px; border: 1.5px solid var(--ink); background: var(--film); color: var(--ink); border-radius: 0 }
+#result { font-weight: 600; font-size: 1.1rem; padding: 16px 0 6px; white-space: pre-line; overflow-wrap: anywhere }
+#result.wrong { background: var(--mark); color: var(--mark-ink); padding: 10px 14px; margin-top: 14px }
+#findings { margin: 0; padding: 0; list-style: none; max-height: 13rem; overflow-y: auto }
+#findings button { width: 100%; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; background: none; color: inherit; text-align: left; font-weight: 400; padding: 7px 4px; display: grid; grid-template-columns: 5.4rem 1fr; gap: 10px }
+#findings button:hover { background: var(--film); color: var(--ink) }
+#findings b { font-weight: 600 }
+.saves { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 18px; margin-top: auto }
+.saves h3 { margin-right: 6px }
+
+@media (max-width: 900px) {
+    .editor { grid-template-columns: minmax(0, 1fr) }
+    .view { grid-row: 1 }
+    .paper { height: 60svh }
+}

@@ -1,0 +1,279 @@
+@font-face { font-family: Chakra; src: url(fonts/chakra-regular.woff2) format("woff2"); font-weight: 400; font-display: swap }
+@font-face { font-family: Chakra; src: url(fonts/chakra-medium.woff2) format("woff2"); font-weight: 500; font-display: swap }
+@font-face { font-family: Chakra; src: url(fonts/chakra-semibold.woff2) format("woff2"); font-weight: 600; font-display: swap }
+@font-face { font-family: Chakra; src: url(fonts/chakra-bold.woff2) format("woff2"); font-weight: 700; font-display: swap }
+
+:root {
+    color-scheme: light dark;
+    --table: #dfe7ea;
+    --film: #fbfdfd;
+    --ink: #10181c;
+    --soft: #46565d;
+    --rule: #a9b8bf;
+    --front: #e2322b;
+    --back: #1f62d6;
+    --front-ink: #b81f19;
+    --back-ink: #174fb0;
+    --plated: #000;
+    --grid: #b5d3e6;
+    --mark: #ffd92e;
+    --mark-ink: #10181c;
+    --blend: multiply;
+    --gutter: clamp(16px, 3vw, 44px);
+    --code: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --table: #0d2529;
+        --film: #17454a;
+        --ink: #eef5f0;
+        --soft: #a9c1bf;
+        --rule: #3c676b;
+        --front: #ff996a;
+        --back: #6fbdfb;
+        --front-ink: #ffab84;
+        --back-ink: #8ccaff;
+        --plated: #ffe0a2;
+        --grid: #2b6066;
+        --mark: #ffd071;
+        --mark-ink: #10292d;
+        --blend: normal;
+    }
+}
+
+* { box-sizing: border-box }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100% }
+body { margin: 0; background: var(--table); color: var(--ink); font: 400 1.0625rem/1.55 Chakra, system-ui, sans-serif }
+h1, h2, h3, p, dl, dd, ul, figure, pre { margin: 0 }
+h1, h2, h3 { font-weight: 600; line-height: 1.06; text-wrap: balance }
+h1 { font-size: clamp(2.3rem, 4.6vw, 4.2rem); letter-spacing: -.02em }
+h2 { font-size: clamp(1.8rem, 3.2vw, 2.9rem); letter-spacing: -.012em }
+h3 { font-size: 1.45rem }
+p { max-width: 68ch; text-wrap: pretty }
+a { color: inherit; text-decoration-color: var(--front); text-decoration-thickness: 2px; text-underline-offset: .2em }
+a:hover { text-decoration-thickness: 4px }
+code, pre, textarea { font-family: var(--code); font-size: .9em; font-variant-ligatures: none }
+pre { overflow-x: auto; line-height: 1.5 }
+button, a.button { border: 1.5px solid var(--ink); border-radius: 0 9px; corner-shape: bevel; background: var(--film); color: var(--ink); font: 500 1rem/1.2 Chakra, system-ui, sans-serif; padding: 11px 16px; cursor: pointer }
+button:hover:enabled { background: var(--ink); color: var(--film) }
+button:disabled { opacity: .5; cursor: default }
+button[aria-pressed=true] { background: var(--ink); color: var(--film) }
+button.main { background: var(--ink); color: var(--film) }
+button.main:hover:enabled { background: var(--front-ink); border-color: var(--front-ink) }
+:focus-visible { outline: 3px solid var(--back); outline-offset: 2px }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px 28px; padding: 14px var(--gutter) }
+.mark { display: flex; align-items: center; gap: 10px; font-size: 1.6rem; font-weight: 700; line-height: 1; text-decoration: none }
+.mark path { fill: none; stroke: var(--front); stroke-width: 3.4 }
+.mark circle { fill: var(--plated) }
+nav { display: flex; flex-wrap: wrap; gap: 4px 24px; font-weight: 500 }
+nav a { text-decoration-color: transparent }
+nav a:hover { text-decoration-color: var(--front) }
+
+main { display: grid; gap: clamp(72px, 10vw, 136px) }
+section { scroll-margin-top: 28px; padding-inline: var(--gutter); max-width: 1680px; width: 100%; margin-inline: auto }
+
+.hero { display: grid; grid-template-columns: minmax(0, calc(60svh * 76.2 / 35.56)) minmax(248px, 1fr); grid-template-areas: "film block" "strip block" "words words"; gap: 0 22px }
+.film { position: relative; background: var(--film); outline: 1.5px solid var(--ink) }
+.board .film { outline: none }
+.board .film rect { fill: none }
+.hero .film { grid-area: film; aspect-ratio: 76.2 / 35.56; container-type: size }
+.hero .film .board { background: radial-gradient(circle, var(--grid) 1.6px, transparent 2px) 0 0 / calc(100% / 30) calc(100% / 14) }
+.board { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; overflow: visible }
+
+.board path, .plot path { fill: none; stroke-linecap: round; stroke-linejoin: round }
+.board .back, .board .front, .board .plated, .board .glow { mix-blend-mode: var(--blend) }
+.board .back path { stroke: var(--back) }
+.board .back rect, .board .back circle { fill: var(--back) }
+.board .front path { stroke: var(--front) }
+.board .front rect, .board .front circle { fill: var(--front) }
+.board .plated circle { fill: var(--plated) }
+.board .drills circle, .board .drills { fill: var(--film) }
+.board .mounts circle { fill: none; stroke: var(--soft); stroke-width: 90; stroke-dasharray: 380 260 }
+.board .mounts circle:nth-child(even) { fill: var(--table); stroke: var(--ink); stroke-dasharray: none }
+.board .silk path { stroke: var(--ink) }
+.board .silk path[data-side="2"] { display: none }
+.board .wires path { stroke: var(--ink); stroke-width: 130; stroke-dasharray: 500 350 }
+.board .flags circle { fill: var(--mark); opacity: .55; mix-blend-mode: var(--blend) }
+.board .glow path { stroke: var(--mark) }
+.board text { paint-order: stroke; stroke: var(--film); stroke-width: 420; stroke-linejoin: round; fill: var(--ink); font-family: Chakra, system-ui, sans-serif; font-weight: 600; text-anchor: middle; dominant-baseline: central; pointer-events: none }
+
+.part .body { fill: none; stroke: var(--ink); stroke-width: 110 }
+.part[data-side="2"] .body { stroke-dasharray: 420 260 }
+.reach { fill: transparent; stroke: transparent; stroke-width: 900 }
+.ready .part { cursor: grab }
+.ready .part:hover .body { stroke-width: 210 }
+.part.chosen .body { fill: var(--mark); fill-opacity: .8; stroke-width: 210 }
+.part.chosen text { fill: var(--mark-ink); stroke: none }
+.part.chosen .body { stroke: var(--ink) }
+.part:focus { outline: none }
+.part:focus-visible .reach { stroke: var(--back); stroke-width: 260 }
+.held, .held .part { cursor: grabbing }
+.stuck .back path, .stuck .front path { opacity: .16 }
+
+.hero .film .laid path { animation: lay .12s linear both; animation-delay: calc(var(--i) * 13ms); stroke-dasharray: 1 1 }
+.hero .film .laid circle, .hero .film .laid rect { animation: none }
+@keyframes lay { from { stroke-dashoffset: 1; opacity: 0 } 1% { opacity: 1 } to { stroke-dashoffset: 0 } }
+
+#hint { position: absolute; left: 30.8%; top: 50%; transform: translate(-50%, 92px); background: var(--mark); color: var(--mark-ink); font-weight: 600; line-height: 1; padding: 9px 13px; pointer-events: none }
+#hint::before { content: ""; position: absolute; left: 50%; bottom: 100%; width: 2px; height: 14px; background: var(--ink) }
+
+#strip { grid-area: strip; display: flex; align-items: center; gap: 10px; padding-top: 12px; min-width: 0 }
+#strip p { flex: 1; min-width: 0; max-width: none; line-height: 1.4 }
+#strip code { overflow-wrap: anywhere }
+#number { font-weight: 600; padding-right: 8px }
+#line b { font-weight: 700; background: var(--mark); color: var(--mark-ink); padding: 1px 3px }
+
+.block { grid-area: block; display: flex; flex-direction: column; gap: 10px; align-self: start }
+.block dl { border: 1.5px solid var(--ink); background: var(--film) }
+.block dl div { display: grid; grid-template-columns: 5.9rem 1fr; border-top: 1px solid var(--rule) }
+.block dl div:first-child { border-top: 0 }
+.block dt { padding: 7px 0 7px 12px; color: var(--soft) }
+.block dd { padding: 7px 8px 7px 0; font-weight: 600; font-variant-numeric: tabular-nums }
+.block .check { min-height: 5.1rem; align-content: start }
+#check.wrong { justify-self: start; background: var(--mark); color: var(--mark-ink); padding-inline: 8px; margin: 0 8px 8px 0 }
+.block a { padding: 4px 0; font-weight: 500 }
+.block > button { width: 100% }
+
+.words { grid-area: words; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 18px 56px; padding-top: 34px }
+.lead { font-size: 1.16rem }
+.colors { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 4px 22px; font-weight: 600 }
+.colors span::before { content: ""; display: inline-block; width: 30px; height: 9px; border-radius: 5px; margin-right: 8px; vertical-align: 1px; background: var(--front) }
+.colors .back::before { background: var(--back) }
+.colors .plated::before { width: 15px; height: 15px; border-radius: 50%; background: none; border: 4.5px solid var(--plated); vertical-align: -2px }
+
+.intro { margin-top: 16px; font-size: 1.12rem }
+.statements { margin: 34px 0 26px; border-top: 1.5px solid var(--ink) }
+.statements > div { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(180px, .7fr) minmax(0, 1fr); gap: 14px 36px; align-items: center; padding: 20px 0; border-bottom: 1px solid var(--rule) }
+.statements .picture { background: var(--film) }
+
+#keypad { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "film head" "film side"; grid-template-rows: auto 1fr; gap: 18px clamp(28px, 5vw, 80px); align-items: start }
+#keypad .head { grid-area: head; display: grid; gap: 18px }
+#keypad .side { grid-area: side }
+#keypad .film { grid-area: film; aspect-ratio: 89.15 / 91.15; position: sticky; top: 24px; max-height: calc(100svh - 48px) }
+#keypad .side > * + * { margin-top: 18px }
+.key { cursor: pointer }
+.key:focus { outline: none }
+.key rect { fill: var(--film); fill-opacity: .88; stroke: var(--ink); stroke-width: 240 }
+.key:hover rect { stroke-width: 460 }
+.key:focus-visible rect { stroke: var(--back); stroke-width: 620 }
+.key.seen rect { fill: var(--ink); fill-opacity: 1 }
+.key.seen text { fill: var(--film) }
+.key.ghost rect { fill: var(--mark); fill-opacity: 1; stroke-dasharray: 1100 700 }
+.key.ghost text { fill: var(--mark-ink) }
+.key.missed rect { stroke-width: 620 }
+.key text { stroke: none }
+.diode { cursor: pointer }
+.diode > g { transition: transform .22s }
+.diode path:first-child { fill: var(--ink); stroke: none }
+.diode path:last-child { stroke: var(--ink); stroke-linecap: butt }
+.diode.turned > g { transform: rotate(180deg) }
+.diode .reach { stroke: none }
+.diode.turned .reach, .diode:hover .reach { fill: var(--mark) }
+.diode.turned path:first-child, .diode:hover path:first-child { fill: var(--mark-ink) }
+.diode.turned path:last-child, .diode:hover path:last-child { stroke: var(--mark-ink) }
+.cases { display: flex; flex-wrap: wrap; gap: 8px }
+#story { min-height: 8.2em; font-weight: 500 }
+#story p + p { margin-top: 6px }
+#reading { border-collapse: collapse; font-variant-numeric: tabular-nums }
+#reading caption { text-align: left; color: var(--soft); padding-bottom: 6px }
+#reading th { font-weight: 500; color: var(--soft); padding: 2px 10px 2px 0; text-align: center }
+#reading td { width: 5rem; height: 2.5rem; padding: 0; border: 1px solid var(--rule); background: var(--film) }
+#reading tr:first-child td { border: 0; background: none; width: auto; height: auto }
+#reading span { display: flex; align-items: center; justify-content: flex-end; height: 100%; padding: 0 9px; font-weight: 600 }
+#reading td { position: relative }
+#reading small { position: absolute; left: 8px; top: 50%; translate: 0 -50%; font-size: .85em }
+#reading .seen { background: var(--ink); color: var(--film) }
+#reading td:has(.seen) small { color: var(--film) }
+#reading .ghost { background: var(--mark); color: var(--mark-ink) }
+#reading td:has(.ghost) small { color: var(--mark-ink) }
+#reading .missed { box-shadow: inset 0 0 0 3px var(--ink) }
+label { display: block; font-weight: 500 }
+textarea { display: block; width: 100%; background: var(--film); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 0; padding: 10px 12px; line-height: 1.5; resize: vertical }
+#keypad label + textarea { margin-top: 8px }
+#mistake { font-weight: 600 }
+#mistake:empty { display: none }
+
+#films { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 26px 20px; margin: 32px 0 }
+#films button { display: grid; align-content: start; text-align: left; padding: 0; border: 0; background: none; color: inherit; border-radius: 0; font-weight: 400 }
+#films svg { width: 100%; background: var(--film); outline: 1.5px solid var(--ink); margin-bottom: 10px }
+#films button:hover svg { outline-width: 4px }
+#films span { color: var(--soft); font-size: .94rem; overflow-wrap: anywhere }
+.plot { --stroke: var(--ink) }
+.plot.front { --stroke: var(--front) }
+.plot.back { --stroke: var(--back) }
+.plot path { stroke: var(--stroke) }
+.plot rect, .plot circle { fill: var(--stroke) }
+
+.jobs { margin: 30px 0 64px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 56px }
+.jobs > div { padding: 20px 0 22px; border-top: 1.5px solid var(--ink) }
+.jobs dt { font-size: 1.3rem; font-weight: 600 }
+.jobs p { margin: 6px 0 10px }
+.jobs code { color: var(--back-ink); overflow-wrap: anywhere }
+.pages { list-style: none; padding: 0; margin-top: 28px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px 28px }
+.pages a { display: block; font-size: 1.2rem; font-weight: 600 }
+.pages img { display: block; width: 100%; height: auto; margin-bottom: 12px; outline: 1.5px solid var(--ink) }
+
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px 56px; margin-top: 24px }
+.columns.wide { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr) }
+.columns pre { margin: 18px 0 }
+.session { background: var(--film); border: 1.5px solid var(--ink); padding: 18px 20px; margin-top: 4px !important }
+.session b { font-weight: 700 }
+#size { white-space: nowrap }
+#inside h3 { margin: 44px 0 14px }
+.limits { padding-left: 1.2em; display: grid; gap: 10px; max-width: 76ch }
+.limits ::marker { color: var(--front) }
+
+footer { margin-top: 110px; padding: 30px var(--gutter) 44px; border-top: 1.5px solid var(--ink); display: grid; gap: 14px }
+footer p { max-width: none }
+footer p:last-child { display: flex; flex-wrap: wrap; gap: 6px 24px }
+
+@media (max-width: 1080px) {
+    .hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "film" "strip" "words" "block" }
+    .block { margin-top: 26px; width: 100% }
+    .block dl { display: grid; grid-template-columns: 1fr 1fr }
+    .block dl div:nth-child(2) { border-top: 0 }
+    .block .check { grid-column: 1 / -1; min-height: 0 }
+    .statements > div { grid-template-columns: minmax(0, 1.4fr) minmax(150px, 1fr) }
+    .statements dd:last-child { grid-column: 1 / -1 }
+}
+
+@media (max-width: 860px) {
+    .words, .columns, .columns.wide, .jobs { grid-template-columns: minmax(0, 1fr) }
+    #keypad { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "film" "side"; grid-template-rows: none }
+    #films { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+    #keypad .film { position: relative; top: 0 }
+    .pages { grid-template-columns: minmax(0, 1fr) }
+}
+
+@media (max-width: 700px) {
+    .top { flex-wrap: wrap; padding-block: 12px }
+    nav { gap: 2px 16px }
+    .hero { grid-template-areas: "title" "film" "strip" "lead" "block" }
+    .words { display: contents }
+    .words h1 { grid-area: title; padding: 4px 0 18px }
+    .words div { grid-area: lead; padding-top: 24px }
+    .hero .film { aspect-ratio: 35.56 / 76.2; width: min(100%, calc(74svh * 35.56 / 76.2)); margin-inline: auto }
+    .hero .film .board { position: absolute; left: 0; top: 0; width: 100cqh; height: 100cqw; transform-origin: 0 0; transform: translateX(100cqw) rotate(90deg) }
+    .hero .label { transform-box: fill-box; transform-origin: center; rotate: -90deg }
+    #hint { left: 50%; top: 31%; transform: translate(-50%, 78px) }
+    #strip { flex-wrap: wrap }
+    #strip p { flex-basis: 100% }
+    #strip button { flex: 1 }
+    .block dl { grid-template-columns: 1fr }
+    .block dl div:nth-child(2) { border-top: 1px solid var(--rule) }
+    .statements > div { grid-template-columns: minmax(0, 1fr) }
+    #films { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px }
+    #reading td { width: auto }
+    #reading { width: 100%; table-layout: fixed }
+    #reading small { left: 5px }
+    #reading span { padding: 0 5px }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto }
+    *, .hero .film .laid path { animation: none; transition: none }
+    .hero .film .laid path { stroke-dasharray: none }
+}
