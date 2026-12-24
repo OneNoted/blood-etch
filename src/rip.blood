@@ -8,11 +8,11 @@ struct Stripped {
 fn routing_net(board: Board, fields: Vec<str>) -> str fails { Invalid } {
     if fields.len() == 0 { return "" }
     let op = fields[0]
-    if op == "track" || op == "via" { return fields[1] }
-    if op == "stitch" || op == "node" { return fields[2] }
+    if op == "track" || op == "via" { return fields[1].clone() }
+    if op == "stitch" || op == "node" { return fields[2].clone() }
     if op == "route" {
         let start = route_anchor(board, fields[3])?
-        return board.nets[start.net]
+        return board.nets[start.net].clone()
     }
     ""
 }
@@ -25,7 +25,7 @@ fn strip_lines(board: Board, lines: Vec<str>, targets: Map<str, u64>) -> Strippe
     let result = Stripped {}
     for i: u64 in 0..lines.len() {
         let signal = routing_net(board, lines[i].split_whitespace())?
-        if targets.contains_key(signal) {
+        if targets.contains(signal) {
             result.removed += 1
             continue
         }
@@ -39,8 +39,8 @@ fn rip_nets(source: str, names: Vec<str>) -> Stripped fails { Invalid } {
     let board = parse_board(source)?
     let targets: Map<str, u64> = Map.new()
     for name in names {
-        if targets.contains_key(name) { fail Invalid { why: "duplicate rip target $name" } }
-        targets.insert(name, lookup(board, name)?)
+        if targets.contains(name) { fail Invalid { why: "duplicate rip target $name" } }
+        targets.insert(name.clone(), lookup(board, name)?)
     }
     let result = strip_routes(board, source, targets)?
     if result.removed == 0 { fail Invalid { why: "no routing to remove on the requested nets" } }

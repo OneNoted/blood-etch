@@ -19,7 +19,7 @@ fn project_separations(log: Observations, merged: Links) -> Vec<u64> {
 fn pending_checks(board: Board, fixture: Fixture, log: Observations) -> Vec<Comparison> {
     let checks = comparison_sequence(board, fixture)
     let remaining: Vec<Comparison> = []
-    let merged = log.groups
+    let merged = log.groups.clone()
     for step in checks {
         if !step.join { break }
         if root_of(merged, step.left) == root_of(merged, step.right) { continue }

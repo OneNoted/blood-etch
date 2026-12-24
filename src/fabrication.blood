@@ -34,9 +34,9 @@ struct Artwork {
 
 fn declare_tool(mut art: Artwork, tool: Aperture) fails { Invalid } {
     if art.tools.len() >= 512 { fail Invalid { why: "more than 512 tools" } }
-    if art.indices.contains_key(tool.code) { fail Invalid { why: "duplicate tool ${tool.code}" } }
-    art.indices.insert(tool.code, art.tools.len())
-    art.tools.push(tool)
+    if art.indices.contains(tool.code) { fail Invalid { why: "duplicate tool ${tool.code}" } }
+    art.indices.insert(tool.code.clone(), art.tools.len())
+    art.tools.push(tool.clone())
 }
 
 fn tool_index(art: Artwork, code: str) -> u64 fails { Invalid } {
@@ -52,7 +52,7 @@ fn add_mark(mut art: Artwork, mark: Mark) fails { Invalid } {
     else if mark.kind == "hit" { art.hits += 1 }
     else { fail Invalid { why: "unknown fabrication object" } }
     art.tools[mark.tool].uses += 1
-    art.marks.push(mark)
+    art.marks.push(mark.clone())
 }
 
 fn art_summary(art: Artwork) -> str {

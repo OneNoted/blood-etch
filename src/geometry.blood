@@ -1,6 +1,7 @@
 namespace etch
 
-copy struct Axis {
+@derive(Copy)
+struct Axis {
     a: Point,
     b: Point
 }

@@ -21,7 +21,7 @@ fn project_mounts(board: Board, film: Film, mut art: Artwork, mut tools: Map<str
         let size = 1000 * m.hole
         let circle = Aperture { code: "", form: "C", width: size, height: size }
         let kind = "flash"
-        let component = m.ref
+        let component = m.ref.clone()
         if film.kind == "drill" {
             circle.role = "NonPlated,NPTH,ComponentDrill"
             kind = "hit"

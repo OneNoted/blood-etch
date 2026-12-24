@@ -1,6 +1,7 @@
 namespace etch
 
-copy struct Domain {
+@derive(Copy)
+struct Domain {
     bits: u64,
     count: u64,
     chosen: u64 = 0
@@ -56,7 +57,7 @@ fn assign_sites(menus: Vec<SiteMenu>, pitch: i64) -> Vec<ContactSite> fails { In
     let effort: u64 = 0
     let branches: u64 = 0
     while depth < menus.len() {
-        let state = stack[depth]
+        let state = stack[depth].clone()
         let index = next_pin(state)
         let d = state.choices[index]
         if d.count == 0 {
@@ -71,17 +72,17 @@ fn assign_sites(menus: Vec<SiteMenu>, pitch: i64) -> Vec<ContactSite> fails { In
         d.count -= 1
         d.bits -= 1u64 << choice
         state.choices[index] = d
-        stack[depth] = state
+        stack[depth] = state.clone()
         d.chosen = choice + 1
         state.choices[index] = d
         if !trim_choices(menus, mut state, menus[index].sites[choice], squared(pitch), mut effort)? { continue }
         depth += 1
-        if depth == stack.len() { stack.push(state) }
+        if depth == stack.len() { stack.push(state.clone()) }
         else { stack[depth] = state }
     }
     let contacts: Vec<ContactSite> = []
     for i: u64 in 0..menus.len() {
-        contacts.push(menus[i].sites[stack[depth].choices[i].chosen - 1])
+        contacts.push(menus[i].sites[stack[depth].choices[i].chosen - 1].clone())
     }
     contacts
 }

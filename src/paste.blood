@@ -1,6 +1,7 @@
 namespace etch
 
-copy struct Paste {
+@derive(Copy)
+struct Paste {
     enabled: bool = true,
     inset: i64 = 0
 }
@@ -19,7 +20,7 @@ fn paste_land(item: Copper) -> Copper {
     let opening = item
     opening.width -= 2 * item.paste.inset
     opening.height -= 2 * item.paste.inset
-    opening
+    opening.clone()
 }
 
 fn paste_proof(board: Board, view: str) -> str fails { Invalid } {

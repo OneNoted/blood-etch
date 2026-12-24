@@ -14,19 +14,19 @@ struct DrillReader {
 
 fn declare_drill(mut reader: DrillReader, text: str) fails { Invalid } {
     if !reader.metric { fail Invalid { why: "declare METRIC before the tool list" } }
-    let parts = text[1..text.len].split("C")
+    let parts = text[1..text.len].clone().split("C")
     if parts.len() != 2 || !parts[1].contains(".") {
         fail Invalid { why: "expected a decimal drill diameter" }
     }
     let code = tool_code("T", parts[0])?
     let size = tool_size(parts[1])?
-    let bit = Aperture { code, form: "C", width: size, height: size, role: reader.attrs.role }
+    let bit = Aperture { code, form: "C", width: size, height: size, role: reader.attrs.role.clone() }
     declare_tool(mut reader.art, bit)?
     reader.attrs.role = ""
 }
 
 fn hit_position(text: str) -> Nano fails { Invalid } {
-    let parts = text[1..text.len].split("Y")
+    let parts = text[1..text.len].clone().split("Y")
     if parts.len() != 2 || !parts[0].contains(".") || !parts[1].contains(".") {
         fail Invalid { why: "expected decimal X and Y coordinates" }
     }
@@ -50,7 +50,7 @@ fn drill_line(mut reader: DrillReader, text: str, line: u64) fails { Invalid } {
     }
     if text.starts_with(";") {
         if text.starts_with("; #@! ") {
-            let attribute = text[6..text.len]
+            let attribute = text[6..text.len].clone()
             gerber_attribute(mut reader.art, mut reader.attrs, attribute)?
         }
         return
@@ -85,7 +85,7 @@ fn excellon(text: str) -> Artwork fails { Invalid } {
         if record.len == 0 { continue }
         if record.len > 4096 { fail Invalid { why: "line $line: drill record exceeds 4096 bytes" } }
         for j: u64 in 0..record.len {
-            if record[j] < 32 || record[j] > 126 { fail Invalid { why: "line $line: expected printable ASCII" } }
+            if record.byte(j) < 32 || record.byte(j) > 126 { fail Invalid { why: "line $line: expected printable ASCII" } }
         }
         try { drill_line(mut reader, record, line)? }
             catch { Invalid { why } => fail Invalid { why: "line $line: $why" } }

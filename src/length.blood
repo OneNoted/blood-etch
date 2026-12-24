@@ -1,11 +1,13 @@
 namespace etch
 
-copy struct Length {
+@derive(Copy)
+struct Length {
     axial: i64 = 0,
     diagonal: i64 = 0
 }
 
-copy struct Routing {
+@derive(Copy)
+struct Routing {
     front: Length = Length {},
     back: Length = Length {},
     vias: u64 = 0

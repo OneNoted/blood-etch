@@ -16,19 +16,19 @@ fn schedule_line(mut schedule: Schedule, fields: Vec<str>, line: u64) fails { In
     if fields.len() < 3 { fail Invalid { why: "expected NET REF.PIN REF.PIN ..." } }
     let net = fields[0]
     token(net)?
-    if schedule.nets.contains_key(net) { fail Invalid { why: "duplicate net $net" } }
+    if schedule.nets.contains(net) { fail Invalid { why: "duplicate net $net" } }
     if schedule.nets.len() >= 512 { fail Invalid { why: "more than 512 nets" } }
-    schedule.nets.insert(net, line)
+    schedule.nets.insert(net.clone(), line)
     for i: u64 in 1..fields.len() {
         let pin = fields[i]
         pin_name(pin)?
-        if schedule.pins.contains_key(pin) {
+        if schedule.pins.contains(pin) {
             let previous = schedule.pins.get(pin) ?? 0u64
             fail Invalid { why: "$pin already assigned on line $previous" }
         }
         if schedule.expected.len() >= 4096 { fail Invalid { why: "more than 4096 terminals" } }
-        schedule.pins.insert(pin, line)
-        schedule.expected.push(Assignment { pin, net, line })
+        schedule.pins.insert(pin.clone(), line)
+        schedule.expected.push(Assignment { pin: pin.clone(), net: net.clone(), line })
     }
 }
 
@@ -69,7 +69,7 @@ fn verify_pins(board: Board, schedule: Schedule, mut report: Report) {
     }
     for i: u64 in 0..board.copper.len() {
         let pin = board.copper[i].pin
-        if pin != "" && !schedule.pins.contains_key(pin) {
+        if pin != "" && !schedule.pins.contains(pin) {
             raise_issue(mut report, Issue {
                 code: "extra", why: "$pin has no entry in wiring schedule", features: [i]
             })

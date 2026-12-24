@@ -1,6 +1,7 @@
 namespace etch
 
-copy struct Contact {
+@derive(Copy)
+struct Contact {
     start: bool = false,
     end: bool = false,
     front: bool = false,

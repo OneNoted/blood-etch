@@ -1,6 +1,5 @@
 namespace etch
 
-@export("scan")
 fn scan_bits(rows: u64, columns: u64, forward: u64, reverse: u64) -> u64 {
     if rows < 1 || rows > 6 || columns < 1 || columns > 6 { return INVALID_SCAN }
     if ((forward | reverse) >> (rows * columns)) != 0 { return INVALID_SCAN }
@@ -44,7 +43,7 @@ fn pressed_mask(grid: Matrix, labels: Vec<str>) -> u64 fails { Invalid } {
 
 fn matrix_label(grid: Matrix, row: u64, column: u64) -> str {
     for key in grid.keys {
-        if key.row == row && key.column == column { return key.label }
+        if key.row == row && key.column == column { return key.label.clone() }
     }
     ""
 }

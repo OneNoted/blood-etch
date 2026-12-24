@@ -39,7 +39,7 @@ fn edit_instruction(mut plan: EditPlan, board: Board, original: Vec<str>, fields
         if fields.len() != 3 && fields.len() != 4 { fail Invalid { why: "expected connect WIDTH PITCH [ORDER]" } }
         plan.width = positive(fields[1])?
         plan.pitch = positive(fields[2])?
-        if fields.len() == 4 { plan.order = fields[3] }
+        if fields.len() == 4 { plan.order = fields[3].clone() }
         if plan.order != "best" { validate_order(plan.order)? }
         return
     }
@@ -47,8 +47,8 @@ fn edit_instruction(mut plan: EditPlan, board: Board, original: Vec<str>, fields
         if fields.len() < 2 { fail Invalid { why: "expected rip NET ..." } }
         for i: u64 in 1..fields.len() {
             let name = fields[i]
-            if plan.clear.contains_key(name) { fail Invalid { why: "duplicate rip target $name" } }
-            plan.clear.insert(name, lookup(board, name)?)
+            if plan.clear.contains(name) { fail Invalid { why: "duplicate rip target $name" } }
+            plan.clear.insert(name.clone(), lookup(board, name)?)
         }
         return
     }
@@ -58,24 +58,24 @@ fn edit_instruction(mut plan: EditPlan, board: Board, original: Vec<str>, fields
     let ref = fields[1]
     let id = board.refs.get(ref) ?? 0u64
     if id == 0 { fail Invalid { why: "no placement for $ref" } }
-    let part = board.placements[id - 1]
+    let part = board.placements[id - 1].clone()
     if op == "expect" {
-        if plan.guards.contains_key(ref) { fail Invalid { why: "duplicate guard for $ref" } }
+        if plan.guards.contains(ref) { fail Invalid { why: "duplicate guard for $ref" } }
         if !guarded_part(fields, original[part.line - 1]) { fail Invalid { why: "stale placement for $ref" } }
-        plan.guards.insert(ref, part.line)
+        plan.guards.insert(ref.clone(), part.line)
     } else if op == "value" {
         if fields.len() != 3 { fail Invalid { why: "expected value REF VALUE" } }
-        if plan.values.contains_key(ref) { fail Invalid { why: "duplicate value for $ref" } }
+        if plan.values.contains(ref) { fail Invalid { why: "duplicate value for $ref" } }
         token(fields[2])?
-        plan.values.insert(ref, fields[2])
+        plan.values.insert(ref.clone(), fields[2].clone())
     } else {
         if fields.len() != 6 { fail Invalid { why: "expected move REF F|B X Y ANGLE" } }
-        if plan.moves.contains_key(ref) { fail Invalid { why: "duplicate move for $ref" } }
+        if plan.moves.contains(ref) { fail Invalid { why: "duplicate move for $ref" } }
         part.face = layer_id(fields[2])?
         part.anchor = point(fields, 3)?
         part.angle = quarter_turn(fields[5])?
         if !inside(board, part.anchor) { fail Invalid { why: "placement origin outside board" } }
-        plan.moves.insert(ref, part)
+        plan.moves.insert(ref.clone(), part)
     }
 }
 

@@ -1,6 +1,7 @@
 namespace etch
 
-copy struct Housing {
+@derive(Copy)
+struct Housing {
     present: bool = false,
     a: Point = Point { x: 0, y: 0 },
     b: Point = Point { x: 0, y: 0 },

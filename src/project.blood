@@ -74,7 +74,7 @@ fn project_file(board: Board) -> str {
 fn project_board_path(output: str, suffix: str) -> str fails { Invalid } {
     if output.len <= suffix.len { fail Invalid { why: "expected NAME$suffix" } }
     let base = output.len - suffix.len
-    if output[base..output.len] != suffix || output[base - 1] == 47 {
+    if output[base..output.len] != suffix || output.byte(base - 1) == 47 {
         fail Invalid { why: "expected NAME$suffix" }
     }
     "${output[0..base]}.kicad_pcb"

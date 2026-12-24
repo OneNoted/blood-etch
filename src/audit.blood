@@ -43,7 +43,7 @@ fn audit_result(name: str, audit: Audit) -> str fails { Findings } {
 }
 
 fn audit_set(board: Board, stem: str) -> str needs { std.sys.Fs } fails { Findings, Invalid } {
-    if stem.len == 0 || stem[stem.len - 1] == 47 {
+    if stem.len == 0 || stem.byte(stem.len - 1) == 47 {
         fail Invalid { why: "expected a file stem including the design basename" }
     }
     let audit = Audit {}

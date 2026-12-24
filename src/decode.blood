@@ -8,7 +8,6 @@ fn key_population(grid: Matrix) -> u64 {
     mask
 }
 
-@export("certain_keys")
 fn certain_keys(rows: u64, columns: u64, present: u64, low: u64, isolated: bool) -> u64 {
     if rows < 1 || rows > 6 || columns < 1 || columns > 6 { return INVALID_SCAN }
     if ((present | low) >> (rows * columns)) != 0 { return INVALID_SCAN }

@@ -37,7 +37,7 @@ fn read_route_item(tree: PcbTree, names: PcbNames, item: Expr, mut routes: Board
     let net = routes.signals.get(name) ?? routes.nets.len()
     if net == routes.nets.len() {
         if net >= 512 { fail Invalid { why: "more than 512 routed signals" } }
-        routes.signals.insert(name, net)
+        routes.signals.insert(name.clone(), net)
         routes.nets.push(name)
     }
     if item.head == "via" { add_copper(mut routes, imported_via(tree, item, net)?)?; return }

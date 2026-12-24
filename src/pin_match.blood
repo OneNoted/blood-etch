@@ -8,7 +8,7 @@ struct PinScan {
 fn match_electrical_pad(board: Board, tree: PcbTree, names: PcbNames, frame: PcbFrame,
                         pad: Expr, mut seen: PinScan) fails { Invalid } {
     let pin = "${frame.ref}.${pad.args[0].text}"
-    if seen.pins.contains_key(pin) { fail Invalid { why: "duplicate $pin" } }
+    if seen.pins.contains(pin) { fail Invalid { why: "duplicate $pin" } }
     let index = board.pins.get(pin) ?? fail Invalid { why: "unexpected terminal $pin" }
     let item = board.copper[index]
     let name = pcb_signal(tree, pad, names)?
@@ -32,7 +32,7 @@ fn match_mechanical_pad(tree: PcbTree, pad: Expr, mount: Mount, frame: PcbFrame)
 fn match_footprint(board: Board, tree: PcbTree, names: PcbNames, part: Expr, mut seen: PinScan) fails { Invalid } {
     let frame = pcb_frame(tree, part)?
     let ref = frame.ref
-    if seen.refs.contains_key(ref) { fail Invalid { why: "duplicate footprint $ref" } }
+    if seen.refs.contains(ref) { fail Invalid { why: "duplicate footprint $ref" } }
     let pads = children_named(tree, part, "pad")
     let mount = board.hardware.get(ref) ?? board.mounts.len()
     if mount < board.mounts.len() {
@@ -55,7 +55,7 @@ fn match_footprint(board: Board, tree: PcbTree, names: PcbNames, part: Expr, mut
             else { match_electrical_pad(board, tree, names, frame, pad, mut seen)? }
         } catch { Invalid { why } => fail Invalid { why: "$ref pad on line ${pad.line}: $why" } }
     }
-    seen.refs.insert(ref, part.line)
+    seen.refs.insert(ref.clone(), part.line)
 }
 
 fn match_pins(board: Board, tree: PcbTree, names: PcbNames) fails { Invalid } {
@@ -66,10 +66,10 @@ fn match_pins(board: Board, tree: PcbTree, names: PcbNames) fails { Invalid } {
             catch { Invalid { why } => fail Invalid { why: "KiCad footprint line ${part.line}: $why" } }
     }
     for c in board.copper {
-        if c.pin != "" && !seen.pins.contains_key(c.pin) { fail Invalid { why: "missing terminal ${c.pin}" } }
+        if c.pin != "" && !seen.pins.contains(c.pin) { fail Invalid { why: "missing terminal ${c.pin}" } }
     }
     for m in board.mounts {
-        if !seen.refs.contains_key(m.ref) { fail Invalid { why: "missing mounting hole ${m.ref}" } }
+        if !seen.refs.contains(m.ref) { fail Invalid { why: "missing mounting hole ${m.ref}" } }
     }
 }
 

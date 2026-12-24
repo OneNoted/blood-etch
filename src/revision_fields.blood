@@ -6,8 +6,8 @@ struct RevisionFields {
 }
 
 fn record_field(mut fields: RevisionFields, name: str, value: str) {
-    fields.names.push(name)
-    fields.values.insert(name, value)
+    fields.names.push(name.clone())
+    fields.values.insert(name.clone(), value.clone())
 }
 
 fn coordinate_text(p: Point) -> str {
@@ -19,8 +19,8 @@ fn limit_name(board: Board, budget: Limit) -> str {
     let b = board.nets[budget.second]
     if a == b { return "length $a" }
     for i: u64 in 0..a.len {
-        if i >= b.len || a[i] > b[i] { return "skew $b $a" }
-        if a[i] < b[i] { break }
+        if i >= b.len || a.byte(i) > b.byte(i) { return "skew $b $a" }
+        if a.byte(i) < b.byte(i) { break }
     }
     "skew $a $b"
 }

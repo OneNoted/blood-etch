@@ -1,6 +1,7 @@
 namespace etch
 
-copy struct Separation {
+@derive(Copy)
+struct Separation {
     a: u64,
     b: u64,
     line: u64
@@ -21,7 +22,7 @@ fn read_log(board: Board, fixture: Fixture, source: str) -> Observations fails {
     let count = fixture.features.len()
     let probes: Map<str, u64> = Map.new()
     for i: u64 in 0..count {
-        probes.insert(board.copper[fixture.features[i]].pin, i)
+        probes.insert(board.copper[fixture.features[i]].pin.clone(), i)
     }
     let log = Observations { groups: isolated_links(count) }
     let seen: Vec<u64> = []

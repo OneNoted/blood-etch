@@ -1,6 +1,7 @@
 namespace etch
 
-copy struct ScanSample {
+@derive(Copy)
+struct ScanSample {
     pressed: u64,
     observed: u64
 }
@@ -13,8 +14,8 @@ fn read_bits(grid: Matrix, text: str) -> u64 fails { Invalid } {
         let row = rows[i]
         if row.len != grid.columns { fail Invalid { why: "expected ${grid.columns} bits in each row" } }
         for j: u64 in 0..grid.columns {
-            if row[j] == 49 { bits = bits | cell_bit(grid, i + 1, j + 1) }
-            else if row[j] != 48 { fail Invalid { why: "scan results use only 1 (low) and 0 (high)" } }
+            if row.byte(j) == 49 { bits = bits | cell_bit(grid, i + 1, j + 1) }
+            else if row.byte(j) != 48 { fail Invalid { why: "scan results use only 1 (low) and 0 (high)" } }
         }
     }
     bits
@@ -41,7 +42,7 @@ fn read_samples(grid: Matrix, source: str) -> Vec<ScanSample> fails { Invalid } 
         if samples.len() == 512 { fail Invalid { why: "expected up to 512 samples" } }
         if fields.len() < 2 || fields[0] != "read" { fail Invalid { why: "scan line $n: expected read ROWS [KEY ...]" } }
         let keys: Vec<str> = []
-        for j: u64 in 2..fields.len() { keys.push(fields[j]) }
+        for j: u64 in 2..fields.len() { keys.push(fields[j].clone()) }
         try {
             let pressed = pressed_mask(grid, keys)?
             let observed = read_bits(grid, fields[1])?

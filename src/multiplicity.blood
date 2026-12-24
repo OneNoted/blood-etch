@@ -1,6 +1,7 @@
 namespace etch
 
-copy struct SubgraphCount {
+@derive(Copy)
+struct SubgraphCount {
     all: u64,
     connected: u64
 }

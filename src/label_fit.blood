@@ -1,6 +1,7 @@
 namespace etch
 
-copy struct LabelFit {
+@derive(Copy)
+struct LabelFit {
     center: Point,
     size: i64,
     box: Bounds

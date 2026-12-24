@@ -34,7 +34,7 @@ fn write_gerber(art: Artwork) -> str fails { Invalid } {
     text.push("G01*\n")
     let active = ""
     for mark in art.marks {
-        let code = art.tools[mark.tool].code
+        let code = art.tools[mark.tool].code.clone()
         if code != active { text.push("$code*\n"); active = code }
         let attrs = x2_attributes(mark)
         text.push(attrs)

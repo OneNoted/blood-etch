@@ -5,7 +5,8 @@ struct LockedSite {
     side: str
 }
 
-copy struct Exclusion {
+@derive(Copy)
+struct Exclusion {
     face: u8,
     at: Point,
     size: i64
@@ -44,8 +45,8 @@ fn jig_line(board: Board, mut jig: Jig, fields: Vec<str>) fails { Invalid } {
         if !common_face(face, jig.probe.face) || !common_face(face, board.copper[index].layers) {
             fail Invalid { why: "$pin unavailable on ${fields[2]}" }
         }
-        if jig.locks.contains_key(pin) { fail Invalid { why: "multiple contacts for $pin" } }
-        jig.locks.insert(pin, LockedSite { face, side })
+        if jig.locks.contains(pin) { fail Invalid { why: "multiple contacts for $pin" } }
+        jig.locks.insert(pin.clone(), LockedSite { face, side: side.clone() })
     } else if op == "exclude" {
         if jig.avoid.len() >= 64 { fail Invalid { why: "more than 64 circular exclusions" } }
         if fields.len() != 5 { fail Invalid { why: "expected exclude F|B X Y DIAMETER" } }

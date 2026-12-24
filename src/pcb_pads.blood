@@ -21,7 +21,7 @@ fn pcb_frame(tree: PcbTree, part: Expr) -> PcbFrame fails { Invalid } {
         pcb_args(field, 2, 2)?
         if field.args[0].text != "Reference" { continue }
         if ref != "" { fail Invalid { why: "duplicate Reference property" } }
-        ref = field.args[1].text
+        ref = field.args[1].text.clone()
         token(ref)?
     }
     if ref == "" { fail Invalid { why: "footprint has no Reference property" } }
@@ -81,7 +81,7 @@ fn check_surface_pad(tree: PcbTree, pad: Expr, item: Copper) fails { Invalid } {
     if angle == 90 || angle == 270 { size = Point { x: size.y, y: size.x } }
     if size.x != item.width || size.y != item.height { fail Invalid { why: "changed land dimensions" } }
     let side = face_name(item.layers)
-    let wanted = ["$side.Cu", "$side.Mask"]
+    let wanted: Vec<str> = ["$side.Cu", "$side.Mask"]
     if item.paste.enabled { wanted.push("$side.Paste") }
     pcb_layers_match(tree, pad, wanted)?
     let attr = optional_child(tree, pad, "solder_paste_margin")?

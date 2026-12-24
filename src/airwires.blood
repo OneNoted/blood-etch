@@ -1,6 +1,7 @@
 namespace etch
 
-copy struct Airwire {
+@derive(Copy)
+struct Airwire {
     first: u64 = 0,
     second: u64 = 0,
     distance_squared: i64 = 0,

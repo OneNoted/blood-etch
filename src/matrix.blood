@@ -26,7 +26,7 @@ fn matrix_pitch(field: str) -> i64 fails { Invalid } {
 fn matrix_key_name(label: str) fails { Invalid } {
     if label.len == 0 || label.len > 4 { fail Invalid { why: "key labels require 1 to 4 characters" } }
     for i: u64 in 0..label.len {
-        let c = label[i]
+        let c = label.byte(i)
         if (c >= 65 && c <= 90) || (c >= 48 && c <= 57) { continue }
         fail Invalid { why: "key labels require uppercase letters or digits" }
     }
@@ -38,7 +38,7 @@ fn matrix_line(mut grid: Matrix, fields: Vec<str>) fails { Invalid } {
             fail Invalid { why: "expected matrix NAME plain|isolated PITCH_X PITCH_Y" }
         }
         token(fields[1])?
-        grid.name = fields[1]
+        grid.name = fields[1].clone()
         grid.isolated = fields[2] == "isolated"
         grid.dx = matrix_pitch(fields[3])?
         grid.dy = matrix_pitch(fields[4])?
@@ -59,7 +59,7 @@ fn matrix_line(mut grid: Matrix, fields: Vec<str>) fails { Invalid } {
         for key in grid.keys {
             if key.label == label { fail Invalid { why: "duplicate key label $label" } }
         }
-        grid.keys.push(MatrixKey { row: grid.rows, column: i, tag: "${grid.rows}$i", label })
+        grid.keys.push(MatrixKey { row: grid.rows, column: i, tag: "${grid.rows}$i", label: label.clone() })
     }
     if grid.keys.len() == count { fail Invalid { why: "empty matrix row" } }
 }

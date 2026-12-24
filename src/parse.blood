@@ -1,13 +1,13 @@
 namespace etch
 
 fn drilled(mut board: Board, f: Vec<str>, line: u64) fails { Invalid } {
-    let kind = f[0]
+    let kind = f[0].clone()
     let pin = ""
     let i: u64 = 1
     if kind == "pad" {
         if f.len() != 7 { fail Invalid { why: "expected pad REF.PIN NET X Y DIAMETER DRILL" } }
         pin_name(f[1])?
-        pin = f[1]
+        pin = f[1].clone()
         i = 2
     } else if f.len() != 6 { fail Invalid { why: "expected via NET X Y DIAMETER DRILL" } }
     let net = lookup(board, f[i])?
@@ -39,7 +39,7 @@ fn board_line(mut board: Board, f: Vec<str>, line: u64) fails { Invalid } {
     if board.name == "" {
         if op != "board" || f.len() != 4 { fail Invalid { why: "start with board NAME WIDTH HEIGHT" } }
         token(f[1])?
-        board.name = f[1]
+        board.name = f[1].clone()
         board.line = line
         board.width = positive(f[2])?
         board.height = positive(f[3])?
@@ -60,10 +60,10 @@ fn board_line(mut board: Board, f: Vec<str>, line: u64) fails { Invalid } {
     } else if op == "net" {
         if f.len() != 2 { fail Invalid { why: "expected net NAME" } }
         token(f[1])?
-        if board.signals.contains_key(f[1]) { fail Invalid { why: "duplicate net ${f[1]}" } }
+        if board.signals.contains(f[1]) { fail Invalid { why: "duplicate net ${f[1]}" } }
         if board.nets.len() >= 512 { fail Invalid { why: "more than 512 nets" } }
-        board.signals.insert(f[1], board.nets.len())
-        board.nets.push(f[1])
+        board.signals.insert(f[1].clone(), board.nets.len())
+        board.nets.push(f[1].clone())
         board.membership.push(0)
     } else if op == "class" {
         read_class(mut board, f, line)?

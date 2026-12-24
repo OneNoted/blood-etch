@@ -8,8 +8,8 @@ fn viewed_point(board: Board, face: u8, at: Point) -> Point {
 fn registration_marks(board: Board, face: u8) -> str {
     let out = "<g id='alignment' stroke='#193039' stroke-width='100' fill='none'>\n"
     out.push("<rect width='${board.width}' height='${board.height}'/>\n")
-    for x in [0, board.width] {
-        for y in [0, board.height] {
+    for x in [0i64, board.width] {
+        for y in [0i64, board.height] {
             let dx: i64 = 1
             let dy: i64 = 1
             if x == 0 { dx = -1 }

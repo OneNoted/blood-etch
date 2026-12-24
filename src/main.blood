@@ -12,7 +12,7 @@ fn read_text(path: str) -> str needs { std.sys.Fs } fails { Invalid, std.sys.IoE
 }
 
 fn save_text(output: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
-    let bytes = std.text.to_bytes(text)
+    let bytes = std.bytes.of_str(text)
     save_bytes(output, bytes.view_of())?
 }
 
@@ -20,7 +20,7 @@ fn save_bytes(output: str, bytes: [u8]) needs { std.sys.Fs } fails { std.sys.IoE
     let fd = std.sys.Fs.open(output, .CreateNew)?
     defer { let _ = try std.sys.Fs.close(move fd) }
     std.sys.Fs.write_all(fd, bytes)?
-    std.sys.Fs.sync(fd)?
+    std.sys.Fs.sync(fd, .Ordered)?
 }
 
 fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid, std.sys.IoError } {
@@ -42,7 +42,7 @@ fn dispatch() -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid
     } catch { Invalid { why } => {
         if why == usage() { fail Invalid { why: hint } }
         fail Invalid { why }
-    } }
+    }, e => fail e }
 }
 
 fn execute(action: str, path: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Findings, Invalid, std.sys.IoError } {
@@ -188,9 +188,9 @@ fn execute(action: str, path: str) -> str needs { std.sys.Fs, std.sys.Env } fail
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.SystemFs, std.sys.SystemEnv, std.sys.SystemStdio } {
+    provide { std.sys.Host } {
         try {
-            std.sys.Stdio.println(dispatch()?)
+            std.sys.Stdio.write_out("${dispatch()?}\n")?
             0u8
         } catch {
             Findings { text } => { std.sys.Stdio.eprintln(text); 1u8 },

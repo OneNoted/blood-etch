@@ -21,7 +21,6 @@ fn packed_profile(raw: [i32]) -> Profile {
     }
 }
 
-@export("spacing")
 fn live_spacing(first: [i32], second: [i32], gap: i32) -> i32 {
     if !bounded_profile(first) || !bounded_profile(second) || gap < 0 || gap > 500000 { return -1 }
     let a = packed_profile(first)

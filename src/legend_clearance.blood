@@ -29,7 +29,7 @@ fn screen_geometry(board: Board, mut report: Report) -> Screen {
     }
     for i: u64 in 0..board.copper.len() {
         if board.copper[i].kind == "pad" {
-            model.shapes.copper.push(board.copper[i])
+            model.shapes.copper.push(board.copper[i].clone())
             model.indices.push(i)
         }
     }
@@ -62,7 +62,7 @@ fn check_screen(board: Board, mut report: Report) fails { Invalid } {
         let b = screen.shapes.copper[second]
         if pair.distance16 >= required16(a, b, gap) { continue }
         let key = "$i/${b.kind}/$j"
-        if seen.contains_key(key) { continue }
+        if seen.contains(key) { continue }
         seen.insert(key, 1)
         if b.kind == "pad" {
             raise_issue(mut report, Issue {

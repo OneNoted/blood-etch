@@ -22,7 +22,7 @@ fn validate_order(order: str) fails { Invalid } {
 fn sort_wires(wires: Vec<Airwire>, order: str) -> Vec<Airwire> fails { Invalid } {
     validate_order(order)?
     if wires.len() > 128 { fail Invalid { why: "batch exceeds 128 airwires" } }
-    if order == "nets" { return wires }
+    if order == "nets" { return wires.clone() }
     let ordered: Vec<Airwire> = []
     if order == "reverse" {
         for i: u64 in 0..wires.len() { ordered.push(wires[wires.len() - 1 - i]) }
@@ -57,10 +57,10 @@ fn batch_step(mut plan: BatchPlan, board: Board, links: Links, wire: Airwire, wi
         plan.skipped += 1
         return
     }
-    let start = board.copper[wire.first].pin
-    let end = board.copper[wire.second].pin
+    let start = board.copper[wire.first].pin.clone()
+    let end = board.copper[wire.second].pin.clone()
     let minimum = net_class(board, board.copper[wire.first].net).track
-    let request = Request { layer: 3u8, width: larger(minimum, width), pitch, start, end }
+    let request = Request { layer: 3u8, width: larger(minimum, width), pitch, start: start.clone(), end: end.clone() }
     let result = try { solve_pair(board, links, request)? } catch {
         Invalid { why } => fail Invalid { why: "routing $start to $end after ${plan.routed} paths: $why" }
     }
@@ -79,7 +79,7 @@ fn weave(source: str, width: i64, pitch: i64, order: str) -> BatchPlan fails { I
     let links = valid_links(board)?
     let wires = sort_wires(airwires(board)?, order)?
     if wires.len() == 0 { fail Invalid { why: "no unconnected pin pairs" } }
-    let plan = BatchPlan { source, order }
+    let plan = BatchPlan { source: source.clone(), order: order.clone() }
     for wire in wires {
         let before = plan.routed
         batch_step(mut plan, board, links, wire, width, pitch)?

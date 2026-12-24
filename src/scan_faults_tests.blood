@@ -8,7 +8,7 @@ fn injected(mode: str, kind: str, target: str, keys: Vec<str>) -> str {
 }
 
 test "reversed diodes open the forward path but can still produce a false read" {
-    let chord = ["UP", "LT", "DN"]
+    let chord: Vec<str> = ["UP", "LT", "DN"]
     let reverse = injected("isolated", "reverse", "LT", chord)
     assert reverse.contains("hole R1 C2") && reverse.contains("miss LT")
     let bypass = injected("isolated", "bypass", "LT", chord)
@@ -18,7 +18,7 @@ test "reversed diodes open the forward path but can still produce a false read" 
 }
 
 test "floating header pins remove their own readings but keep internal returns" {
-    let keys = ["UP", "LT", "RT"]
+    let keys: Vec<str> = ["UP", "LT", "RT"]
     let row = injected("plain", "row", "R2", keys)
     assert row.contains("R2\t000") && row.contains("ghost GO")
     let col = injected("plain", "column", "C1", keys)

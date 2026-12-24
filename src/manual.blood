@@ -14,7 +14,7 @@ struct Topic {
 }
 
 fn hint(name: str, syntax: str, summary: str) -> Hint {
-    Hint { name, syntax, summary }
+    Hint { name: name.clone(), syntax: syntax.clone(), summary: summary.clone() }
 }
 
 fn manual() -> Vec<Topic> {

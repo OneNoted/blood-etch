@@ -9,8 +9,8 @@ test "help index includes every action exactly once with topic and syntax" {
         assert topic.demo.contains("mise run") && topic.commands.len() > 0
         for c in topic.commands {
             assert c.summary.len > 0 && c.syntax.len > 0 && index.contains(c.name)
-            assert !names.contains_key(c.name)
-            names.insert(c.name, topic.name)
+            assert !names.contains(c.name)
+            names.insert(c.name.clone(), topic.name.clone())
         }
     }
     assert names.len() >= 60

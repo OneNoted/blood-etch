@@ -13,7 +13,8 @@ struct Tiles {
     assignments: u64 = 0
 }
 
-copy struct Effort {
+@derive(Copy)
+struct Effort {
     probes: u64 = 0,
     exact: u64 = 0,
     expanded: u64 = 0

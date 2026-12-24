@@ -1,6 +1,7 @@
 namespace etch
 
-copy struct Span {
+@derive(Copy)
+struct Span {
     start: i64,
     stop: i64,
     low: i64,
@@ -9,14 +10,15 @@ copy struct Span {
     layers: u8
 }
 
-copy struct Neighbor {
+@derive(Copy)
+struct Neighbor {
     first: u64,
     second: u64,
     distance16: i64
 }
 
 fn sort_spans(spans: Vec<Span>) -> Vec<Span> {
-    let source = spans
+    let source = spans.clone()
     let size = source.len()
     let width: u64 = 1
     while width < size {
@@ -43,7 +45,7 @@ fn sort_spans(spans: Vec<Span>) -> Vec<Span> {
         source = merged
         width *= 2
     }
-    source
+    source.clone()
 }
 
 fn sweep_axis(board: Board) -> Vec<Span> {

@@ -22,7 +22,6 @@ fn unwind_scan_route(parents: u64, start: u64, finish: u64) -> u64 {
     (path << 4u64) | (start + 1)
 }
 
-@export("scan_path")
 fn scan_path(rows: u64, columns: u64, forward: u64, reverse: u64, row: u64, column: u64) -> u64 {
     if rows < 1 || rows > 6 || columns < 1 || columns > 6 { return 0 }
     if ((forward | reverse) >> (rows * columns)) != 0 { return 0 }

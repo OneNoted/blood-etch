@@ -1,12 +1,14 @@
 namespace etch
 
-copy struct Anchor {
+@derive(Copy)
+struct Anchor {
     at: Point,
     net: u64,
     layers: u8
 }
 
-copy struct RunSpec {
+@derive(Copy)
+struct RunSpec {
     net: u64,
     layer: u8,
     width: i64,
@@ -31,24 +33,24 @@ fn declare_anchor(mut board: Board, f: Vec<str>, line: u64) fails { Invalid } {
     if !plated && f.len() != 6 { fail Invalid { why: "expected node NAME NET F|B X Y" } }
     let name = f[1]
     token(name)?
-    if board.nodes.contains_key(name) { fail Invalid { why: "duplicate route node $name" } }
+    if board.nodes.contains(name) { fail Invalid { why: "duplicate route node $name" } }
     if board.nodes.len() >= 2048 { fail Invalid { why: "more than 2048 route nodes" } }
     let net = lookup(board, f[2])?
     let anchor = Anchor { at: Point { x: 0, y: 0 }, net, layers: 3u8 }
     if plated {
         anchor.at = point(f, 3)?
-        let via = ["via", f[2], f[3], f[4], f[5], f[6]]
+        let via: Vec<str> = ["via", f[2].clone(), f[3].clone(), f[4].clone(), f[5].clone(), f[6].clone()]
         drilled(mut board, via, line)?
     } else {
         anchor.layers = layer_id(f[3])?
         anchor.at = point(f, 4)?
         if !inside(board, anchor.at) { fail Invalid { why: "node outside board" } }
     }
-    board.nodes.insert(name, anchor)
+    board.nodes.insert(name.clone(), anchor)
 }
 
 fn route_anchor(board: Board, name: str) -> Anchor fails { Invalid } {
-    if name.len > 0 && name[0] == 64 {
+    if name.len > 0 && name.byte(0) == 64 {
         let key = name[1..name.len]
         return board.nodes.get(key) ?? fail Invalid { why: "unknown route node $name" }
     }

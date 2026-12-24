@@ -2,7 +2,8 @@ namespace etch
 
 struct Invalid { why: str }
 
-copy struct Point {
+@derive(Copy)
+struct Point {
     x: i64,
     y: i64
 }
@@ -13,7 +14,7 @@ fn microns(text: str) -> i64 fails { Invalid } {
     let scale: i64 = 0
     let fraction: i64 = 0
     for i: u64 in 0..text.len {
-        let c = text[i]
+        let c = text.byte(i)
         if c == 46 && scale == 0 && i != 0 && i + 1 != text.len {
             scale = 1000
             continue

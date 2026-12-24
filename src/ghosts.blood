@@ -19,7 +19,7 @@ fn pivot_chords(grid: Matrix, pivot: MatrixKey, first: bool) -> Vec<Chord> {
             let end = cell_bit(grid, b.row, b.column)
             chords.push(Chord {
                 pressed: center | start | end, sequence: "${a.label} ${pivot.label} ${b.label}",
-                pivot: pivot.label, row: a.row, column: b.column
+                pivot: pivot.label.clone(), row: a.row, column: b.column
             })
             if first { return chords }
         }

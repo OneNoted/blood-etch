@@ -5,7 +5,7 @@ fn plot_location(p: Point) -> Nano {
 }
 
 fn plot_aperture(film: Film, c: Copper) -> Aperture {
-    let item = c
+    let item = c.clone()
     let form = "C"
     if film.kind == "paste" { item = paste_land(c) }
     if item.shape == "rect" { form = "R" }
@@ -41,13 +41,13 @@ fn plotted_mark(film: Film, item: Copper, signal: str, tool: u64) -> Mark {
     if item.kind == "track" { kind = "draw" }
     if film.kind == "drill" { kind = "hit" }
     let net = ""
-    if film.kind == "copper" { net = signal }
+    if film.kind == "copper" { net = signal.clone() }
     let component = ""
     let pin = ""
     if item.pin != "" && film.kind != "drill" {
         let name = item.pin.split(".")
-        component = name[0]
-        if film.kind == "copper" { pin = name[1] }
+        component = name[0].clone()
+        if film.kind == "copper" { pin = name[1].clone() }
     }
     Mark {
         kind, start: plot_location(item.a), stop: plot_location(item.b), tool,
@@ -66,7 +66,7 @@ fn plot_profile(board: Board, mut art: Artwork) fails { Invalid } {
 }
 
 fn projection(board: Board, film: Film) -> Artwork fails { Invalid } {
-    let art = Artwork { format: "Gerber", purpose: film.purpose, polarity: film.polarity }
+    let art = Artwork { format: "Gerber", purpose: film.purpose.clone(), polarity: film.polarity.clone() }
     if film.kind == "legend" { plot_legend(board, film, mut art)?; return art }
     if film.kind == "profile" { plot_profile(board, mut art)?; return art }
     if film.kind == "drill" { art.format = "Excellon" }

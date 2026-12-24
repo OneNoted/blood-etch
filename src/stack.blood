@@ -37,7 +37,7 @@ fn production_stack(board: Board) -> Vec<Film> {
 
 fn film_by_name(name: str) -> Film fails { Invalid } {
     for film in extended_stack(true) {
-        if film.name == name { return film }
+        if film.name == name { return film.clone() }
     }
     fail Invalid { why: "expected F.Cu, B.Cu, F.Mask, B.Mask, F.Paste, B.Paste, F.SilkS, B.SilkS, Edge.Cuts or drill" }
 }

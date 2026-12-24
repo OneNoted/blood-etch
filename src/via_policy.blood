@@ -1,6 +1,7 @@
 namespace etch
 
-copy struct ViaPolicy {
+@derive(Copy)
+struct ViaPolicy {
     width: i64 = 800,
     hole: i64 = 400,
     penalty: i64 = 8000,
@@ -29,11 +30,11 @@ fn router_line(mut board: Board, f: Vec<str>) fails { Invalid } {
         return
     }
     for i: u64 in 0..board.classes.len() {
-        let profile = board.classes[i]
+        let profile = board.classes[i].clone()
         if profile.name != f[1] { continue }
         if profile.vias.configured { fail Invalid { why: "define router for ${f[1]} only once" } }
         profile.vias = policy
-        board.classes[i] = profile
+        board.classes[i] = move profile
         return
     }
     fail Invalid { why: "unknown router class ${f[1]}" }

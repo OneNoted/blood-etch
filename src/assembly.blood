@@ -30,7 +30,7 @@ fn check_assembly(board: Board, mut report: Report) {
                 features: [other.pads[0].feature, first]
             })
         }
-        active.push(part)
+        active.push(part.clone())
         yards.push(bounds)
     }
 }

@@ -33,12 +33,12 @@ fn component(board: Board, ref: str, pad: Copper) -> Component {
     let n = board.refs.get(ref) ?? 0u64
     if n == 0 {
         let name = "Inline_$ref"
-        return Component { ref, origin: pad.a, pattern: name, value: name, extent: envelope(pad) }
+        return Component { ref: ref.clone(), origin: pad.a, pattern: name.clone(), value: name, extent: envelope(pad) }
     }
     let part = board.placements[n - 1]
     let pattern = board.patterns.get(part.pattern) ?? Pattern {}
     Component {
-        ref, origin: part.anchor, face: part.face, angle: part.angle, pattern: part.pattern,
+        ref: ref.clone(), origin: part.anchor, face: part.face, angle: part.angle, pattern: part.pattern,
         housing: fitted_body(part, pattern), value: part.value, extent: envelope(pad)
     }
 }
@@ -55,17 +55,17 @@ fn components(board: Board) -> Vec<Component> {
         let c = board.copper[i]
         if c.pin == "" { continue }
         let name = c.pin.split(".")
-        let ref = name[0]
+        let ref = name[0].clone()
         let index = positions.get(ref) ?? parts.len()
         if index == parts.len() {
-            positions.insert(ref, index)
+            positions.insert(ref.clone(), index)
             parts.push(component(board, ref, c))
         }
         let local = relative(c.a, parts[index].origin)
-        parts[index].pads.push(Terminal { number: name[1], feature: i, local })
+        parts[index].pads.push(Terminal { number: name[1].clone(), feature: i, local })
         parts[index].extent = union_bounds(parts[index].extent, envelope(c))
     }
-    parts
+    parts.clone()
 }
 
 fn pin_table(board: Board) -> str {

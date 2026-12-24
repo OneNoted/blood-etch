@@ -21,19 +21,19 @@ fn pcb_names(tree: PcbTree) -> PcbNames fails { Invalid } {
         if id == "0" {
             if value != "" { fail Invalid { why: "reserved net 0 must be empty" } }
         } else { token(value)? }
-        if unique.contains_key(value) || names.nets.contains_key(id) {
+        if unique.contains(value) || names.nets.contains(id) {
             fail Invalid { why: "line ${n.line}: duplicate net name or id" }
         }
-        unique.insert(value, i)
-        names.nets.insert(id, value)
+        unique.insert(value.clone(), i)
+        names.nets.insert(id.clone(), value.clone())
     }
-    names
+    names.clone()
 }
 
 fn pcb_signal(tree: PcbTree, parent: Expr, names: PcbNames) -> str fails { Invalid } {
     let node = pcb_child(tree, parent, "net")?
     pcb_args(node, 1, 2)?
-    let name = node.args[0].text
+    let name = node.args[0].text.clone()
     if node.args[0].quoted {
         pcb_args(node, 1, 1)?
     } else {
@@ -44,7 +44,7 @@ fn pcb_signal(tree: PcbTree, parent: Expr, names: PcbNames) -> str fails { Inval
         }
     }
     token(name)?
-    name
+    name.clone()
 }
 
 fn pcb_microns(field: str) -> i64 fails { Invalid } {

@@ -30,7 +30,7 @@ fn recover_steps(space: Space, queue: Frontier, destination: u64) -> Vec<Copper>
     let index = reverse.len()
     while index > 0 {
         index -= 1
-        steps.push(reverse[index])
+        steps.push(reverse[index].clone())
     }
     steps
 }
@@ -48,7 +48,7 @@ fn search_path(board: Board, start: Anchor, end: Anchor, run: RunSpec, pitch: i6
     let vias = via_choice(board, profile)
     if run.layer == 3 { width = larger(width, vias.width) }
     let tiles = obstacle_tiles(board, grid, width, run.net)?
-    let space = Space { grid, tiles, run, destination: end, vias }
+    let space = Space { grid: grid.clone(), tiles, run, destination: end, vias }
     let queue = initial_frontier(space, start)
     let effort = Effort {}
     while queue.queued > 0 {

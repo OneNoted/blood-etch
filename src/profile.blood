@@ -1,6 +1,7 @@
 namespace etch
 
-copy struct Profile {
+@derive(Copy)
+struct Profile {
     a: Point,
     b: Point,
     width: i64,

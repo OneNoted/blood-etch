@@ -1,6 +1,7 @@
 namespace etch
 
-copy struct Comparison {
+@derive(Copy)
+struct Comparison {
     left: u64,
     right: u64,
     join: bool

@@ -50,7 +50,8 @@ fn glyph_path(c: str) -> str fails { Invalid } {
     fail Invalid { why: "unsupported legend character $c" }
 }
 
-copy struct Typeset {
+@derive(Copy)
+struct Typeset {
     center: Point,
     face: u8,
     angle: i64,
@@ -58,8 +59,8 @@ copy struct Typeset {
 }
 
 fn glyph_point(label: Typeset, origin: i64, data: str, i: u64) -> Point {
-    let x = origin + data[i].to_i64() - 48
-    let y = data[i + 1].to_i64() - 51
+    let x = origin + data.byte(i).to_i64() - 48
+    let y = data.byte(i + 1).to_i64() - 51
     let delta = rotate(Point { x: x * label.step, y: y * label.step }, label.angle)
     if label.face == 2 { delta.x = 0 - delta.x }
     Point { x: label.center.x + delta.x, y: label.center.y + delta.y }
@@ -70,7 +71,7 @@ fn letter_strokes(label: Typeset, text: str) -> Vec<Axis> fails { Invalid } {
     let origin = 1 - text.len.to_i64() * 3
     let strokes: Vec<Axis> = []
     for i: u64 in 0..text.len {
-        if text[i] > 126 { fail Invalid { why: "legend requires ASCII" } }
+        if text.byte(i) > 126 { fail Invalid { why: "legend requires ASCII" } }
         let path = glyph_path(text[i..i+1])?
         for strip in path.split(".") {
             if strip.len < 4 { continue }

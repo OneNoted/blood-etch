@@ -1,8 +1,8 @@
 namespace etch
 
 fn package_example(actual: str, length: u64) -> str {
-    let a = std.text.to_bytes("12345")
-    let b = std.text.to_bytes(actual)
+    let a = std.bytes.of_str("12345")
+    let b = std.bytes.of_str(actual)
     try { compare_package([], a.view_of(), b.view_of(), length)?; "match" } catch { Findings { text } => text }
 }
 
@@ -15,7 +15,7 @@ test "compare exact bytes and lengths without parsing any member paths" {
 
 test "local header, member and directory offsets are zero-based" {
     let one = PlotFile { name: "x", layer: "F.Cu", text: "abc", crc: 0, objects: 0 }
-    let files = [one, one]
+    let files: Vec<PlotFile> = [one.clone(), one]
     assert package_location(files, 30) == "header for x"
     assert package_location(files, 31) == "x byte 0"
     assert package_location(files, 34) == "header for x"

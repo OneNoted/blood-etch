@@ -1,22 +1,19 @@
-[tools]
-rust = "1.96.1"
-python = "3.14.7"
-node = "26.13.1"
-
-[tools."cargo:AfkaraLP/transfusion"]
-version = "rev:543fb88ec255ab785ac9098b5693c81f5394a580"
-locked = true
-install_env = { TRANSFUSION_RUNTIME = "0", CARGO_BUILD_JOBS = "2", CARGO_NET_GIT_FETCH_WITH_CLI = "true" }
-
 [tasks.check]
-run = "transfusion check"
+run = "blood check"
 
 [tasks.test]
 depends = ["check"]
-run = "transfusion test"
+run = "blood test"
+
+[tasks.lint]
+run = "blood lint"
+
+[tasks.build]
+run = ["mkdir -p build", "blood build -o build/etch"]
 
 [tasks.run]
-run = "transfusion run --"
+depends = ["build"]
+run = "build/etch"
 
 [tasks.oracle]
 run = ["python3 tools/oracle.py", "python3 tools/land_geometry.py"]
@@ -64,7 +61,7 @@ run = "python3 tools/classes.py"
 run = "python3 tools/revisions.py"
 
 [tasks.kernel]
-run = ["mkdir -p build","transfusion build etch.main --target wasm32-unknown-unknown -o build/placement.wasm"]
+run = ["mkdir -p build", "blood build --target wasm32-unknown-unknown --emit cdylib -o build/placement.wasm"]
 
 [tasks.live]
 depends = ["kernel"]
@@ -75,8 +72,8 @@ depends = ["kernel"]
 run = "node tools/planning.mjs"
 
 [tasks.studio]
-depends = ["kernel"]
-run = "transfusion run -- studio"
+depends = ["build", "kernel"]
+run = "build/etch studio"
 
 [tasks.studio-test]
 depends = ["kernel"]
@@ -99,16 +96,16 @@ depends = ["kernel"]
 run = "node tools/scans.mjs"
 
 [tasks.lab]
-depends = ["kernel"]
-run = "transfusion run -- lab"
+depends = ["build", "kernel"]
+run = "build/etch lab"
 
 [tasks.lab-test]
 depends = ["kernel"]
 run = "node tools/lab.mjs"
 
 [tasks.decoder]
-depends = ["kernel"]
-run = "transfusion run -- decoder"
+depends = ["build", "kernel"]
+run = "build/etch decoder"
 
 [tasks.decoder-test]
 depends = ["kernel"]

@@ -29,15 +29,15 @@ fn placed_point(part: Placement, offset: Point) -> Point {
 fn place_part(mut board: Board, f: Vec<str>, line: u64) fails { Invalid } {
     if f.len() < 9 { fail Invalid { why: "expected place REF FOOTPRINT VALUE F|B X Y ANGLE NET ..." } }
     if board.placements.len() >= 512 { fail Invalid { why: "more than 512 placements" } }
-    let ref = f[1]
+    let ref = f[1].clone()
     token(ref)?
     token(f[3])?
-    if board.refs.contains_key(ref) || board.hardware.contains_key(ref) { fail Invalid { why: "reference $ref already in use" } }
+    if board.refs.contains(ref) || board.hardware.contains(ref) { fail Invalid { why: "reference $ref already in use" } }
     let pattern = board.patterns.get(f[2]) ?? fail Invalid { why: "unknown footprint ${f[2]}" }
     let count = pattern.terminals.len()
     if f.len() != 8 + count { fail Invalid { why: "${f[2]} needs $count net assignments" } }
     let part = Placement {
-        ref, pattern: f[2], value: f[3], face: layer_id(f[4])?,
+        ref: ref.clone(), pattern: f[2].clone(), value: f[3].clone(), face: layer_id(f[4])?,
         anchor: point(f, 5)?, angle: quarter_turn(f[7])?, line
     }
     if !inside(board, part.anchor) { fail Invalid { why: "placement origin outside board" } }

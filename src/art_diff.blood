@@ -51,7 +51,7 @@ fn mark_counts(art: Artwork) -> Map<str, u64> {
 fn consume_mark(mut counts: Map<str, u64>, key: str) -> bool {
     let count = counts.get(key) ?? 0u64
     if count == 0 { return false }
-    counts.insert(key, count - 1)
+    counts.insert(key.clone(), count - 1)
     true
 }
 

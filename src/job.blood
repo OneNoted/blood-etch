@@ -24,7 +24,7 @@ fn crc_table() -> Vec<u64> {
 fn zip_check(text: str, table: Vec<u64>) -> u64 {
     let crc = 0xffffffffu64
     for i: u64 in 0..text.len {
-        let index = (crc ^ text[i].to_u64()) & 255u64
+        let index = (crc ^ text.byte(i).to_u64()) & 255u64
         crc = (crc >> 8u64) ^ table[index]
     }
     crc ^ 0xffffffffu64
@@ -55,7 +55,7 @@ fn production_files(board: Board, schedule: Schedule) -> Vec<PlotFile> fails { I
         let text = checked_plot(expected)?
         let name = "pcb-${board.name}${film.suffix}"
         files.push(PlotFile {
-            name, layer: film.name, text, crc: zip_check(text, table), objects: expected.marks.len()
+            name, layer: film.name.clone(), text, crc: zip_check(text, table), objects: expected.marks.len()
         })
     }
     files

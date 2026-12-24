@@ -1,6 +1,7 @@
 namespace etch
 
-copy struct Limit {
+@derive(Copy)
+struct Limit {
     first: u64,
     second: u64,
     maximum: i64,

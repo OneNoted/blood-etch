@@ -13,8 +13,8 @@ fn studio_data(data: str, kernel: [u8]) -> str fails { Invalid } {
     }
     let text = "{\"model\":$data,\"kernel\":\""
     for byte in kernel {
-        text.push_char(hex_digit(byte / 16))
-        text.push_char(hex_digit(byte % 16))
+        text.push_char(std.text.Char(hex_digit(byte / 16)))
+        text.push_char(std.text.Char(hex_digit(byte % 16)))
     }
     text.push("\"}")
     text

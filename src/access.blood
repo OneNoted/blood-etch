@@ -1,6 +1,7 @@
 namespace etch
 
-copy struct Probe {
+@derive(Copy)
+struct Probe {
     face: u8,
     tip: i64,
     tolerance: i64
@@ -17,7 +18,8 @@ struct Access {
     reason: str = ""
 }
 
-copy struct Bore {
+@derive(Copy)
+struct Bore {
     center: Point,
     size: i64
 }
@@ -95,9 +97,9 @@ fn probe_access(board: Board, probe: Probe) -> Vec<Access> fails { Invalid } {
             if scans > 1000000 { fail Invalid { why: "probe plan exceeds one million bore comparisons" } }
             let clear: Vec<Site> = []
             for site in result.sites {
-                if off_drills(site.at, probe.tip + 2 * probe.tolerance, bores) { clear.push(site) }
+                if off_drills(site.at, probe.tip + 2 * probe.tolerance, bores) { clear.push(site.clone()) }
             }
-            result.sites = clear
+            result.sites = clear.clone()
             if clear.len() == 0 { result.reason = "blocked by drills" }
         }
         list.push(result)

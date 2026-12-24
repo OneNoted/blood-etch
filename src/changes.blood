@@ -19,7 +19,7 @@ fn changed_fields(a: RevisionFields, b: RevisionFields) -> FieldChanges {
         record_change(mut result, name, before, after)
     }
     for name in b.names {
-        if !a.values.contains_key(name) {
+        if !a.values.contains(name) {
             let after = b.values.get(name) ?? ""
             record_change(mut result, name, "-", after)
         }

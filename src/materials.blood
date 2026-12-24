@@ -15,10 +15,10 @@ fn procurement(parts: Vec<Component>) -> Vec<Batch> {
         let key = "${part.pattern}.${part.value}"
         let row = index.get(key) ?? batches.len()
         if row == batches.len() {
-            index.insert(key, row)
-            batches.push(Batch { pattern: part.pattern, value: part.value })
+            index.insert(key.clone(), row)
+            batches.push(Batch { pattern: part.pattern.clone(), value: part.value.clone() })
         }
-        batches[row].refs.push(part.ref)
+        batches[row].refs.push(part.ref.clone())
         if part.face == 1 { batches[row].front += 1 }
         else { batches[row].back += 1 }
     }

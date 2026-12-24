@@ -33,7 +33,6 @@ fn update_stability(mut state: [u64], cells: u64, tick: u64, duration: u64, requ
     state[5] = uncertain
 }
 
-@export("filter_frame")
 fn filter_frame(mut state: [u64], rows: u64, columns: u64, present: u64, isolated: bool,
     settle: u64, max_gap: u64, tick: u64, low: u64) -> i32 {
     if state.len != 48 || rows < 1 || rows > 6 || columns < 1 || columns > 6 { return -1 }

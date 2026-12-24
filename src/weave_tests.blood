@@ -30,7 +30,7 @@ test "incidental contact with a third island skips an unnecessary link" {
     let ok = try {
         let board = parse_board(source)?
         let initial = airwires(board)?
-        let plan = BatchPlan { source }
+        let plan = BatchPlan { source: source.clone() }
         let links = valid_links(board)?
         let request = signal_pair("A.1", "B.1")
         let path = solve_pair(board, links, request)?
@@ -52,7 +52,7 @@ test "a solved layout must pass all checks including length budgets" {
 }
 
 test "processing order is stable for ties and reverses only when requested" {
-    let wires = [Airwire { first: 1, distance_squared: 25 }, Airwire { first: 2, distance_squared: 36 },
+    let wires: Vec<Airwire> = [Airwire { first: 1, distance_squared: 25 }, Airwire { first: 2, distance_squared: 36 },
                  Airwire { first: 3, distance_squared: 25 }]
     let ok = try {
         let ascending = sort_wires(wires, "short")?

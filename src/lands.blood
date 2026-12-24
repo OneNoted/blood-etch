@@ -8,8 +8,8 @@ fn land_spec(f: Vec<str>) -> PinSpec fails { Invalid } {
     let size = positive(f[4])?
     let height = positive(f[5])?
     PinSpec {
-        number: f[1], offset: offset_point(f, 2)?, size, height,
-        paste: paste_option(f, size, height)?, shape, drill: 0
+        number: f[1].clone(), offset: offset_point(f, 2)?, size, height,
+        paste: paste_option(f, size, height)?, shape: shape.clone(), drill: 0
     }
 }
 
@@ -28,7 +28,7 @@ fn placed_pad(part: Placement, spec: PinSpec, net: u64) -> Copper {
     }
     Copper {
         kind: "pad", pin, net, layers, a, b: a, width, height,
-        shape: spec.shape, paste: spec.paste, hole: spec.drill, line: part.line
+        shape: spec.shape.clone(), paste: spec.paste, hole: spec.drill, line: part.line
     }
 }
 

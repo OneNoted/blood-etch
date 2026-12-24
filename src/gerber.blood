@@ -38,11 +38,11 @@ fn plot_point(plot: Plotter, fields: str) -> Nano fails { Invalid } {
     let y = false
     if fields.starts_with("X") {
         i = 1
-        while i < fields.len && fields[i] != 89 { i += 1 }
+        while i < fields.len && fields.byte(i) != 89 { i += 1 }
         p.x = coordinate_nm(fields[1..i], plot.decimals)?
         x = true
     }
-    if i < fields.len && fields[i] == 89 {
+    if i < fields.len && fields.byte(i) == 89 {
         p.y = coordinate_nm(fields[i + 1..fields.len], plot.decimals)?
         y = true
     }
@@ -66,16 +66,16 @@ fn operation(mut plot: Plotter, command: str, line: u64) fails { Invalid } {
             kind = "draw"
             start = plot.point
         } else if op != "D03" { fail Invalid { why: "unsupported plot operation" } }
-        let component = plot.attrs.component
+        let component = plot.attrs.component.clone()
         if plot.attrs.pin_ref != "" {
             if component != "" && component != plot.attrs.pin_ref {
                 fail Invalid { why: "component and pin attributes disagree" }
             }
-            component = plot.attrs.pin_ref
+            component = plot.attrs.pin_ref.clone()
         }
         let mark = Mark {
-            kind, start, stop, tool: index, line, net: plot.attrs.net,
-            component, pin: plot.attrs.pin
+            kind, start, stop, tool: index, line, net: plot.attrs.net.clone(),
+            component, pin: plot.attrs.pin.clone()
         }
         add_mark(mut plot.art, mark)?
     }
@@ -106,23 +106,23 @@ fn gerber(text: str) -> Artwork fails { Invalid } {
     let line: u64 = 1
     let count: u64 = 0
     while i < text.len {
-        let c = text[i]
+        let c = text.byte(i)
         if c == 10 { line += 1; i += 1; continue }
         if c == 13 || c == 32 || c == 9 { i += 1; continue }
         let parameter = c == 37
         if parameter { i += 1 }
         let start = i
-        while i < text.len && text[i] != 42 {
-            if text[i] < 32 || text[i] > 126 || text[i] == 37 || i - start >= 4096 {
+        while i < text.len && text.byte(i) != 42 {
+            if text.byte(i) < 32 || text.byte(i) > 126 || text.byte(i) == 37 || i - start >= 4096 {
                 fail Invalid { why: "line $line: invalid character or overlong command" }
             }
             i += 1
         }
         if i == text.len || start == i { fail Invalid { why: "line $line: missing command or terminator" } }
-        let command = text[start..i]
+        let command = text[start..i].clone()
         i += 1
         if parameter {
-            if i == text.len || text[i] != 37 { fail Invalid { why: "line $line: expected closing percent" } }
+            if i == text.len || text.byte(i) != 37 { fail Invalid { why: "line $line: expected closing percent" } }
             i += 1
         }
         count += 1

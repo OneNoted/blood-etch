@@ -19,7 +19,8 @@ fn inspect_contacts(board: Board, links: Links, mut report: Report) {
     }
 }
 
-copy struct Circuit {
+@derive(Copy)
+struct Circuit {
     terminals: u64 = 0,
     parts: u64 = 0,
     first: u64 = 0

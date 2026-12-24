@@ -16,9 +16,10 @@ fn parse_label(fields: Vec<str>, line: u64) -> Legend fails { Invalid } {
     }
     let width = positive(fields[6])?
     if width > label.step { fail Invalid { why: "letter stroke exceeds grid step" } }
-    let text = fields[7]
+    let text = fields[7].clone()
     for i: u64 in 8..fields.len() { text.push(" ${fields[i]}") }
-    Legend { line, layer: label.face, width, text, strokes: letter_strokes(label, text)? }
+    let strokes = letter_strokes(label, text)?
+    Legend { line, layer: label.face, width, text, strokes }
 }
 
 fn parse_silk(fields: Vec<str>, line: u64) -> Legend fails { Invalid } {

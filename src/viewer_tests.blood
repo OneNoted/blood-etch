@@ -16,7 +16,7 @@ test "viewer slots expand once even if a field contains a slot name" {
 test "viewer refuses ambiguous or missing template slots" {
     for template in ["", "@@STYLE@@@@STYLE@@@@SCENE@@@@SCRIPT@@", "@@STYLE@@@@SCRIPT@@@@SCENE@@"] {
         let v = sample_viewer()
-        v.template = template
+        v.template = template.clone()
         let rejected = try { let _ = viewer_document(v, "{}")?; false } catch { _ => true }
         assert rejected
     }

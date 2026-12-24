@@ -35,7 +35,7 @@ fn template_row(label: str, x: str, y: str, hole: str, head: str, baseline: i64)
 
 fn template_table(board: Board, view: str, baseline: i64) -> str {
     let out = "<g transform='translate(10000 $baseline)' font-size='2300'>\n"
-    out.push("<text y='0' font-weight='bold'>${view.to_ascii_uppercase()}  /  Origin at upper left, X right, Y down (mm)</text>\n")
+    out.push("<text y='0' font-weight='bold'>${std.text.ascii_upper_str(view)}  /  Origin at upper left, X right, Y down (mm)</text>\n")
     out.push(template_row("Reference", "X", "Y", "Drill", "Hardware", 6500))
     out.push("<path stroke='#14202c' stroke-width='160' d='M0 8000H120000'/>\n")
     for i: u64 in 0..board.mounts.len() {

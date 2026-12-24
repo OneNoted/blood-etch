@@ -9,12 +9,12 @@ fn scan_vectors(grid: Matrix) -> Vec<ScanVector> {
     let vectors: Vec<ScanVector> = [ScanVector { keys: "-", pressed: 0 }]
     for key in grid.keys {
         let pressed = cell_bit(grid, key.row, key.column)
-        vectors.push(ScanVector { keys: key.label, pressed })
+        vectors.push(ScanVector { keys: key.label.clone(), pressed })
     }
     if grid.isolated {
         for key in grid.keys {
             for chord in pivot_chords(grid, key, true) {
-                vectors.push(ScanVector { keys: chord.sequence, pressed: chord.pressed })
+                vectors.push(ScanVector { keys: chord.sequence.clone(), pressed: chord.pressed })
             }
         }
     }

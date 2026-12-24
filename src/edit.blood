@@ -25,7 +25,7 @@ fn replacement(board: Board, mut plan: EditPlan, old: Placement, next: Placement
         let updated = placed_pad(next, spec, pad.net)
         if !same_point(pad.a, updated.a) || pad.layers != updated.layers ||
             pad.width != updated.width || pad.height != updated.height {
-            plan.clear.insert(name, pad.net)
+            plan.clear.insert(name.clone(), pad.net)
         }
     }
     text
@@ -40,14 +40,14 @@ fn apply_edits(board: Board, mut plan: EditPlan, mut lines: Vec<str>) -> EditRes
         let line = replacement(board, mut plan, part, next)?
         let index = part.line - 1
         result.summary.push("${part.line}: $line\n")
-        if lines[index][lines[index].len - 1] == 13 { line.push("\r") }
+        if lines[index].byte(lines[index].len - 1) == 13 { line.push("\r") }
         lines[index] = line
         result.changed += 1
     }
     if plan.clear.len() > 0 {
         result.summary.push("Clear routing:")
         for name in board.nets {
-            if plan.clear.contains_key(name) { result.summary.push(" $name") }
+            if plan.clear.contains(name) { result.summary.push(" $name") }
         }
         result.summary.push("\n")
     }
@@ -79,7 +79,7 @@ fn scheduled_edit(source: str, script: str, schedule: Schedule) -> EditResult fa
     if plan.width != 0 {
         if missing > 0 {
             let repair = select_order(result.source, plan.width, plan.pitch, plan.order)?
-            result.source = repair.source
+            result.source = repair.source.clone()
             draft = parse_board(repair.source)?
             result.summary.push("\n${repair.order} routing added paths ${repair.routed}, segments ${repair.segments}, vias ${repair.vias}")
         }

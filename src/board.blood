@@ -1,6 +1,7 @@
 namespace etch
 
-copy struct Rules {
+@derive(Copy)
+struct Rules {
     gap: i64 = 200,
     edge: i64 = 500,
     track: i64 = 200,
@@ -52,7 +53,7 @@ struct Board {
 fn token(text: str) fails { Invalid } {
     if text.len == 0 || text.len > 40 { fail Invalid { why: "expected 1 to 40 name characters" } }
     for i: u64 in 0..text.len {
-        let c = text[i]
+        let c = text.byte(i)
         if (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) { continue }
         if c != 95 && c != 43 && c != 45 { fail Invalid { why: "names use ASCII letters, digits, +, - and _" } }
     }
@@ -85,12 +86,12 @@ fn add_copper(mut board: Board, feature: Copper) fails { Invalid } {
         fail Invalid { why: "point outside board outline" }
     }
     if feature.pin != "" {
-        if board.pins.contains_key(feature.pin) { fail Invalid { why: "duplicate pad ${feature.pin}" } }
+        if board.pins.contains(feature.pin) { fail Invalid { why: "duplicate pad ${feature.pin}" } }
         let ref = feature.pin.split(".")[0]
-        if board.hardware.contains_key(ref) { fail Invalid { why: "reference $ref belongs to a mount" } }
+        if board.hardware.contains(ref) { fail Invalid { why: "reference $ref belongs to a mount" } }
         if (board.refs.get(ref) ?? 0u64) != 0 { fail Invalid { why: "reference $ref belongs to a placement" } }
-        board.refs.insert(ref, 0)
-        board.pins.insert(feature.pin, board.copper.len())
+        board.refs.insert(ref.clone(), 0)
+        board.pins.insert(feature.pin.clone(), board.copper.len())
     }
-    board.copper.push(feature)
+    board.copper.push(feature.clone())
 }

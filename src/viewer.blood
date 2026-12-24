@@ -30,7 +30,7 @@ fn viewer_document(viewer: Viewer, data: str) -> str fails { Invalid } {
     html.push(slots[4])
     html.push(viewer.script)
     html.push(slots[6])
-    html
+    html.clone()
 }
 
 fn export_inspection(path: str, action: str) -> str needs { std.sys.Fs, std.sys.Env } fails { Invalid, std.sys.IoError } {

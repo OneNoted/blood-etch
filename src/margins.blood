@@ -1,6 +1,7 @@
 namespace etch
 
-copy struct GapMargin {
+@derive(Copy)
+struct GapMargin {
     line: u64 = 0,
     other: u64 = 0,
     other_line: u64 = 0,
@@ -9,7 +10,8 @@ copy struct GapMargin {
     contact: bool = false
 }
 
-copy struct NetMargin {
+@derive(Copy)
+struct NetMargin {
     track_width: i64 = 0,
     track_line: u64 = 0,
     gap: GapMargin = GapMargin {}

@@ -27,9 +27,9 @@ test "duplicate marks consume one matching peer each" {
         let a = parse_board(revision_board())?
         let film = film_by_name("F.Paste")?
         let one = projection(a, film)?
-        let two = one
+        let two = one.clone()
         let mark = one.marks[0]
-        two.marks.push(mark)
+        two.marks.push(mark.clone())
         let ink = redline_ink(two, one)
         ink.count == 1 && ink.kept.split("<title>").len() == 3 && ink.changed.split("<title>").len() == 2
     } catch { _ => false }

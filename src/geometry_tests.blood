@@ -1,7 +1,7 @@
 namespace etch
 
 fn land_at(shape: str, p: Point, w: i64, h: i64) -> Copper {
-    Copper { kind: "pad", net: 0, layers: 1u8, a: p, b: p, width: w, height: h, line: 1, shape }
+    Copper { kind: "pad", net: 0, layers: 1u8, a: p, b: p, width: w, height: h, line: 1, shape: shape.clone() }
 }
 
 test "rectangles distinguish shared edge from shared area" {

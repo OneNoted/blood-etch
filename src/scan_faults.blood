@@ -13,11 +13,11 @@ fn fault_catalog(grid: Matrix) -> Vec<ScanFault> {
     let list: Vec<ScanFault> = [ScanFault {}]
     for key in grid.keys {
         let bit = cell_bit(grid, key.row, key.column)
-        list.push(ScanFault { kind: "open", target: key.label, block: bit })
-        list.push(ScanFault { kind: "stuck", target: key.label, held: bit })
+        list.push(ScanFault { kind: "open", target: key.label.clone(), block: bit })
+        list.push(ScanFault { kind: "stuck", target: key.label.clone(), held: bit })
         if grid.isolated {
-            list.push(ScanFault { kind: "reverse", target: key.label, block: bit, back: bit })
-            list.push(ScanFault { kind: "bypass", target: key.label, back: bit })
+            list.push(ScanFault { kind: "reverse", target: key.label.clone(), block: bit, back: bit })
+            list.push(ScanFault { kind: "bypass", target: key.label.clone(), back: bit })
         }
     }
     for i: u64 in 0..grid.rows {
@@ -36,12 +36,13 @@ fn fault_catalog(grid: Matrix) -> Vec<ScanFault> {
 
 fn select_fault(grid: Matrix, kind: str, target: str) -> ScanFault fails { Invalid } {
     for fault in fault_catalog(grid) {
-        if fault.kind == kind && fault.target == target && kind != "healthy" { return fault }
+        if fault.kind == kind && fault.target == target && kind != "healthy" { return fault.clone() }
     }
     fail Invalid { why: "unknown fault '$kind $target' for ${grid.name}" }
 }
 
-copy struct ScanEdges {
+@derive(Copy)
+struct ScanEdges {
     forward: u64,
     reverse: u64
 }
@@ -53,13 +54,11 @@ fn scan_edges(grid: Matrix, pressed: u64, fault: ScanFault) -> ScanEdges {
     }
 }
 
-@export("forward_edges")
 fn forward_edges(pressed: u64, held: u64, block: u64) -> u64 {
     let contacts = pressed | held
     contacts - (contacts & block)
 }
 
-@export("reverse_edges")
 fn reverse_edges(pressed: u64, held: u64, block: u64, back: u64, isolated: bool) -> u64 {
     if isolated { return (pressed | held) & back }
     forward_edges(pressed, held, block)

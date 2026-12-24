@@ -34,7 +34,8 @@ test "rip matches declared net identity independently of statement order" {
 }
 
 test "rip refuses a typo, duplicate, or no removed routing" {
-    for names in [["A", "B", "C"], ["A","a"], ["B","B"]] {
+    let bad: Vec<Vec<str>> = [["A", "B", "C"], ["A", "a"], ["B", "B"]]
+    for names in bad {
         assert try { let _ = rip_nets(rip_source(), names)?; false } catch { _ => true }
     }
     assert try { let _ = rip_nets(rip_head(), ["A"])?; false } catch { _ => true }

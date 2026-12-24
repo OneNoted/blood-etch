@@ -27,8 +27,8 @@ fn select_order(source: str, width: i64, pitch: i64, selection: str) -> BatchPla
     let findings = ""
     for order in ["nets", "reverse", "short", "long"] {
         let key = route_key(sort_wires(wires, order)?)
-        if seen.contains_key(key) { continue }
-        seen.insert(key, order)
+        if seen.contains(key) { continue }
+        seen.insert(key, order.clone())
         let plan = try { weave(source, width, pitch, order)? } catch {
             Invalid { why } => {
                 failures.push("\n  $order failed: $why")

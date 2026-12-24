@@ -19,9 +19,9 @@ fn key_positions(board: Board, grid: Matrix) -> Vec<Button> fails { Invalid, Fin
         if id == 0 { fail Invalid { why: "missing switch placement $ref" } }
         let part = board.placements[id - 1]
         if part.face != 1 { fail Invalid { why: "expected $ref on front face" } }
-        buttons.push(Button { key, at: part.anchor })
+        buttons.push(Button { key: key.clone(), at: part.anchor })
     }
-    buttons
+    buttons.clone()
 }
 
 fn key_table(buttons: Vec<Button>) -> str {

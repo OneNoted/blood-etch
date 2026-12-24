@@ -3,4 +3,5 @@ Package {
     version: "0.25.0"
     src: "src"
     entry: "etch.main"
+    ffi: Ffi { symbols: ["spacing", "place", "edge", "pair", "scan", "scan_path", "forward_edges", "reverse_edges", "certain_keys", "filter_frame"] }
 }

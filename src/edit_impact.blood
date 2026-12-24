@@ -19,7 +19,7 @@ fn routing_impact(before: Board, after: Board, plan: EditPlan) -> str {
         let old = total_length(was)
         let next = total_length(now)
         let action = "extend"
-        if plan.clear.contains_key(signal) {
+        if plan.clear.contains(signal) {
             action = "clear"
             if now.vias != 0 || next.axial != 0 || next.diagonal != 0 { action = "reset" }
         } else if old.axial == next.axial && old.diagonal == next.diagonal && was.vias == now.vias {

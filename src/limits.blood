@@ -1,6 +1,7 @@
 namespace etch
 
-copy struct Bounds {
+@derive(Copy)
+struct Bounds {
     left: i64,
     right: i64,
     top: i64,
@@ -22,7 +23,7 @@ fn half_mm(n: i64) -> str {
 fn minimum(mut report: Report, i: u64, code: str, actual2: i64, target: i64) {
     if actual2 >= 2 * target { return }
     let why = "${half_mm(actual2)} mm below minimum of ${mm(target)} mm"
-    raise_issue(mut report, Issue { code, why, features: [i] })
+    raise_issue(mut report, Issue { code: code.clone(), why, features: [i] })
 }
 
 fn check_limits(board: Board, mut report: Report) {

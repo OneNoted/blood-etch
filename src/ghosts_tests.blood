@@ -23,7 +23,7 @@ test "all minimum witnesses close exactly one extra position" {
             for c in pivot_chords(grid, key, false) {
                 let actual = scan_bits(grid.rows, grid.columns, c.pressed, c.pressed)
                 let expected = cell_bit(grid, c.row, c.column)
-                if actual != (c.pressed | expected) || seen.contains_key("${c.pressed}") { unique = false }
+                if actual != (c.pressed | expected) || seen.contains("${c.pressed}") { unique = false }
                 seen.insert("${c.pressed}", expected)
             }
         }

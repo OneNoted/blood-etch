@@ -10,7 +10,7 @@ fn json_string(value: str) -> str {
             let lo = code % 16
             text.push("\\u00${digits[hi..hi+1]}${digits[lo..lo+1]}")
         } else {
-            text.push_char(cp)
+            text.push_char(std.text.Char(cp))
         }
     }
     text.push("\"")

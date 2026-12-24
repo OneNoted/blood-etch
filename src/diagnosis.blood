@@ -10,7 +10,7 @@ fn matching_faults(grid: Matrix, samples: Vec<ScanSample>) -> Vec<ScanFault> {
                 break
             }
         }
-        if fits { matches.push(fault) }
+        if fits { matches.push(fault.clone()) }
     }
     matches
 }
@@ -29,16 +29,16 @@ fn informative_vector(grid: Matrix, faults: Vec<ScanFault>) -> ScanVector {
             if worst >= largest { break }
         }
         if worst < largest {
-            best = vector
+            best = vector.clone()
             largest = worst
             if largest == 1 { break }
         }
     }
-    best
+    best.clone()
 }
 
 fn fault_title(fault: ScanFault) -> str {
-    if fault.target == "" { return fault.kind }
+    if fault.target == "" { return fault.kind.clone() }
     "${fault.kind} ${fault.target}"
 }
 

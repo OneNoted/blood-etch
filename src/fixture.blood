@@ -34,7 +34,7 @@ fn site_menus(board: Board, jig: Jig) -> Vec<SiteMenu> fails { Invalid, Findings
     for entry in probe_access(board, jig.probe)? {
         let pad = board.copper[entry.feature]
         let pin = pad.pin
-        let menu = SiteMenu { pin, feature: entry.feature }
+        let menu = SiteMenu { pin: pin.clone(), feature: entry.feature }
         let lock = jig.locks.get(pin) ?? LockedSite { face: 3u8, side: "" }
         for face in [1u8, 2u8] {
             if !common_face(face, jig.probe.face) || !common_face(face, pad.layers) { continue }
@@ -42,7 +42,7 @@ fn site_menus(board: Board, jig: Jig) -> Vec<SiteMenu> fails { Invalid, Findings
             for site in entry.sites {
                 if lock.side != "" && site.side != lock.side { continue }
                 if !site_permitted(jig, site, face) { continue }
-                menu.sites.push(ContactSite { face, side: site.side, at: site.at })
+                menu.sites.push(ContactSite { face, side: site.side.clone(), at: site.at })
             }
         }
         if menu.sites.len() == 0 {
@@ -53,7 +53,7 @@ fn site_menus(board: Board, jig: Jig) -> Vec<SiteMenu> fails { Invalid, Findings
         menus.push(menu)
     }
     if missing != "" { fail Findings { text: "No complete fixture$missing" } }
-    menus
+    menus.clone()
 }
 
 fn plan_fixture(board: Board, source: str, schedule: Schedule) -> Fixture fails { Invalid, Findings } {

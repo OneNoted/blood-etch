@@ -1,6 +1,7 @@
 namespace etch
 
-copy struct Pose {
+@derive(Copy)
+struct Pose {
     anchor: Point,
     face: u8,
     angle: i64
@@ -36,7 +37,6 @@ fn valid_pad_row(input: [i32], face: i32) -> bool {
     layers == face && height > 0
 }
 
-@export("place")
 fn live_place(frame: [i32], input: [i32], mut output: [i32]) -> i32 {
     if frame.len != 8 || input.len > 650 || input.len % 5 != 0 || output.len < input.len { return -1 }
     if !valid_pose(frame[0..4]) || !valid_pose(frame[4..8]) { return -1 }

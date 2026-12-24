@@ -42,7 +42,6 @@ fn live_box(row: [i32]) -> Bounds {
     }
 }
 
-@export("edge")
 fn live_edge(row: [i32], width: i32, height: i32, edge: i32) -> i32 {
     if !valid_record(row) || edge < 0 || edge > 500000 { return -1 }
     if width <= 0 || height <= 0 || width > 500000 || height > 500000 { return -1 }
@@ -91,7 +90,6 @@ fn live_copper(first: [i32], second: [i32], web: i64) -> i32 {
     result
 }
 
-@export("pair")
 fn live_pair(first: [i32], second: [i32], gap: i32) -> i32 {
     if !valid_record(first) || !valid_record(second) || gap < 0 || gap > 500000 { return -1 }
     if !common_face(first[8].to_u8(), second[8].to_u8()) { return 0 }

@@ -1,6 +1,7 @@
 namespace etch
 
-copy struct Visit {
+@derive(Copy)
+struct Visit {
     cost: i64 = 0,
     estimate: i64 = 0,
     from: u64 = 0,

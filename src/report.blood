@@ -17,7 +17,7 @@ struct Report {
 
 fn raise_issue(mut report: Report, issue: Issue) {
     report.violations += 1
-    if report.issues.len() < 64 { report.issues.push(issue) }
+    if report.issues.len() < 64 { report.issues.push(issue.clone()) }
 }
 
 fn describe(board: Board, i: u64) -> str {
