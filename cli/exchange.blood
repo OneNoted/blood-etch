@@ -13,10 +13,8 @@ priv fn exchange(command: KicadCommand) -> Answer
         .Project { board, output } => {
             let layout = board.read()?
             let done = saved(output, layout.to_kicad_project(), "the design rules")?
-            if !done.text.is_empty() && !layout.classes.is_empty() {
-                done.text.push("\nAlso write kicad rules, it holds the track widths of net classes")
-            }
-            done
+            if layout.classes.is_empty() { return done }
+            done.explained("Also write kicad rules, it holds the track widths of net classes")
         },
         .Rules { board, output } => saved(output, board.read()?.to_kicad_rules(), "the custom rules")?,
         .Match { board, pcb } => {
@@ -24,11 +22,11 @@ priv fn exchange(command: KicadCommand) -> Answer
             let root = etch.read_pcb(read_file(pcb.pcb)?)?
             layout.match_pads(root, etch.NetNames.read(root)?)?
             let (pads, mounts) = (layout.pin_count(), layout.mounts.len())
-            Answer { text: "${layout.name}   $pads terminal pads and $mounts mounting holes match" }
+            .Clean("${layout.name}   $pads terminal pads and $mounts mounting holes match")
         },
         .Tracks { pcb } => {
             let root = etch.read_pcb(read_file(pcb.pcb)?)?
-            Answer { text: std.text.join(etch.read_tracks(root, etch.NetNames.read(root)?)?, "\n") }
+            .Clean(std.text.join(etch.read_tracks(root, etch.NetNames.read(root)?)?, "\n"))
         },
         .Adopt { board, pcb, wires, output } => {
             let adopted = etch.adopt_tracks(read_file(board.layout)?, read_file(pcb.pcb)?, wires.read()?)?

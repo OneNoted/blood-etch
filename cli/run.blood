@@ -1,14 +1,15 @@
 namespace etch.cli
 
-priv struct Answer { text: str, is_clean: bool = true }
+pub enum Answer { Streamed, Clean { text: str }, Findings { text: str } }
 
 pub fn run(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
     try {
         let words: Vec<str> = if args.is_empty() { ["--help"] } else { args.clone() }
-        let answer = execute(cli.parse<Command>(words)?)?
-        if !answer.is_clean { return refuse(answer.text) }
-        print_answer(answer.text)?
-        0
+        match execute(cli.parse<Command>(words)?)? {
+            .Streamed => 0,
+            .Clean(text) => print_answer(text, 0)?,
+            .Findings(text) => print_answer(text, 1)?,
+        }
     } catch {
         etch.Rejected { notes, report } => refuse(etch.Rejected { notes, report }.text()),
         etch.NoFixture { reasons } => refuse(etch.NoFixture { reasons }.text()),
@@ -30,12 +31,13 @@ priv fn complain(text: str, status: u8) -> u8 needs { std.sys.Stdio } {
     status
 }
 
-priv fn print_answer(text: str) needs { std.sys.Stdio } fails { std.sys.IoError } {
-    if text.is_empty() { return }
+priv fn print_answer(text: str, status: u8) -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    if text.is_empty() { return status }
     let is_table = text.contains("\t") && std.sys.Stdio.is_tty(1)
     let out = if is_table { align_columns(text) } else { text.clone() }
     std.sys.Stdio.write_out(out)?
     if !out.ends_with("\n") { std.sys.Stdio.write_out("\n")? }
+    status
 }
 
 pub fn Layout.read(layout: Layout) -> etch.Board needs { std.sys.Fs, std.sys.Stdio } fails { etch.Fault, std.sys.IoError, Unreadable } {
@@ -48,12 +50,14 @@ pub fn Wires.read(wires: Wires) -> Option<etch.Wiring> needs { std.sys.Fs, std.s
 }
 
 priv fn saved(output: Output, text: [u8], what: str) -> Answer needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, Unreadable } {
-    Answer { text: if output.save(text)? is .Some(path) { "Wrote $what to $path" } else { "" } }
+    if output.save(text)? is .Some(path) { .Clean("Wrote $what to $path") } else { .Streamed }
 }
 
-priv fn Answer.explained(move answer: Answer, details: str) -> Answer {
-    if answer.text.is_empty() { answer } else { Answer { text: "${answer.text}\n$details", is_clean: answer.is_clean } }
+pub fn Answer.explained(move answer: Answer, details: str) -> Answer {
+    if answer is .Clean(text) { .Clean("$text\n$details") } else { answer }
 }
+
+priv fn judged(move text: str, is_clean: bool) -> Answer { if is_clean { .Clean(text) } else { .Findings(text) } }
 
 priv fn execute(command: Command) -> Answer
     needs { std.sys.Fs, std.sys.Stdio }
@@ -64,11 +68,11 @@ priv fn execute(command: Command) -> Answer
         .Check { board, wires, rules_only } => {
             let layout = board.read()?
             let report = if rules_only { layout.check_rules()? } else { layout.check(wires.read()?)? }
-            Answer { text: report.text(), is_clean: report.is_clean() }
+            judged(report.text(), report.is_clean())
         },
-        .Info { board } => Answer { text: describe_board(board.read()?) },
-        .List { table, board } => Answer { text: print_table(board.read()?, table)? },
-        .Margins { board, window } => Answer { text: margins(board.read()?, window.microns)? },
+        .Info { board } => .Clean(describe_board(board.read()?)),
+        .List { table, board } => .Clean(print_table(board.read()?, table)?),
+        .Margins { board, window } => .Clean(margins(board.read()?, window.microns)?),
         .Draw { board, style, view, airwires, output } => {
             let layout = board.read()?
             saved(output, draw(layout, style, view, airwires)?, "a drawing of ${layout.name}")?
@@ -105,7 +109,7 @@ priv fn execute(command: Command) -> Answer
         .Edit { board, script, wires, preview, output } => {
             let edited = etch.edit_layout(read_file(board.layout)?, read_file(script)?, wires.read()?)?
             let summary = describe_edit(edited)
-            if preview { return Answer { text: "Preview of ${edit_kind(edited)}\n$summary" } }
+            if preview { return .Clean("Preview of ${edit_kind(edited)}\n$summary") }
             saved(output, edited.source, edit_kind(edited))?.explained(summary)
         },
         .Diff { revisions, wires } => compare(revisions, wires.read()?)?,
@@ -146,15 +150,15 @@ priv fn compare(revisions: Revisions, wiring: Option<etch.Wiring>) -> Answer
     base.accept_as("base", wiring)?
     revision.accept_as("revision", wiring)?
     let changes = etch.compare_boards(base, revision)?
-    if changes.is_empty() { return Answer { text: "No changes in the design or its plots" } }
-    Answer { text: "${base.name} -> ${revision.name}   ${describe_changes(changes)}", is_clean: false }
+    if changes.is_empty() { return .Clean("No changes in the design or its plots") }
+    .Findings("${base.name} -> ${revision.name}   ${describe_changes(changes)}")
 }
 
 priv fn show_example(name: Option<str>, output: Output) -> Answer needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, Unreadable, etch.Fault } {
     let .Some(wanted) = name else {
         let table = Rows.new("example about")
         for example in EXAMPLES { table.add([example.name.clone(), example.about.clone()]) }
-        return Answer { text: table.text() }
+        return .Clean(table.text())
     }
     for example in EXAMPLES {
         if example.name == wanted { return saved(output, example.text, "the example $wanted")? }

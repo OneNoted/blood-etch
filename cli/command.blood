@@ -161,7 +161,7 @@ pub enum ProbeCommand {
     Sites {
         board: Layout
         @cli.Command(default: "front", help: "Side of the probes") side: Side
-        @cli.Command(value_name: "MM", default: "0.2", help: "Diameter of the probe tip") tip: Millimeters
+        @cli.Command(value_name: "MM", default: "0.2", help: "Diameter of the probe tip") tip: Size
         @cli.Command(value_name: "MM", default: "0.05", help: "Registration error") error: Millimeters
     }
     @cli.Command(help: "Choose one probe for every pin")
@@ -252,8 +252,8 @@ pub struct Output {
 
 @derive(cli.Command, Copy)
 pub struct Track {
-    @cli.Command(value_name: "MM", default: "0.3", help: "Width of new tracks") width: Millimeters
-    @cli.Command(value_name: "MM", default: "0.5", help: "Grid of the search, finer finds more") pitch: Millimeters
+    @cli.Command(value_name: "MM", default: "0.3", help: "Width of new tracks") width: Size
+    @cli.Command(value_name: "MM", default: "0.5", help: "Grid of the search, finer finds more") pitch: Size
 }
 
 @derive(cli.Command)

@@ -3,11 +3,11 @@ namespace etch.wasm
 @derive(std.Json)
 @std.Json(tag: "ask", rename_all: "snake_case")
 pub enum Request {
-    Inspect { board: str, @std.Json(default: true) wires: str }
+    Inspect { board: str, @std.Json(default: true) wires: Option<str> }
     Draw { board: str, style: Style, @std.Json(default: true) back: bool }
-    Route { board: str, width: str, pitch: str, @std.Json(default: true) from: str, @std.Json(default: true) to: str }
-    Edit { board: str, script: str, @std.Json(default: true) wires: str }
-    Pack { board: str, @std.Json(default: true) wires: str }
+    Route { board: str, width: str, pitch: str, @std.Json(default: true) from: Option<str>, @std.Json(default: true) to: Option<str> }
+    Edit { board: str, script: str, @std.Json(default: true) wires: Option<str> }
+    Pack { board: str, @std.Json(default: true) wires: Option<str> }
     Export { board: str }
     Keypad { recipe: str }
     Lab { board: str, recipe: str }
@@ -53,8 +53,8 @@ priv fn mistaken(message: str, place: Option<etch.Place>) -> Reply {
     Reply { error: .Some(Mistake { message: "$message", document, line }) }
 }
 
-priv fn read_wires(text: str) -> Option<etch.Wiring> fails { etch.Fault } {
-    if text.trim() == "" { .None } else { .Some(etch.Wiring.read(text)?) }
+priv fn read_wires(wires: Option<str>) -> Option<etch.Wiring> fails { etch.Fault } {
+    if wires is .Some(text) { .Some(etch.Wiring.read(text)?) } else { .None }
 }
 
 priv fn respond(request: Request) -> str fails { etch.Fault, etch.Rejected } {
@@ -73,7 +73,11 @@ priv fn respond(request: Request) -> str fails { etch.Fault, etch.Rejected } {
         },
         .Route { board, width, pitch, from, to } => {
             let (track, grid) = (etch.positive_microns(width)?, etch.positive_microns(pitch)?)
-            std.json.encode(if from == "" { route_all(board, track, grid)? } else { route_pair(board, from, to, track, grid)? })
+            std.json.encode(match (from, to) {
+                (.None, .None) => route_all(board, track, grid)?,
+                (.Some(a), .Some(b)) => route_pair(board, a, b, track, grid)?,
+                _ => fail etch.Fault.expected("both from and to, or neither"),
+            })
         },
         .Edit { board, script, wires } => {
             let edited = etch.edit_layout(board, script, read_wires(wires)?)?

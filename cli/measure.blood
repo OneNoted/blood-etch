@@ -19,18 +19,17 @@ priv fn measure(command: ProbeCommand) -> Answer
         .Sites { board, side, tip, error } => {
             let layout = board.read()?
             layout.check_rules()?.accept()?
-            if tip.microns == 0 { fail etch.Fault.wrong("a probe tip needs a diameter") }
             let probe = etch.ProbeTip { diameter: tip.microns, tolerance: error.microns }
-            Answer { text: site_table(layout, side.side(), probe)? }
+            .Clean(site_table(layout, side.side(), probe)?)
         },
-        .Plan { board, jig, wires } => Answer { text: open_bench(board, jig, wires)?.probe_table() },
+        .Plan { board, jig, wires } => .Clean(open_bench(board, jig, wires)?.probe_table()),
         .Map { board, jig, side, wires, output } => {
             let bench = open_bench(board, jig, wires)?
             saved(output, bench.fixture.draw_map(bench.board, side.side())?, "the probe map of ${bench.board.name}")?
         },
         .Sequence { board, jig, wires } => {
             let bench = open_bench(board, jig, wires)?
-            Answer { text: bench.step_table(bench.fixture.comparisons(bench.board)) }
+            .Clean(bench.step_table(bench.fixture.comparisons(bench.board)))
         },
         .Sheet { board, jig, wires, output } => {
             let bench = open_bench(board, jig, wires)?
@@ -46,7 +45,7 @@ priv fn measure(command: ProbeCommand) -> Answer
             let bench = open_bench(board, jig, wires)?
             let log = etch.Readings.read(bench.board, bench.fixture, read_file(readings.readings)?)?
             if log.grade(bench.board, bench.fixture).faults() > 0 { return bench.grade(log) }
-            Answer { text: bench.step_table(log.pending(bench.board, bench.fixture)) }
+            .Clean(bench.step_table(log.pending(bench.board, bench.fixture)))
         },
     }
 }
@@ -111,14 +110,14 @@ priv fn Bench.grade(bench: Bench, log: etch.Readings) -> Answer {
         let hidden = lines.len().saturating_sub(LISTED_PAIRS)
         lines.truncate(LISTED_PAIRS)
         if hidden > 0 { lines.push("$hidden more mismatched pairs") }
-        return Answer { text: "FAIL $summary\n${std.text.join(lines, "\n")}", is_clean: false }
+        return .Findings("FAIL $summary\n${std.text.join(lines, "\n")}")
     }
-    if grade.unresolved == 0 { return Answer { text: "PASS $summary" } }
+    if grade.unresolved == 0 { return .Clean("PASS $summary") }
     let steps = log.pending(bench.board, bench.fixture)
-    if steps.is_empty() { return Answer { text: "INCOMPLETE $summary", is_clean: false } }
+    if steps.is_empty() { return .Findings("INCOMPLETE $summary") }
     let (left, right) = (steps[0].left, steps[0].right)
     let next = "${left + 1} ${bench.pin(left).pin_text()} / ${right + 1} ${bench.pin(right).pin_text()}"
-    Answer { text: "INCOMPLETE $summary\nNext: $next", is_clean: false }
+    .Findings("INCOMPLETE $summary\nNext: $next")
 }
 
 priv fn Bench.pair_line(bench: Bench, what: str, pair: (u64, u64)) -> str {

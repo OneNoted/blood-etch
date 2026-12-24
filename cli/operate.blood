@@ -26,7 +26,7 @@ priv fn operate(command: KeypadCommand) -> Answer
             let keypad = recipe.read()?
             saved(output, keypad.to_wiring(), "the wiring of ${keypad.keys.len()} switches")?
         },
-        .Map { board, recipe } => Answer { text: key_table(recipe.read()?.buttons(board.read()?)?) },
+        .Map { board, recipe } => .Clean(key_table(recipe.read()?.buttons(board.read()?)?)),
         .Overlay { board, recipe, output } => {
             let layout = board.read()?
             let buttons = recipe.read()?.buttons(layout)?
@@ -41,11 +41,10 @@ priv fn operate(command: KeypadCommand) -> Answer
             let keypad = verified(board, recipe)?
             let broken: etch.ScanFault = if fault is .Some(text) { keypad.fault_named(text.replace(":", " "))? } else { .Healthy }
             let scan = keypad.scan(keypad.press(keys)?, broken)
-            let text = if paths { path_table(scan) } else { scan_table(keypad, scan) }
-            Answer { text, is_clean: scan.low == scan.pressed }
+            judged(if paths { path_table(scan) } else { scan_table(keypad, scan) }, scan.low == scan.pressed)
         },
         .Ghosts { board, recipe } => ghosts(verified(board, recipe)?),
-        .Trials { board, recipe } => Answer { text: trial_table(verified(board, recipe)?) },
+        .Trials { board, recipe } => .Clean(trial_table(verified(board, recipe)?)),
         .Diagnose { board, recipe, samples } => {
             let keypad = verified(board, recipe)?
             describe_diagnosis(keypad, keypad.diagnose(keypad.read_samples(read_file(samples)?)?))
@@ -108,7 +107,7 @@ priv fn path_table(scan: etch.Scan) -> str {
 }
 
 priv fn ghosts(keypad: etch.Keypad) -> Answer {
-    if keypad.is_isolated { return Answer { text: "No return paths with ideal series diodes" } }
+    if keypad.is_isolated { return .Clean("No return paths with ideal series diodes") }
     let table = Rows.new("chord return row column false_key")
     let (keys, holes): (u64, u64) = (0, 0)
     for pivot in keypad.keys {
@@ -120,9 +119,9 @@ priv fn ghosts(keypad: etch.Keypad) -> Answer {
             ])
         }
     }
-    if keys + holes == 0 { return Answer { text: "No three-contact return paths" } }
+    if keys + holes == 0 { return .Clean("No three-contact return paths") }
     let summary = "${keys + holes} paths, $keys ghost keys, $holes asserted holes"
-    Answer { text: "$summary\n${table.text()}", is_clean: false }
+    .Findings("$summary\n${table.text()}")
 }
 
 priv fn trial_table(keypad: etch.Keypad) -> str {
@@ -135,18 +134,18 @@ priv fn trial_table(keypad: etch.Keypad) -> str {
 
 priv fn describe_diagnosis(keypad: etch.Keypad, diagnosis: etch.Diagnosis) -> Answer {
     match diagnosis {
-        .NoMatch => Answer { text: "No match for a healthy board or one fault. Check sample order and wiring.", is_clean: false },
-        .Unique(fault) => Answer { text: "Unique match: ${keypad.fault_title(fault)}", is_clean: fault is .Healthy },
+        .NoMatch => .Findings("No match for a healthy board or one fault. Check sample order and wiring."),
+        .Unique(fault) => judged("Unique match: ${keypad.fault_title(fault)}", fault is .Healthy),
         .Several { faults, next: .None } => {
             let titles = [keypad.fault_title(fault) for fault in faults]
-            Answer { text: "${faults.len()} matches, no trial tells them apart\n${std.text.join(titles, "\n")}", is_clean: false }
+            .Findings("${faults.len()} matches, no trial tells them apart\n${std.text.join(titles, "\n")}")
         },
         .Several { faults, next: .Some(trial) } => {
             let table = Rows.new("expect_low model")
             for fault in faults {
                 table.add([keypad.matrix.text(keypad.sense(trial.pressed, fault)), keypad.fault_title(fault)])
             }
-            Answer { text: "${faults.len()} matches\nNext: ${trial.keys}\n${table.text()}", is_clean: false }
+            .Findings("${faults.len()} matches\nNext: ${trial.keys}\n${table.text()}")
         },
     }
 }
@@ -158,14 +157,14 @@ priv fn label_text(keypad: etch.Keypad, cells: u64) -> str {
 
 priv fn describe_decoded(keypad: etch.Keypad, decoded: etch.Decoded) -> Answer {
     match decoded {
-        .Impossible => Answer { text: "Impossible under the healthy matrix model", is_clean: false },
-        .Unique(pressed) => Answer { text: "Unique chord: ${label_text(keypad, pressed)}" },
+        .Impossible => .Findings("Impossible under the healthy matrix model"),
+        .Unique(pressed) => .Clean("Unique chord: ${label_text(keypad, pressed)}"),
         .Ambiguous { chords, required, possible, fewest } => {
             let out = "Ambiguous scan, $chords compatible chords\nRequired: ${label_text(keypad, required)}"
             out.push("\nUncertain: ${label_text(keypad, possible - required)}")
             out.push("\nMinimum ${fewest.popcount()}: ${label_text(keypad, fewest)}")
             out.push("\nMaximum ${possible.popcount()}: ${label_text(keypad, possible)}")
-            Answer { text: out, is_clean: false }
+            .Findings(out)
         },
     }
 }
@@ -181,5 +180,5 @@ priv fn replay_table(keypad: etch.Keypad, frames: Vec<etch.Frame>) -> Answer {
             label_text(keypad, s.pending), label_text(keypad, s.uncertain),
         ])
     }
-    Answer { text: table.text(), is_clean }
+    judged(table.text(), is_clean)
 }

@@ -57,7 +57,7 @@ priv fn check_assembly(board: Board, mut report: Report) {
         }
         for (other, bounds) in placed {
             if other.pose.side != part.pose.side || !bounds.overlaps(yard) { continue }
-            let why = "${other.name} and ${part.name} overlap on ${part.pose.side.letter()}"
+            let why = "${other.name} and ${part.name} overlap on the ${part.pose.side.word()}"
             report.add(Issue.new(.Courtyard, why).on(board, other.pads[0].copper).on(board, first))
         }
         placed.push((part.clone(), yard))

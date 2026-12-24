@@ -85,7 +85,7 @@ test("a part on top of another one says so", async () => {
     await openHome()
     const [from, to] = [await middle("R4"), await middle("R6")]
     await browser.drag(from, to)
-    await shows("check", /R4 and R6 overlap on F/)
+    await shows("check", /R4 and R6 overlap on the front/)
     assert.equal(await run("gerber.disabled"), true)
     await browser.press("b")
     await shows("check", /no violations/)

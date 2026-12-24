@@ -108,7 +108,7 @@ test "lands meet copper on their own face and plated holes" {
 
 test "courtyards may touch and may overlap from different faces" {
     for (place, wanted) in [
-        ("F 8.5 5 0", "0 violations"), ("F 8.499 5 0", "[courtyard] J1 and J2 overlap on F"), ("B 8.499 5 0", "0 violations"),
+        ("F 8.5 5 0", "0 violations"), ("F 8.499 5 0", "[courtyard] J1 and J2 overlap on the front"), ("B 8.499 5 0", "0 violations"),
         ("F 8 5 90", "0 violations"), ("F 7.999 5 90", "[courtyard]"), ("F 12 1.749 270", "[overhang]"),
         ("F 12 1.75 270", "0 violations"),
     ] {

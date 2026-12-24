@@ -14,6 +14,19 @@ impl cli.Value for Millimeters {
 }
 
 @derive(Copy)
+pub struct Size { pub microns: i64 }
+
+impl cli.Value for Size {
+    fn kind() -> cli.Kind { .One }
+    fn read(move texts: Vec<str>) -> Self fails { cli.ValueError } {
+        let text = texts[texts.len() - 1].clone()
+        let microns = etch.positive_microns(text) ?? fail cli.ValueError { text, expected: "millimeters above 0 and up to 500, such as 0.25" }
+        Size { microns }
+    }
+    fn choices() -> Vec<str> { [] }
+}
+
+@derive(Copy)
 pub struct Interval { pub ms: u64 }
 
 impl cli.Value for Interval {

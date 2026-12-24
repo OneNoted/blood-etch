@@ -26,7 +26,7 @@ test "a check prints what is wrong and says so in its status" {
         let good = show("check lantern.etch --wires lantern.wires")
         assert good.status == 0 && good.out == "Lantern   0 violations\n" && good.err == ""
         let open = show("check loom.etch")
-        assert open.status == 1 && open.out == "" && open.err.contains("[open] A splits into separate islands")
+        assert open.status == 1 && open.err == "" && open.out.contains("[open] A splits into separate islands")
         assert show("check loom.etch --rules-only").status == 0
         std.sys.Fs.write("bad.etch", std.bytes.of_str("board A 10 10\nnet N\nvia M 1 1 1 0.5"))?
         let bad = show("check bad.etch")
@@ -58,8 +58,10 @@ test "a routed board can be checked, packed and verified" {
         assert packed.out.contains("F.Cu\t") && packed.out.contains("pcb-Loom.drl")
         assert show("fab verify woven.etch woven.zip").out.contains("matches the 8 files")
         let other = show("fab verify lantern.etch woven.zip")
-        assert other.status == 1 && other.err.contains("missing pcb-Lantern-F_Cu.gtl")
+        assert other.status == 1 && other.out.contains("missing pcb-Lantern-F_Cu.gtl")
         assert show("diff loom.etch woven.etch").status == 1
+        let refused = show("fab pack loom.etch -o loom.zip")
+        assert refused.status == 1 && refused.out == "" && refused.err.contains("[open]") && !std.sys.Fs.exists("loom.zip")?
     }
 }
 
@@ -80,7 +82,7 @@ test "a keypad goes from recipe to scan" {
         assert show("keypad board relay.matrix -o relay.etch").out == "Wrote the Relay board with 15 switches to relay.etch\n"
         assert show("keypad scan relay.etch relay.matrix 7 4 5").out.contains("R2\t1100\t4, 5")
         let broken = show("keypad scan relay.etch relay.matrix 7 4 5 --fault reverse:4 --paths")
-        assert broken.status == 1 && broken.err.contains("reverse D21") && broken.err.contains("ghost 8")
+        assert broken.status == 1 && broken.out.contains("reverse D21") && broken.out.contains("ghost 8")
         assert show("keypad decode relay.etch relay.matrix 1000/0000/0000/0000").out == "Unique chord: 7\n"
         assert show("keypad scan bridge.etch relay.matrix").status == 2
     }
@@ -90,6 +92,35 @@ test "input can come from a pipe" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture } {
         std.sys.Stdio.Capture.feed_text(example("bridge.etch"))
         assert show("info -").out.starts_with("Bridge   34 x 18 mm")
+        std.sys.Fs.write("marked.etch", std.bytes.of_str("\u{feff}${example("bridge.etch")}"))?
+        assert show("info marked.etch").out.starts_with("Bridge   34 x 18 mm")
+    }
+}
+
+test "force replaces a drawing, but never a file somebody wrote by hand" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        write_examples()?
+        assert show("draw bridge.etch -o -").out.starts_with("<svg") && !std.sys.Fs.exists("-")?
+        for command in ["draw bridge.etch -o loom.etch -f", "keypad board relay.matrix -o relay.matrix -f", "view loom.etch -o underside.edit -f"] {
+            let refused = show(command)
+            assert refused.status == 3 && refused.err.contains("does not replace it with something else")
+        }
+        for e in EXAMPLES { assert std.sys.Fs.read_text(e.name)? == e.text }
+        assert show("autoroute loom.etch -o loom.etch -f").status == 0 && show("check loom.etch").status == 0
+    }
+}
+
+layer std.sys.Fs.Full: std.sys.Fs needs { std.sys.Fs } {
+    fn write_all(_fd: std.os.Fd, _bytes: [u8]) fails { std.sys.IoError } { fail std.sys.io_of(std.os.ENOSPC, "") }
+    ..
+}
+
+test "a full disk leaves no half of a file" {
+    provide { std.sys.MemFs, std.sys.Fs.Full, std.sys.Stdio.Capture } {
+        write_examples()?
+        let full = show("draw bridge.etch -o bridge.svg")
+        assert full.status == 3 && full.err == "etch: bridge.svg: No space left on device\n"
+        assert !std.sys.Fs.exists("bridge.svg")?
     }
 }
 
@@ -97,7 +128,7 @@ test "help, version and mistakes on the command line" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture } {
         assert show("").out.contains("Usage: etch <COMMAND>") && show("fab --help").out.contains("verify")
         assert show("--version").out == "etch ${VERSION}\n"
-        for command in ["dance", "check", "check a b", "draw a --view left", "route a A.1", "margins a --window -1", "list pins"] {
+        for command in ["dance", "check", "check a b", "draw a --view left", "route a A.1", "margins a --window -1", "list pins", "autoroute a --width 0", "autoroute a --pitch 0", "probe sites a --tip 0"] {
             let shown = show(command)
             assert shown.status == 2 && shown.out == "" && shown.err != ""
         }
@@ -111,7 +142,7 @@ test "the examples give what tests/golden recorded" {
             let space = line.find(" ")?
             let shown = show(line[space + 1..])
             let recorded = std.sys.Fs.read_text("tests/golden/${line[..space]}")?
-            if shown.status > 1 || "${shown.out}${shown.err}" != recorded { changed.push("$line") }
+            if shown.status > 1 || shown.out != recorded || shown.err != "" { changed.push("$line") }
         }
         assert changed == []
     }

@@ -5,19 +5,17 @@ priv fn fabricate(command: FabCommand) -> Answer
     fails { etch.Fault, etch.Rejected, std.sys.IoError, Unreadable }
 {
     match command {
-        .Job { board, wires } => Answer { text: job_table(board.read()?.fabrication_files(wires.read()?)?) },
+        .Job { board, wires } => .Clean(job_table(board.read()?.fabrication_files(wires.read()?)?)),
         .Pack { board, wires, output } => {
             let layout = board.read()?
             let files = layout.fabrication_files(wires.read()?)?
-            let done = saved(output, etch.pack_files(files)?, "${files.len()} files for ${layout.name}")?
-            if !done.text.is_empty() { done.text.push("\n${job_table(files)}") }
-            done
+            saved(output, etch.pack_files(files)?, "${files.len()} files for ${layout.name}")?.explained(job_table(files))
         },
         .Verify { board, package, wires } => {
             let files = board.read()?.fabrication_files(wires.read()?)?
             let differences = etch.verify_package(files, read_bytes(package)?)?
-            if differences.is_empty() { return Answer { text: "$package matches the ${files.len()} files of the board" } }
-            Answer { text: "$package differs from the board\n${describe_mismatches(differences)}", is_clean: false }
+            if differences.is_empty() { return .Clean("$package matches the ${files.len()} files of the board") }
+            .Findings("$package differs from the board\n${describe_mismatches(differences)}")
         },
         .Plot { board, layer, output } => {
             let layout = board.read()?
@@ -29,16 +27,16 @@ priv fn fabricate(command: FabCommand) -> Answer
             saved(output, placement_csv(board.read()?, all), "${if all { "all" } else { "surface-mount" }} positions")?
         },
         .Expect { board, layer, detail } => {
-            Answer { text: describe_artwork(board.read()?.artwork(layer.layer)?, detail.objects) }
+            .Clean(describe_artwork(board.read()?.artwork(layer.layer)?, detail.objects))
         },
         .Inspect { file, detail } => {
             let source = read_file(file)?
-            Answer { text: describe_artwork(etch.read_artwork(source, etch.detect_format(source))?, detail.objects) }
+            .Clean(describe_artwork(etch.read_artwork(source, etch.detect_format(source))?, detail.objects))
         },
         .Compare { board, layer, file } => {
             let actual = etch.read_artwork(read_file(file)?, layer.layer.format())?
             let diff = board.read()?.artwork(layer.layer)?.compare(actual)
-            Answer { text: diff.text(layer.layer), is_clean: diff.count() == 0 }
+            judged(diff.text(layer.layer), diff.count() == 0)
         },
         .Audit { board, stem, wires } => {
             let layout = board.read()?
@@ -91,7 +89,7 @@ priv fn audit(board: etch.Board, stem: str) -> Answer needs { std.sys.Fs, std.sy
         }
     }
     let summary = "${board.name}   $matching/${layers.len()} files match, $matched matched objects"
-    Answer { text: "$summary, ${etch.counted(differences, "difference")} in comparable files$details", is_clean: matching == layers.len() }
+    judged("$summary, ${etch.counted(differences, "difference")} in comparable files$details", matching == layers.len())
 }
 
 priv fn incomparable(layer: etch.Layer, reason: str) -> str {
