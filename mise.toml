@@ -41,3 +41,8 @@ run = [
 description = "Record the output of the examples again, after a change that is meant"
 depends = ["build"]
 run = "tests/golden/update.sh build/etch"
+
+[tasks.test-library]
+description = "Compare the library for browsers with the program (needs Node)"
+depends = ["build", "wasm"]
+run = "node tests/library.mjs"
