@@ -87,6 +87,21 @@ place D7 Lamp Red F 66.04 26.67 180 GND L7
 
 label F 57.15 32.0 0 0.4 0.25 DICE
 "### }
+    Example { name: "dice.wires", about: "The wiring schedule of dice.etch", text: r###"VCC J1.1 U1.1 U1.8 C1.1
+GND J1.2 U1.4 C1.2 SW1.2 D1.K D2.K D3.K D4.K D5.K D6.K D7.K
+MID U1.5 R4.1
+DIA U1.6 R1.1 R7.1
+ANTI U1.7 R3.1 R5.1
+ROW U1.2 R2.1 R6.1
+ROLL U1.3 SW1.1
+L1 R1.2 D1.A
+L2 R2.2 D2.A
+L3 R3.2 D3.A
+L4 R4.2 D4.A
+L5 R5.2 D5.A
+L6 R6.2 D6.A
+L7 R7.2 D7.A
+"### }
     Example { name: "bridge.etch", about: "Two headers, four nets, no parts: the smallest board", text: r###"board Bridge 34 18
 rules 0.2 0.5 0.2 0.3 0.15
 

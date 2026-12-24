@@ -43,6 +43,7 @@ example() {
 {
     printf 'namespace etch.cli\n\npub struct Example { pub name: str, pub about: str, pub text: str }\n\npub const EXAMPLES: Vec<Example> = [\n'
     example dice.etch "An electronic die with seven LEDs, not routed yet"
+    example dice.wires "The wiring schedule of dice.etch"
     example bridge.etch "Two headers, four nets, no parts: the smallest board"
     example lantern.etch "Three LEDs with resistors on both sides"
     example lantern.wires "The wiring schedule of lantern.etch"
