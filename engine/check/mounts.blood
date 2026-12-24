@@ -1,0 +1,65 @@
+namespace etch
+
+priv fn check_mounts(board: Board, mut report: Report) {
+    for i in 0..board.mounts.len() {
+        check_mount(board, i, mut report)
+        let mount = board.mounts[i]
+        let relief = board.relief(mount)
+        for j in 0..board.copper.len() {
+            if !mount.reaches(relief, board.copper[j].shape) { continue }
+            let why = "copper inside ${mm(relief)} mm exclusion around ${mount.part} on line ${mount.line}"
+            report.add(Issue.new(.Mount, why).near(i).on(board, j))
+        }
+    }
+}
+
+priv fn check_mount(board: Board, i: u64, mut report: Report) {
+    let mount = board.mounts[i]
+    let rules = board.rules
+    let name = "line ${mount.line} ${mount.part}"
+    if mount.drill < rules.drill {
+        report.add(Issue.new(.MountDrill, "$name drill below ${mm(rules.drill)} mm").near(i))
+    }
+    let rim = max(mount.head, mount.drill + 2 * rules.edge)
+    if Bounds.around(mount.at, mount.at).margin_within(board.sheet()) < rim {
+        report.add(Issue.new(.MountEdge, "$name needs ${half_mm(rim)} mm from center to edge").near(i))
+    }
+    for j in 0..i {
+        let other = board.mounts[j]
+        let apart = 4 * mount.at.squared_distance(other.at)
+        if apart < square(mount.drill + other.drill + 2 * rules.gap) {
+            report.add(Issue.new(.Web, "$name too close to drill ${other.part}").near(j).near(i))
+        }
+        if apart < square(mount.head + other.head) {
+            report.add(Issue.new(.Hardware, "$name overlaps hardware ${other.part}").near(j).near(i))
+        }
+    }
+}
+
+pub fn Mount.reaches(mount: Mount, relief: i64, shape: Shape) -> bool {
+    shape.distance_to_point(mount.at) < Reach.apart(relief, shape.thickness(), 0)
+}
+
+priv fn check_assembly(board: Board, mut report: Report) {
+    let placed: Vec<(Component, Bounds)> = []
+    for part in board.components() {
+        let .Some(yard) = part.courtyard() else { continue }
+        let first = part.pads[0].copper
+        for i in 0..board.mounts.len() {
+            let mount = board.mounts[i]
+            if yard.distance_to_point(mount.at) < Reach.apart(mount.head, 0, 0) {
+                let why = "${part.name} courtyard conflicts with ${mount.part} on line ${mount.line}"
+                report.add(Issue.new(.MountYard, why).near(i).on(board, first))
+            }
+        }
+        if !board.sheet().contains(yard) {
+            report.add(Issue.new(.Overhang, "${part.name} courtyard extends beyond the board").on(board, first))
+        }
+        for (other, bounds) in placed {
+            if other.pose.side != part.pose.side || !bounds.overlaps(yard) { continue }
+            let why = "${other.name} and ${part.name} overlap on ${part.pose.side.letter()}"
+            report.add(Issue.new(.Courtyard, why).on(board, other.pads[0].copper).on(board, first))
+        }
+        placed.push((part.clone(), yard))
+    }
+}

@@ -1,0 +1,70 @@
+namespace etch
+
+@derive(Copy)
+priv struct LockedSite { side: Side, spot: Spot }
+
+@derive(Copy)
+pub struct Exclusion { pub side: Side, pub at: Point, pub diameter: i64 }
+
+pub struct Jig {
+    pub layers: Layers
+    pub tip: ProbeTip
+    pub pitch: i64
+    pub exclusions: Vec<Exclusion> = []
+    priv locks: Map<str, LockedSite>
+}
+
+pub fn Jig.read(board: Board, source: str) -> Jig fails { Fault } {
+    let statements = read_statements(source, .Jig)?
+    if statements.is_empty() { fail Fault.wrong("missing fixture header") }
+    let line = statements[0].line
+    try {
+        let jig = read_jig_header(board, statements[0])?
+        for i in 1..statements.len() {
+            line = statements[i].line
+            jig.read_line(board, statements[i])?
+        }
+        jig
+    } catch { fault => fail fault.on(.Jig, line) }
+}
+
+priv fn read_jig_header(board: Board, s: Statement) -> Jig fails { Fault } {
+    if s.word() != "fixture" { fail Fault.expected("fixture NAME F|B|both TIP ERROR PITCH") }
+    s.expect("fixture NAME F|B|both TIP ERROR PITCH")?
+    if s.words[1] != board.name { fail Fault.expected("fixture for ${board.name}") }
+    let layers: Layers = if s.words[2] == "both" { .Both } else { s.side(2)?.layers() }
+    let jig = Jig { layers, tip: ProbeTip { diameter: s.size(3)?, tolerance: s.microns(4)? }, pitch: s.size(5)?, locks: Map.new() }
+    if jig.pitch < jig.tip.disk() { fail Fault.wrong("pitch smaller than tip plus registration allowance") }
+    jig
+}
+
+priv fn Jig.read_line(mut jig: Jig, board: Board, s: Statement) fails { Fault } {
+    match s.word() {
+        "contact" => {
+            s.expect("contact REF.PIN F|B C|N|E|S|W")?
+            let pin = s.words[1].clone()
+            let copper = board.copper[board.pin_named(pin)?]
+            let side = s.side(2)?
+            let .Some(spot) = Spot.from_name(s.words[3]) else { fail Fault.expected("C, N, E, S or W") }
+            if !jig.layers.include(side) || !copper.layers.include(side) { fail Fault.wrong("$pin unavailable on ${s.words[2]}") }
+            if jig.locks.contains(pin) { fail Fault.wrong("multiple contacts for $pin") }
+            jig.locks.insert(pin, LockedSite { side, spot })
+        },
+        "exclude" => {
+            s.expect("exclude F|B X Y DIAMETER")?
+            if jig.exclusions.len() >= 64 { fail Fault.too_many(64, "circular exclusions") }
+            let zone = Exclusion { side: s.side(1)?, at: s.point(2)?, diameter: s.size(4)? }
+            if !jig.layers.include(zone.side) { fail Fault.wrong("exclusion on unused face") }
+            if !board.contains(zone.at) { fail Fault.wrong("exclusion center outside board") }
+            jig.exclusions.push(zone)
+        },
+        _ => fail Fault.expected("contact or exclude"),
+    }
+}
+
+pub fn Jig.allows(jig: Jig, pin: str, side: Side, site: Site) -> bool {
+    if jig.locks.lookup(pin) is .Some(lock) && (lock.side != side || lock.spot != site.spot) { return false }
+    jig.exclusions.all { zone =>
+        zone.side != side || 4 * site.at.squared_distance(zone.at) >= square(jig.tip.disk() + zone.diameter)
+    }
+}

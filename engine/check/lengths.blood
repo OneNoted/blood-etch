@@ -1,0 +1,74 @@
+namespace etch
+
+@derive(Copy, Eq)
+pub struct Length { pub straight: i64 = 0, pub diagonal: i64 = 0 }
+
+@derive(Copy, Eq)
+pub struct Routing { pub front: Length = Length {}, pub back: Length = Length {}, pub vias: u64 = 0 }
+
+pub fn Line.length(line: Line) -> Length {
+    let dx = (line.a.x - line.b.x).abs()
+    let dy = (line.a.y - line.b.y).abs()
+    if dx == 0 || dy == 0 { Length { straight: dx + dy } } else { Length { diagonal: dx } }
+}
+
+pub fn Length.plus(a: Length, b: Length) -> Length {
+    Length { straight: a.straight + b.straight, diagonal: a.diagonal + b.diagonal }
+}
+
+pub fn Length.minus(a: Length, b: Length) -> Length {
+    Length { straight: a.straight - b.straight, diagonal: a.diagonal - b.diagonal }
+}
+
+pub fn Length.microns(length: Length) -> i64 {
+    let slope = nearest_root(2 * square(length.diagonal))
+    length.straight + if length.diagonal < 0 { -slope } else { slope }
+}
+
+pub fn nearest_root(n: i64) -> i64 {
+    let whole = n.to_u64().isqrt().to_i64()
+    if n - square(whole) > whole { whole + 1 } else { whole }
+}
+
+pub fn Length.exceeds(length: Length, limit: i64) -> bool {
+    let excess = length.straight - limit
+    let diagonal = 2 * square(length.diagonal)
+    if length.diagonal > 0 { excess >= 0 || diagonal > square(excess) } else { excess > 0 && square(excess) > diagonal }
+}
+
+pub fn Routing.total(routing: Routing) -> Length { routing.front.plus(routing.back) }
+
+pub fn Board.routing(board: Board) -> Vec<Routing> {
+    let rows: Vec<Routing> = Vec.filled(board.nets.len(), Routing {})
+    for c in board.copper {
+        match (c.role, c.shape) {
+            (.Via { .. }, _) => { rows[c.net].vias += 1 },
+            (_, .Stroke { line, .. }) if c.layers is .Front => { rows[c.net].front = rows[c.net].front.plus(line.length()) },
+            (_, .Stroke { line, .. }) => { rows[c.net].back = rows[c.net].back.plus(line.length()) },
+            _ => (),
+        }
+    }
+    rows
+}
+
+priv fn check_lengths(board: Board, mut report: Report) {
+    if board.limits.is_empty() { return }
+    let rows = board.routing()
+    for limit in board.limits {
+        let threshold = "${mm(limit.maximum)} mm on line ${limit.line}"
+        match limit.of {
+            .Net(net) => {
+                let length = rows[net].total()
+                if !length.exceeds(limit.maximum) { continue }
+                let why = "${board.nets[net].name} exceeds $threshold (rounded length ${mm(length.microns())} mm)"
+                report.add(Issue.new(.Length, why))
+            },
+            .Difference { a, b } => {
+                let (first, second) = (rows[a].total(), rows[b].total())
+                if !first.minus(second).exceeds(limit.maximum) && !second.minus(first).exceeds(limit.maximum) { continue }
+                let why = "${board.nets[a].name} and ${board.nets[b].name} differ by more than $threshold"
+                report.add(Issue.new(.Skew, why))
+            },
+        }
+    }
+}

@@ -1,0 +1,40 @@
+namespace etch
+
+pub struct Legend {
+    pub line: u64
+    pub side: Side
+    pub width: i64
+    pub text: Option<str> = .None
+    pub strokes: Vec<Line> = []
+}
+
+priv fn read_legend(mut board: Board, s: Statement) fails { Fault } {
+    if board.legends.len() == 128 { fail Fault.too_many(128, "legend statements") }
+    let legend = if s.word() == "label" { read_label(s)? } else { read_silk(s)? }
+    for stroke in legend.strokes {
+        if !board.contains(stroke.a) || !board.contains(stroke.b) {
+            fail Fault.wrong("legend point outside board outline")
+        }
+    }
+    if board.ink_strokes() + legend.strokes.len() > 4096 { fail Fault.too_many(4096, "legend strokes") }
+    board.legends.push(legend)
+}
+
+pub fn Board.ink_strokes(board: Board) -> u64 { board.legends.fold(0) { n, legend => n + legend.strokes.len() } }
+
+priv fn read_label(s: Statement) -> Legend fails { Fault } {
+    s.expect("label F|B X Y ANGLE STEP WIDTH TEXT ...")?
+    let face = Typeface { center: s.point(2)?, side: s.side(1)?, turn: s.turn(4)?, step: s.size(5)? }
+    let width = s.size(6)?
+    if width > face.step { fail Fault.wrong("letter stroke exceeds grid step") }
+    let text = std.text.join(s.words.slice(7, s.len()), " ")
+    let strokes = letter_strokes(face, text)?
+    Legend { line: s.line, side: face.side, width, text: .Some(text), strokes }
+}
+
+priv fn read_silk(s: Statement) -> Legend fails { Fault } {
+    if s.len() < 7 || s.len() % 2 == 0 { fail Fault.expected("silk F|B WIDTH X Y X Y ...") }
+    Legend { line: s.line, side: s.side(1)?, width: s.size(2)?, strokes: s.polyline(3)? }
+}
+
+pub fn Legend.stroke(legend: Legend, line: Line) -> Shape { .Stroke { line, width: legend.width } }

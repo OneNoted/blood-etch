@@ -1,0 +1,85 @@
+namespace etch
+
+@derive(Copy, Eq)
+pub struct ProbeTip { pub diameter: i64, pub tolerance: i64 }
+
+@derive(Copy, Eq, std.Enum)
+pub enum Spot {
+    @std.Name(text: "C") Center
+    @std.Name(text: "N") North
+    @std.Name(text: "E") East
+    @std.Name(text: "S") South
+    @std.Name(text: "W") West
+}
+
+@derive(Copy, Eq)
+pub struct Site { pub spot: Spot, pub at: Point }
+
+@derive(Copy, Eq)
+pub enum Obstruction { OppositeFace, NarrowRing, NoRadius, SmallLand, Drills }
+
+pub enum Access { Open { sites: Vec<Site> }, Closed { why: Obstruction } }
+
+priv const MAX_BORE_CHECKS: u64 = 1_000_000
+
+@derive(Copy)
+priv struct Bore { at: Point, diameter: i64 }
+
+pub fn ProbeTip.disk(tip: ProbeTip) -> i64 { tip.diameter + 2 * tip.tolerance }
+
+pub fn Obstruction.text(why: Obstruction) -> str {
+    match why {
+        .OppositeFace => "opposite face",
+        .NarrowRing => "ring too narrow",
+        .NoRadius => "no whole-micron radius",
+        .SmallLand => "land too small",
+        .Drills => "blocked by drills",
+    }
+}
+
+pub fn Board.probe_access(board: Board, layers: Layers, tip: ProbeTip) -> Vec<(u64, Access)> fails { Fault } {
+    let bores = [Bore { at: c.at(), diameter: c.drill() ?? 0 } for c in board.copper if c.drill() is .Some(_)]
+    for mount in board.mounts { bores.push(Bore { at: mount.at, diameter: mount.drill }) }
+    let found: Vec<(u64, Access)> = []
+    let checks: u64 = 0
+    for i in 0..board.copper.len() {
+        let c = board.copper[i]
+        if !c.is_pad() { continue }
+        let access: Access = if c.layers.meet(layers) { exposed_sites(c, tip.disk()) } else { .Closed(.OppositeFace) }
+        if access is .Open(sites) {
+            checks += sites.len() * bores.len()
+            if checks > MAX_BORE_CHECKS { fail Fault.wrong("probe plan exceeds one million bore comparisons") }
+            let clear = [site for site in sites if clears_bores(site.at, tip.disk(), bores)]
+            access = if clear.is_empty() { .Closed(.Drills) } else { .Open(clear) }
+        }
+        found.push((i, access))
+    }
+    found
+}
+
+priv fn exposed_sites(pad: Copper, disk: i64) -> Access {
+    let at = pad.at()
+    let (w, h) = (pad.shape.width(), pad.shape.height())
+    let sites: Vec<Site> = []
+    let reach = if pad.drill() is .Some(drill) {
+        if w - drill < 2 * disk { return .Closed(.NarrowRing) }
+        let (low, high) = ((drill + disk + 1) / 2, (w - disk) / 2)
+        if low > high { return .Closed(.NoRadius) }
+        Point { x: (low + high) / 2, y: (low + high) / 2 }
+    } else {
+        if min(w, h) < disk { return .Closed(.SmallLand) }
+        sites.push(Site { spot: .Center, at })
+        Point { x: (w - disk) / 2, y: (h - disk) / 2 }
+    }
+    for (spot, offset) in [
+        (Spot.North, Point { y: -reach.y }), (Spot.East, Point { x: reach.x }),
+        (Spot.South, Point { y: reach.y }), (Spot.West, Point { x: -reach.x }),
+    ] {
+        if offset != (Point {}) { sites.push(Site { spot, at: at.plus(offset) }) }
+    }
+    .Open(sites)
+}
+
+priv fn clears_bores(at: Point, disk: i64, bores: Vec<Bore>) -> bool {
+    bores.all { bore => 4 * at.squared_distance(bore.at) >= square(disk + bore.diameter) }
+}

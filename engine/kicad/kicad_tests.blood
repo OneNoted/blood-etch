@@ -1,0 +1,195 @@
+namespace etch
+
+priv fn pcb_of(source: str) -> str fails { Fault } { Board.read(source)?.to_kicad() }
+
+priv fn replace_once(text: str, old: str, new: str) -> str fails { Fault } {
+    if text.count(old) != 1 { fail Fault.wrong("the sample has '$old' ${text.count(old)} times") }
+    text.replace(old, new)
+}
+
+priv fn match_fault(source: str, pcb: str) -> str {
+    try {
+        let root = read_pcb(pcb)?
+        Board.read(source)?.match_pads(root, NetNames.read(root)?)?
+        "all pads match"
+    } catch { Fault { problem, .. } => problem.text() }
+}
+
+test "strings, escapes and lines survive reading" {
+    let root = read_pcb("(kicad_pcb\n(title \"Σ (μm) \\\"etch\\\" \\\\ ok\")\n(net 12 \"12\")\n(net 13 \"\"))")?
+    assert root.scalar("title")? == "Σ (μm) \"etch\" \\ ok" && root.count("net") == 2
+    let net = root.children[1]
+    assert net.line == 3 && !net.atoms[0].is_quoted && net.atoms[1].is_quoted && root.children[2].atoms[1].text == ""
+}
+
+test "broken nesting is refused with its line" {
+    for text in [
+        "(x)", "(kicad_pcb x)", "(kicad_pcb () )", "(", ")", "()", "(kicad_pcb)(x)", "(x (y \"a\\b\"))", "(kicad_pcb (x \"a\"b))",
+        "(kicad_pcb (x \"a))", "(kicad_pcb ((x)))", "", "(kicad_pcb ${"(x ".repeat(32)}", "(kicad_pcb (${"A".repeat(4097)}))",
+        "(kicad_pcb (x \"${"A".repeat(4097)}\"))",
+    ] {
+        assert (try read_pcb(text)).is_err()
+    }
+    try {
+        let _ = read_pcb("(kicad_pcb\n(net 1 \"abc")?
+        assert false
+    } catch { fault => assert fault.text().contains("line 2") }
+    let twice = read_pcb("(kicad_pcb (version 1) (version 2))")?
+    assert (try twice.scalar("version")).is_err() && (try twice.scalar("generator")).is_err()
+}
+
+test "an export holds footprints, tracks and signed offsets" {
+    let text = pcb_of(HOP)?
+    for wanted in [
+        "(title_block (title \"Hop\"))", "(footprint \"Inline_J1\" (layer \"F.Cu\") (at 18 5)", "(property \"Reference\" \"J1\"",
+        "(pad \"2\" thru_hole circle (at -16 0) (size 1.6 1.6) (drill 0.8)", "(net 1 \"S\")",
+        "(gr_rect (start 0 0) (end 20 10)", "(via (at 10 5) (size 0.8) (drill 0.4) (layers \"F.Cu\" \"B.Cu\") (net 1))",
+        "(segment (start 10 5) (end 18 5) (width 0.35) (layer \"B.Cu\") (net 1))",
+    ] {
+        assert text.contains(wanted)
+    }
+    let root = read_pcb(text)?
+    assert root.scalar("version")? == "20240108" && root.count("via") == 1 && root.count("segment") == 2
+}
+
+test "lands keep their size, mask and paste in KiCad" {
+    let chip = pcb_of(CHIP)?
+    assert chip.contains("(attr smd)") && chip.contains("(pad \"K\" smd oval (at -1 0 -90) (size 0.801 1.2)")
+    assert chip.contains("(layers \"B.Cu\" \"B.Paste\" \"B.Mask\")") && !chip.contains("(drill ")
+    let reduced = pcb_of(REDUCED)?
+    assert reduced.contains("(solder_paste_margin -0.075)") && reduced.contains("(layers \"B.Cu\" \"B.Mask\")")
+    let mixed = pcb_of("${CHIP}footprint Mix\nland 1 0 0 1 1 rect\nhole 2 0 2 1 0.4\nend\nplace J1 Mix Edge F 2 2 0 N M")?
+    assert mixed.contains("(attr through_hole)") && mixed.contains("(attr smd)") && mixed.contains("(drill 0.4)")
+}
+
+test "bodies, mounts and silk are drawn where they belong" {
+    let housing = pcb_of("${HOUSING}place J2 Test X B 15 15 90 N")?
+    assert housing.contains("(fp_rect (start -1.5 -1) (end 1.5 1)") && housing.contains("(fp_rect (start -1.75 1.25) (end 1.75 -1.25)")
+    assert housing.contains("(layer \"B.CrtYd\")") && housing.contains("(layer \"F.CrtYd\")") && housing.contains("(justify mirror)")
+    let holes = pcb_of(HOLES)?
+    for wanted in [
+        "(footprint \"Mount_2.2\" (layer \"F.Cu\") (at 4 5)", "(attr exclude_from_pos_files exclude_from_bom)",
+        "(fp_circle (center 0 0) (end 2.25 0)",
+        "(pad \"\" np_thru_hole circle (at 0 0) (size 2.2 2.2) (drill 2.2) (layers \"*.Cu\" \"*.Mask\"))",
+    ] {
+        assert holes.contains(wanted)
+    }
+    let silk = pcb_of(TAG)?
+    assert silk.contains("(gr_line (start 2 3) (end 5 6) (stroke (width 0.2) (type default)) (layer \"B.SilkS\"))")
+}
+
+test "the project carries rules, classes and via sizes" {
+    let plain = Board.new("A", 1000, 1000).to_kicad_project()
+    for wanted in ["\"track_width\": 0.25", "\"via_diameter\": 0.8", "\"via_drill\": 0.4", "\"min_via_diameter\": 0.6"] {
+        assert plain.contains(wanted)
+    }
+    let strict = Board.read("board A 10 10\nrules 0.367 0.8 0.35 0.6 0.21")?.to_kicad_project()
+    for wanted in [
+        "\"via_diameter\": 1.02", "\"via_drill\": 0.6", "\"clearance\": 0.367", "\"track_width\": 0.35",
+        "\"min_copper_edge_clearance\": 0.8", "\"min_hole_to_hole\": 0.367", "\"min_via_annular_width\": 0.21",
+    ] {
+        assert strict.contains(wanted)
+    }
+    let board = Board.read("${CLASSES}class Servo 0.35 0.21 B\nrouter 1.2 0.6 12.5")?
+    let classes = board.to_kicad_project()
+    assert classes.contains("\"Rail\"") && classes.contains("\"Servo\"") && classes.contains("\"pattern\": \"D\"")
+    assert !classes.contains("\"pattern\": \"C\"") && classes.contains("\"via_diameter\": 1.2") && board.via == .Some(ViaRule { width: 1200, drill: 600, cost: 12_500 })
+    let rules = board.to_kicad_rules()
+    assert rules.contains("A.NetClass == 'Rail'") && rules.contains("(constraint track_width (min 0.6mm))") && !rules.contains("Servo")
+}
+
+test "changed pads are noticed" {
+    let chip = pcb_of(CHIP)?
+    assert match_fault(CHIP, chip) == "all pads match"
+    assert match_fault(CHIP, replace_once(chip, "(net 1 \"N\"))", "(net 2 \"M\"))")?).contains("D1.A on M")
+    assert match_fault(CHIP, replace_once(chip, "(net 1 \"N\"))", "(net 1 \"n\"))")?).contains("disagrees")
+    assert match_fault(CHIP, replace_once(chip, "(at 8 6 -90)", "(at 8.001 6 -90)")?).contains("placement changed")
+    assert match_fault(CHIP, replace_once(chip, "(net 1 \"N\"))", "(net 1 \"N\")(clearance 1))")?).contains("unsupported pad option clearance")
+    let hop = pcb_of(HOP)?
+    assert match_fault(HOP, replace_once(hop, "pad \"2\"", "pad \"1\"")?).contains("duplicate J1.1")
+    assert match_fault(HOP, replace_once(hop, "(footprint", "(omitted")?).contains("missing terminal")
+    assert match_fault(HOP, replace_once(hop, "(at -16 0)", "(at -15 0)")?).contains("J1.2 moved")
+    let reduced = pcb_of(REDUCED)?
+    assert match_fault(REDUCED, replace_once(reduced, "smd oval", "smd rect")?).contains("shape")
+    assert match_fault(REDUCED, replace_once(reduced, "B.Paste\" \"B.Mask", "F.Paste\" \"B.Mask")?).contains("missing layer B.Paste")
+    assert match_fault(REDUCED, replace_once(reduced, "margin -0.075", "margin -0.07")?).contains("paste inset")
+    let holes = pcb_of(HOLES)?
+    assert match_fault(HOLES, holes) == "all pads match"
+    assert match_fault(HOLES, replace_once(holes, "(drill 2.2)", "(drill 2.201)")?).contains("drill diameter")
+    assert match_fault(HOLES, replace_once(holes, "(at 4 5)", "(at 4.001 5)")?).contains("hole moved")
+}
+
+priv fn tracks_of(body: str) -> str {
+    try {
+        let root = read_pcb("(kicad_pcb (layers (0 \"F.Cu\" signal)(2 \"B.Cu\" signal))\n$body)")?
+        std.text.join(read_tracks(root, NetNames.read(root)?)?, "\n")
+    } catch { Fault { problem, .. } => "refused: ${problem.text()}" }
+}
+
+test "tracks come back as statements" {
+    let root = read_pcb(pcb_of(HOP)?)?
+    let statements = read_tracks(root, NetNames.read(root)?)?
+    assert statements == ["via S 10 5 0.8 0.4", "track S F 0.25 2 5 10 5", "track S B 0.35 10 5 18 5"]
+    let quoted = "(net 1 \"S\") (segment (start 0.250000 1)(end 2.25 3)(width 0.300)(layer \"F.Cu\")(net \"1\"))"
+    assert tracks_of(quoted) == "track 1 F 0.3 0.25 1 2.25 3"
+}
+
+test "tracks that Etch cannot hold are never dropped silently" {
+    let via = "(via (at 4 5)(layers \"F.Cu\" \"B.Cu\")(size 1)(drill 0.4)"
+    for extra in [
+        "(zone)", "(arc)", "(group)", "(via blind)", "(net 1 \"S\")(net 1 \"N\")",
+        "(segment (start 0 0)(end 1 2)(width 1)(layer \"B.Cu\")(net \"B\"))",
+    ] {
+        assert tracks_of("$via(net \"S\"))$extra").contains("refused")
+    }
+    for option in ["(net 1)", "(net \"S\")(capping yes)", "(net \"S\")(locked yes)", "(net \"a b\")"] {
+        assert tracks_of("$via$option)").contains("refused")
+    }
+    assert tracks_of("(segment (start 0 0)(end 1 1)(width 0.20001)(layer \"B.Cu\")(net \"S\"))").contains("submicron")
+    let inner = read_pcb("(kicad_pcb(layers(0 F.Cu signal)(1 In1.Cu signal)(2 B.Cu signal)))")?
+    assert (try read_tracks(inner, NetNames.read(inner)?)).is_err()
+}
+
+priv fn adopted(source: str, pcb: str, wires: str) -> str {
+    try {
+        let wiring: Option<Wiring> = if wires == "" { .None } else { .Some(Wiring.read(wires)?) }
+        adopt_tracks(source, pcb, wiring)?
+    } catch {
+        Fault { problem, .. } => problem.text(),
+        Rejected { report, .. } => report.text(),
+    }
+}
+
+test "adopting takes the tracks and leaves the rest of the source" {
+    let pcb = replace_once(pcb_of(HOP)?, "(width 0.25)", "(width 0.275)")?
+    let result = adopted(NAMED_HOP, pcb, "S J1.1 J1.2")
+    assert result.contains("track S F 0.275 2 5 10 5") && result.contains("length S 16")
+    assert !result.contains("stitch") && !result.contains("Way") && adopted(result, pcb, "S J1.1 J1.2") == result
+}
+
+test "a different board or a board that fails its checks is not adopted" {
+    let pcb = pcb_of(HOP)?
+    for (from, to, reason) in [
+        ("(end 20 10)", "(end 21 10)", "profile"), ("(paper \"A4\")", "(zone)", "unsupported board item"),
+        ("(at -16 0)", "(at -15 0)", "moved"), ("(width 0.25)", "(width 0.1)", "[width]"),
+    ] {
+        assert adopted(NAMED_HOP, replace_once(pcb, from, to)?, "").contains(reason)
+    }
+    assert adopted(NAMED_HOP.replace("length S 16", "length S 15"), pcb, "").contains("[length]")
+    assert adopted(NAMED_HOP, pcb, "N J1.1 J1.2").contains("[assignment]")
+}
+
+test "silk of the donor has to agree with the layout" {
+    let source = "${NAMED_HOP}silk B 0.2 4 2 9 2"
+    let pcb = pcb_of(source)?
+    assert adopted(source, replace_once(pcb, "(start 4 2) (end 9 2)", "(start 9 2) (end 4 2)")?, "").contains("silk B 0.2 4 2 9 2")
+    let end = "0.2) (type default)) (layer \"B.SilkS\""
+    for (to, reason) in [
+        ("0.25) (type default)) (layer \"B.SilkS\"", "matched"), ("0.2) (type dash)) (layer \"B.SilkS\"", "style"),
+        ("0.2) (type default)) (layer \"F.SilkS\"", "matched"), ("0.2) (type default)) (layer \"B.Cu\"", "unexpected drawing"),
+    ] {
+        assert adopted(source, replace_once(pcb, end, to)?, "").contains(reason)
+    }
+    assert adopted(source, replace_once(pcb, "(start 4 2)", "(start 4.001 2)")?, "").contains("missing layout line")
+    assert adopted("${NAMED_HOP}label F 7 2 0 0.2 0.15 SW", pcb_of(HOP)?, "").contains("silkscreen strokes, found 0")
+}

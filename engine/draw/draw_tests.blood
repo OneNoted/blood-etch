@@ -1,0 +1,89 @@
+namespace etch
+
+priv const TINY: str = "board Tiny 4.5 2\nnet A\npad J.1 A 1 1 1.601 0.801\ntrack A F 0.201 1 1 3 1\ntrack A B 0.2 1 1 3 1"
+
+priv fn has_all(text: str, parts: Vec<str>) -> bool { parts.all { part => text.contains(part) } }
+
+test "a drawing has the size of the board and exact widths" {
+    let drawing = Board.read(TINY)?.draw_copper(.Both, false)?
+    assert has_all(drawing, [
+        "width='4.5mm' height='2mm' viewBox='0 0 9000 4000'", "stroke-width='402'", "r='1601'", "r='801'",
+        "J.1 / 1.601 mm / drill 0.801 mm", "id='front'", "id='back'",
+    ])
+    assert !drawing.contains("scale(")
+}
+
+test "each view shows its own face, the back is mirrored" {
+    let board = Board.read(TINY)?
+    let (front, back) = (board.draw_copper(.Front, false)?, board.draw_copper(.Back, false)?)
+    assert front.contains("id='front'") && !front.contains("id='back'") && !front.contains("scale(")
+    assert has_all(back, ["translate(9000 0) scale(-1 1)", "id='back'", "id='plated'", "id='drills'"]) && !back.contains("id='front'")
+    let chip = Board.read(CHIP)?
+    assert chip.draw_copper(.Back, false)?.contains("width='2400' height='1602' rx='801'")
+    assert !chip.draw_copper(.Front, false)?.contains("D1.K") && chip.draw_assembly(.Back).contains("rx='801'")
+}
+
+test "airwires are drawn on request" {
+    let stacked = "board Test 20 20\nnet N\nfootprint L\nland 1 0 0 1 1 rect\nend\nplace J1 L Test F 4 4 0 N\nplace J2 L Test B 4 4 0 N"
+    let board = Board.read(stacked)?
+    assert has_all(board.draw_copper(.Both, true)?, ["id='airwires'", "J1.1 to J2.1 / change", "r='1500'"])
+    assert !board.draw_copper(.Both, false)?.contains("airwires")
+}
+
+test "paste shrinks by its inset" {
+    let board = Board.read(REDUCED)?
+    let drawing = board.draw_paste(.Back)?
+    assert has_all(drawing, ["translate(20000 0) scale(-1 1)", "width='2700' height='1700' rx='850'", "D1.A"]) && !drawing.contains("D1.B")
+    assert board.copper[0].shape.width() == 1500 && (try board.draw_paste(.Front)).is_err()
+    assert has_all(Board.read(CHIP)?.draw_paste(.Back)?, ["width='2400' height='1602' rx='801'", "D1.A", "D1.K"])
+}
+
+test "silk of one face is drawn alone" {
+    let board = Board.read(TAG)?
+    let (front, back) = (board.draw_silk(.Front), board.draw_silk(.Back))
+    assert front.contains("Legend line 2") && !front.contains("Legend line 3")
+    assert has_all(back, ["translate(40000 0) scale(-1 1)", "M4000 6000L10000 12000"]) && back.count("<path") == 2
+}
+
+test "an assembly drawing shows the parts of one face and all plated pads" {
+    let board = Board.read("${HOUSING}place J2 Test X B 15 15 90 N")?
+    let (front, back) = (board.draw_assembly(.Front), board.draw_assembly(.Back))
+    assert has_all(front, [">J1</text>", "J2.1 / 1 mm", "stroke-dasharray="]) && !front.contains(">J2</text>") && !front.contains("scale(-1 1)")
+    assert has_all(back, [
+        "translate(40000 0) scale(-1 1)", "translate(60000 0) scale(-1 1)'>J2</text>", "x='27500' y='26500' width='5000' height='7000'",
+    ])
+    assert !back.contains(">J1</text>")
+    let holes = Board.read(HOLES)?
+    assert has_all(holes.draw_copper(.Front, false)?, ["H1 / NPTH 2.2 mm / hardware 4.5 mm", "cx='8000' cy='10000' r='2200'"])
+    assert has_all(holes.draw_assembly(.Back), ["translate(16000 0) scale(-1 1)", ">H2</text>"])
+}
+
+test "the drill template prints at full size and measures from what you see" {
+    let board = Board.read(HOLES)?
+    assert has_all(board.draw_drill_template(.Front)?, [
+        "width='140mm' height='90.4mm' viewBox='0 0 140000 90400'", "id='hole-H1' transform='translate(4000 5000)'",
+        "<text x='77000'>4</text>", "M0 0H20000", "Check 20 mm",
+    ])
+    assert has_all(board.draw_drill_template(.Back)?, [
+        "id='hole-H1' transform='translate(26000 5000)'", "<text x='77000'>26</text>", "BACK  /  Origin at upper left",
+    ])
+    for source in ["board Empty 10 10", "${HOLES}mount H3 3 5 1 1"] {
+        let drawing: Option<str> = try Board.read(source)?.draw_drill_template(.Front)
+        assert drawing is .None
+    }
+}
+
+test "a redline puts what is gone left and what is new right" {
+    let base = Board.read(TWO_PARTS)?
+    let renamed = Board.read(TWO_PARTS.replace("J1 Mix In", "J1 Mix New"))?
+    assert has_all(draw_redline(base, renamed, .FrontCopper, .Front)?, ["6 kept", "0 removed", "0 added", "J1.1", "id='gauge'"])
+    let drilled = Board.read("${TWO_PARTS}mount H1 20 9 2 4")?
+    assert has_all(draw_redline(drilled, base, .Drill, .Back)?, [
+        "1 removed", "0 added", "NonPlated", "translate(30000 0) scale(-1 1)", "cx='20000000' cy='-9000000'",
+    ])
+    let one = base.artwork(.FrontPaste)?
+    let two = one.clone()
+    two.marks.push(one.marks[0].clone())
+    let ink = ink_of(two, one)
+    assert ink.count == 1 && ink.kept.count("<title>") == 2 && ink.changed.count("<title>") == 1
+}

@@ -1,0 +1,65 @@
+namespace etch
+
+pub fn Board.track_statements(board: Board, copper: Vec<Copper>) -> Vec<str> {
+    let statements: Vec<str> = []
+    for c in copper {
+        let net = board.nets[c.net].name
+        match (c.role, c.shape) {
+            (.Via { drill }, _) => {
+                let at = c.at()
+                statements.push("via $net ${mm(at.x)} ${mm(at.y)} ${mm(c.shape.width())} ${mm(drill)}")
+            },
+            (.Track, .Stroke { line, width }) => {
+                let ends = "${mm(line.a.x)} ${mm(line.a.y)} ${mm(line.b.x)} ${mm(line.b.y)}"
+                statements.push("track $net ${c.layers.letters()} ${mm(width)} $ends")
+            },
+            _ => (),
+        }
+    }
+    statements
+}
+
+pub fn append_statements(source: str, statements: Vec<str>) -> str {
+    let out = source.clone()
+    if !out.is_empty() && !out.ends_with("\n") { out.push("\n") }
+    for statement in statements { out.push("$statement\n") }
+    out
+}
+
+pub struct Stripped { pub source: str, pub removed: u64 }
+
+pub fn Board.strip_routes(board: Board, lines: Vec<str>, nets: Set<u64>) -> Stripped fails { Fault } {
+    let stripped = Stripped { source: "", removed: 0 }
+    for i in 0..lines.len() {
+        let net = board.routed_net(lines[i].split_whitespace())?
+        if net is .Some(n) && nets.contains(n) {
+            stripped.removed += 1
+            continue
+        }
+        stripped.source.push(lines[i])
+        if i + 1 < lines.len() { stripped.source.push("\n") }
+    }
+    stripped
+}
+
+priv fn Board.routed_net(board: Board, words: Vec<str>) -> Option<u64> fails { Fault } {
+    if words.is_empty() { return .None }
+    match words[0] {
+        "track" | "via" => .Some(board.net_named(words[1])?),
+        "stitch" | "node" => .Some(board.net_named(words[2])?),
+        "route" => .Some(board.anchor(words[3])?.net),
+        _ => .None,
+    }
+}
+
+pub fn rip_nets(source: str, names: Vec<str>) -> Stripped fails { Fault } {
+    let board = Board.read(source)?
+    let nets: Set<u64> = Set.new()
+    for name in names {
+        if !nets.insert(board.net_named(name)?) { fail Fault.repeated("rip target", name, .None) }
+    }
+    let stripped = board.strip_routes(source.split("\n"), nets)?
+    if stripped.removed == 0 { fail Fault.wrong("no routing to remove on the requested nets") }
+    let _ = Board.read(stripped.source)?
+    stripped
+}

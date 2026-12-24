@@ -1,0 +1,48 @@
+namespace etch
+
+pub fn read_nanometers(text: str) -> i64 fails { Fault } {
+    let (sign, digits) = split_sign(text)
+    let halves = digits.split(".")
+    if halves.len() > 2 { fail Fault.wrong("multiple decimal points") }
+    let value = read_digits(halves[0], 4)? * 1_000_000
+    if halves.len() == 2 {
+        let fraction = read_digits(halves[1], 6)?
+        for _ in halves[1].len()..6 { fraction *= 10 }
+        value += fraction
+    }
+    sign * value
+}
+
+pub fn read_digits(text: str, longest: u64) -> i64 fails { Fault } {
+    if text.is_empty() || text.len() > longest { fail Fault.wrong("invalid field length") }
+    let digits: [u8] = text
+    let value: i64 = 0
+    for digit in digits {
+        if !std.text.is_ascii_digit(digit) { fail Fault.expected("decimal digits") }
+        value = value * 10 + (digit - '0').to_i64()
+    }
+    value
+}
+
+priv fn read_grid_steps(text: str, decimals: u64) -> i64 fails { Fault } {
+    let (sign, digits) = split_sign(text)
+    let steps = read_digits(digits, 4 + decimals)?
+    sign * if decimals == 5 { 10 * steps } else { steps }
+}
+
+priv fn split_sign(text: str) -> (i64, str) {
+    if text.starts_with("-") { return (-1, text[1..].clone()) }
+    (1, if text.starts_with("+") { text[1..].clone() } else { text.clone() })
+}
+
+priv fn read_tool_size(text: str) -> i64 fails { Fault } {
+    let size = read_nanometers(text)?
+    if size <= 0 { fail Fault.expected("a positive tool dimension") }
+    size
+}
+
+priv fn read_tool_number(text: str, format: FileFormat) -> u64 fails { Fault } {
+    let number = read_digits(text, 4)?.to_u64()
+    if number == 0 || (format is .Gerber && number < 10) { fail Fault.wrong("reserved tool number") }
+    number
+}

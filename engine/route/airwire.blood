@@ -1,0 +1,77 @@
+namespace etch
+
+priv const MAX_PIN_PAIRS: u64 = 262_144
+
+@derive(Copy)
+pub struct Airwire { pub from: u64, pub to: u64, pub squared_length: i64, pub layers: Option<Layers> }
+
+priv struct Cluster { pads: Vec<u64>, nearest: Option<Airwire> = .None, is_reached: bool = false }
+
+pub fn Board.airwires(board: Board) -> Vec<Airwire> fails { Fault } {
+    board.missing_links(board.islands(board.links(board.touching_pairs()?)))?
+}
+
+pub fn Board.missing_links(board: Board, islands: Vec<Island>) -> Vec<Airwire> fails { Fault } {
+    let nets: Vec<Vec<Cluster>> = Vec.filled(board.nets.len(), [])
+    let pads: Vec<u64> = Vec.filled(board.nets.len(), 0)
+    let work: u64 = 0
+    for island in islands {
+        if island.pads.is_empty() { continue }
+        let net = island.net
+        work += island.pads.len() * pads[net]
+        if work > MAX_PIN_PAIRS { fail Fault.wrong("airwire plan exceeds $MAX_PIN_PAIRS terminal pairs") }
+        pads[net] += island.pads.len()
+        nets[net].push(Cluster { pads: island.pads.clone() })
+    }
+    let wires: Vec<Airwire> = []
+    for clusters in mut nets { board.span(mut clusters, mut wires) }
+    wires
+}
+
+priv fn Board.span(board: Board, mut clusters: Vec<Cluster>, mut wires: Vec<Airwire>) {
+    if clusters.len() < 2 { return }
+    let latest: u64 = 0
+    for _ in 1..clusters.len() {
+        clusters[latest].is_reached = true
+        let next: Option<(u64, Airwire)> = .None
+        for i in 0..clusters.len() {
+            if clusters[i].is_reached { continue }
+            let wire = board.nearest(clusters[latest].pads, clusters[i])
+            clusters[i].nearest = .Some(wire)
+            if next is .Some(best) && !wire.is_better(best.1) { continue }
+            next = .Some((i, wire))
+        }
+        let .Some(found) = next else { return }
+        wires.push(found.1)
+        latest = found.0
+    }
+}
+
+priv fn Board.nearest(board: Board, reached: Vec<u64>, cluster: Cluster) -> Airwire {
+    let best = cluster.nearest ?? board.airwire(reached[0], cluster.pads[0])
+    for from in reached {
+        for to in cluster.pads {
+            let wire = board.airwire(from, to)
+            if wire.is_better(best) { best = wire }
+        }
+    }
+    best
+}
+
+priv fn Board.airwire(board: Board, from: u64, to: u64) -> Airwire {
+    let a = board.copper[from]
+    let b = board.copper[to]
+    Airwire { from, to, squared_length: a.at().squared_distance(b.at()), layers: a.layers.shared(b.layers) }
+}
+
+priv fn Airwire.is_better(one: Airwire, other: Airwire) -> bool { one.rank() < other.rank() }
+
+priv fn Airwire.rank(wire: Airwire) -> (i64, bool, u64, u64) {
+    (wire.squared_length, wire.layers is .None, wire.from, wire.to)
+}
+
+pub fn Airwire.hint(wire: Airwire) -> str {
+    match wire.layers { .None => "change", .Some(.Both) => "either", .Some(layers) => layers.letters() }
+}
+
+pub fn Airwire.length(wire: Airwire) -> i64 { nearest_root(wire.squared_length) }

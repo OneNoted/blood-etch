@@ -1,0 +1,19 @@
+namespace etch
+
+@derive(Copy, Eq)
+pub enum Decoded {
+    Impossible
+    Unique { pressed: u64 }
+    Ambiguous { chords: u64, required: u64, possible: u64, fewest: u64 }
+}
+
+pub fn Keypad.decode(keypad: Keypad, low: u64) -> Decoded {
+    let m = keypad.matrix
+    let possible = keypad.present() & low
+    let .Some(required) = m.certain(keypad.present(), low, keypad.is_isolated) else { return .Impossible }
+    if required == possible { return .Unique(required) }
+    .Ambiguous {
+        chords: m.count_chords(possible, low, keypad.is_isolated), required, possible,
+        fewest: m.fewest(possible, low, keypad.is_isolated),
+    }
+}

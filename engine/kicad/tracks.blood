@@ -1,0 +1,107 @@
+namespace etch
+
+pub struct NetNames { priv by_number: Map<str, str> }
+
+pub fn NetNames.read(root: Expression) -> NetNames fails { Fault } {
+    let names = NetNames { by_number: Map.new() }
+    let used: Set<str> = Set.new()
+    for net in root.children {
+        if net.head != "net" { continue }
+        net.need(2, 2)?
+        let number = net_number(net.atoms[0])?
+        let name = net.atoms[1].text.clone()
+        if number == "0" && name != "" { fail Fault.wrong("reserved net 0 must be empty") }
+        if number != "0" { check_name(name)? }
+        if !used.insert(name.clone()) || names.by_number.contains(number) {
+            fail Fault.wrong("duplicate net name or id").on(.Pcb, net.line)
+        }
+        names.by_number.insert(number, name)
+    }
+    names
+}
+
+priv fn net_number(atom: Atom) -> str fails { Fault } {
+    if atom.is_quoted { fail Fault.expected("a numeric net ID") }
+    "${read_digits(atom.text, 8)?}"
+}
+
+pub fn NetNames.of(names: NetNames, item: Expression) -> str fails { Fault } {
+    let net = item.child("net")?
+    net.need(1, 2)?
+    let first = net.atoms[0]
+    if first.is_quoted {
+        net.need(1, 1)?
+        check_name(first.text)?
+        return first.text.clone()
+    }
+    let number = net_number(first)?
+    let name = names.by_number.lookup(number) ?? fail Fault.wrong("unknown net number $number").on(.Pcb, net.line)
+    if net.atoms.len() == 2 && net.atoms[1].text != name {
+        fail Fault.wrong("net name disagrees with number $number").on(.Pcb, net.line)
+    }
+    check_name(name)?
+    name
+}
+
+pub fn read_tracks(root: Expression, names: NetNames) -> Vec<str> fails { Fault } {
+    check_two_layers(root.child("layers")?)?
+    let routes = Board.new("Import", 500_000, 500_000)
+    for item in root.children {
+        match item.head {
+            "arc" | "zone" | "generated" | "group" => fail Fault.wrong("cannot transfer ${item.head}").on(.Pcb, item.line),
+            "via" | "segment" => {
+                try { import_track(item, names, mut routes)? } catch { fault => fail fault.on(.Pcb, item.line) }
+            },
+            _ => (),
+        }
+    }
+    routes.track_statements(routes.copper)
+}
+
+priv fn check_two_layers(layers: Expression) fails { Fault } {
+    let copper: Vec<str> = []
+    for layer in layers.children {
+        layer.need(2, 3)?
+        let name = layer.atoms[0].text
+        if name == "F.Cu" || name == "B.Cu" { copper.push(name.clone()) }
+        else if name.ends_with(".Cu") || layer.atoms[1].text != "user" {
+            fail Fault.wrong("unsupported inner layer $name").on(.Pcb, layer.line)
+        }
+    }
+    if copper.len() != 2 || copper[0] == copper[1] { fail Fault.expected("two copper faces") }
+}
+
+priv fn import_track(item: Expression, names: NetNames, mut routes: Board) fails { Fault } {
+    check_track_options(item)?
+    let net = routes.import_net(names.of(item)?)?
+    if item.head == "segment" {
+        let trace = Trace { net, side: item.side()?, width: item.dimension("width")?, line: item.line }
+        return routes.draw(trace, Line { a: item.position("start")?, b: item.position("end")? })?
+    }
+    let center = item.position("at")?
+    let (diameter, drill) = (item.dimension("size")?, item.dimension("drill")?)
+    if diameter <= drill { fail Fault.wrong("via diameter must exceed drill") }
+    let faces = item.child("layers")?
+    faces.need(2, 2)?
+    if read_copper_side(faces.atoms[0].text)? == read_copper_side(faces.atoms[1].text)? {
+        fail Fault.wrong("via needs both copper faces")
+    }
+    routes.add(Copper { net, layers: .Both, shape: .Disk { center, diameter }, role: .Via(drill), line: item.line })?
+}
+
+priv fn check_track_options(item: Expression) fails { Fault } {
+    item.need(0, 0)?
+    let is_via = item.head == "via"
+    for field in item.children {
+        let is_known = match field.head {
+            "net" | "uuid" | "tstamp" => true,
+            "locked" => item.is_switched_off("locked")?,
+            "at" | "size" | "drill" | "layers" => is_via,
+            "start" | "end" | "width" | "layer" => !is_via,
+            "capping" | "filling" => is_via && item.is_switched_off(field.head)?,
+            "covering" | "plugging" => is_via && field.is_switched_off("front")? && field.is_switched_off("back")?,
+            _ => false,
+        }
+        if !is_known { fail Fault.wrong("unsupported ${item.head} option ${field.head}") }
+    }
+}

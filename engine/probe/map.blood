@@ -1,0 +1,68 @@
+namespace etch
+
+pub fn Fixture.draw_map(fixture: Fixture, board: Board, side: Side) -> str fails { Fault } {
+    let count = fixture.probes.count { probe => probe.side == side }
+    if count == 0 { fail Fault.wrong("no assigned probes on ${side.letter()}") }
+    let zoom = max(1, min(6, min(184_000 / board.width, 150_000 / board.height)))
+    let width = max(145_000, board.width * zoom + 20_000)
+    let height = 75_000 + board.height * (1 + zoom)
+    let view = if side is .Back { "Back, mirrored" } else { "Front" }
+    let tip = fixture.jig.tip
+    let out = open_page_svg(width, height, "font-family='monospace' fill='#143248'")
+    out.push("<title>${board.name} / $view / $count probes</title>\n<rect width='$width' height='$height' fill='white'/>\n")
+    out.push("<text x='10000' y='10000' font-size='2900' font-weight='bold'>${board.name}</text>")
+    out.push("<text x='${width - 10_000}' y='10000' font-size='2600' text-anchor='end'>$view / $count probes</text>\n")
+    out.push("<text x='10000' y='16500' font-size='2350'>Plate 1:1 / tip ${mm(tip.diameter)} / error ${mm(tip.tolerance)}")
+    out.push(" / pitch ${mm(fixture.jig.pitch)} mm</text>\n")
+    out.push("<g id='plate' transform='translate(${(width - board.width) / 2} 24500)'>\n")
+    draw_registration(board, side, mut out)
+    fixture.draw_crosses(board, side, mut out)
+    out.push("</g>\n")
+    draw_scale_bar(board.height + 35_000, mut out)
+    out.push("<text x='10000' y='${board.height + 47_500}' font-size='2500'>Probe key / ${zoom}x / red marks exclusions</text>\n")
+    let left = (width - board.width * zoom) / 2
+    out.push("<g id='key' transform='translate($left ${board.height + 53_500}) scale($zoom)'>\n")
+    fixture.draw_key(board, side, zoom, mut out)
+    out.push("</g>\n<text x='10000' y='${height - 9500}' font-size='2350'>")
+    out.push("Bare board / crosses locate centers only / print at actual size</text>\n</svg>\n")
+    out
+}
+
+priv fn Fixture.draw_crosses(fixture: Fixture, board: Board, side: Side, mut out: str) {
+    let arm = max(1, min(800, fixture.jig.pitch * 2 / 5))
+    let pen = min(120, max(1, arm / 4))
+    for i in 0..fixture.probes.len() {
+        let probe = fixture.probes[i]
+        if probe.side != side { continue }
+        let p = side.seen(board, probe.site.at)
+        out.push("<g id='probe-${i + 1}' transform='translate(${p.x} ${p.y})'>")
+        out.push("<title>${i + 1} / ${board.copper[probe.copper].pin_text()} / ${mm(p.x)}, ${mm(p.y)} mm</title>")
+        out.push("<path d='M-$arm 0H$arm M0 -${arm}V$arm' stroke='#131e29' stroke-width='$pen'/></g>\n")
+    }
+}
+
+priv fn Fixture.draw_key(fixture: Fixture, board: Board, side: Side, zoom: i64, mut out: str) {
+    let (w, h) = (board.width, board.height)
+    out.push("<rect width='$w' height='$h' fill='#f4f8fa' stroke='#427182' stroke-width='70'/>\n")
+    out.push("<clipPath id='board-mask'><rect width='${2 * w}' height='${2 * h}'/></clipPath>\n")
+    out.push("<g transform='scale(.5)' clip-path='url(#board-mask)'>\n")
+    for c in board.copper {
+        if !c.is_pad() || !c.layers.include(side) { continue }
+        draw_shape(c.shape.moved_to(side.seen(board, c.at())), "#b8d7dc", copper_title(board, c), mut out)
+        if c.drill() is .Some(drill) { draw_bore(side.seen(board, c.at()), drill, " fill='white'", mut out) }
+    }
+    for mount in board.mounts { draw_bore(side.seen(board, mount.at), mount.drill, " fill='#748996'", mut out) }
+    for zone in fixture.jig.exclusions {
+        if zone.side == side { draw_bore(side.seen(board, zone.at), zone.diameter, " fill='#d74124' opacity='0.5'", mut out) }
+    }
+    out.push("</g>\n")
+    let size = max(1, min(fixture.jig.pitch * 2 / 5, 4000 / zoom))
+    out.push("<g text-anchor='middle' font-weight='bold' font-size='$size' fill='#11384b' ")
+    out.push("paint-order='stroke' stroke='white' stroke-width='${max(1, size / 5)}'>\n")
+    for i in 0..fixture.probes.len() {
+        if fixture.probes[i].side != side { continue }
+        let p = side.seen(board, fixture.probes[i].site.at)
+        out.push("<text x='${p.x}' y='${p.y + size / 3}'>${i + 1}</text>\n")
+    }
+    out.push("</g>\n")
+}

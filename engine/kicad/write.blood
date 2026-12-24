@@ -1,0 +1,131 @@
+namespace etch
+
+priv const HEADER: str = """
+  (general (thickness 1.6))
+  (paper "A4")
+"""
+
+priv const LAYERS: str = """
+  (layers
+    (0 "F.Cu" signal)
+    (31 "B.Cu" signal)
+    (34 "B.Paste" user)
+    (35 "F.Paste" user)
+    (36 "B.SilkS" user "B.Silkscreen")
+    (37 "F.SilkS" user "F.Silkscreen")
+    (38 "B.Mask" user)
+    (39 "F.Mask" user)
+    (44 "Edge.Cuts" user)
+    (46 "B.CrtYd" user "B.Courtyard")
+    (47 "F.CrtYd" user "F.Courtyard")
+    (48 "B.Fab" user)
+    (49 "F.Fab" user)
+  )
+  (setup (pad_to_mask_clearance 0))
+  (net 0 "")
+"""
+
+pub fn Board.to_kicad(board: Board) -> str {
+    let out = "(kicad_pcb (version 20240108) (generator \"etch\")\n$HEADER\n  (title_block (title \"${board.name}\"))\n$LAYERS\n"
+    for n in 0..board.nets.len() { out.push("  (net ${n + 1} \"${board.nets[n].name}\")\n") }
+    for part in board.components() { write_footprint(board, part, mut out) }
+    for mount in board.mounts { write_mount(mount, mut out) }
+    out.push("  (gr_rect (start 0 0) (end ${mm(board.width)} ${mm(board.height)})")
+    out.push(" (stroke (width 0.05) (type default)) (fill none) (layer \"Edge.Cuts\"))\n")
+    for legend in board.legends {
+        for line in legend.strokes {
+            out.push("  (gr_line (start ${at(line.a)}) (end ${at(line.b)}) (stroke (width ${mm(legend.width)}) (type default))")
+            out.push(" (layer \"${legend.side.letter()}.SilkS\"))\n")
+        }
+    }
+    for c in board.copper { write_route(c, mut out) }
+    out.push(")\n")
+    out
+}
+
+priv fn at(p: Point) -> str { "${mm(p.x)} ${mm(p.y)}" }
+
+priv fn kicad_turn(turn: Turn) -> str {
+    match turn { .None => "", .Quarter => " -90", .Half => " 180", .ThreeQuarters => " 90" }
+}
+
+priv fn write_route(c: Copper, mut out: str) {
+    let net = c.net + 1
+    match (c.role, c.shape) {
+        (.Via { drill }, _) => {
+            out.push("  (via (at ${at(c.at())}) (size ${mm(c.shape.width())}) (drill ${mm(drill)})")
+            out.push(" (layers \"F.Cu\" \"B.Cu\") (net $net))\n")
+        },
+        (.Track, .Stroke { line, width }) => {
+            out.push("  (segment (start ${at(line.a)}) (end ${at(line.b)}) (width ${mm(width)})")
+            out.push(" (layer \"${c.layers.letters()}.Cu\") (net $net))\n")
+        },
+        _ => (),
+    }
+}
+
+priv fn write_footprint(board: Board, part: Component, mut out: str) {
+    let pose = part.pose
+    let side = pose.side.letter()
+    out.push("  (footprint \"${part.footprint}\" (layer \"$side.Cu\") (at ${at(pose.at)}${kicad_turn(pose.turn)})\n")
+    let above = Point { y: part.extent.top / 2 - pose.at.y - 1000 }
+    write_property("Reference", part.name, above.turned(pose.turn.inverse()), pose.side, false, mut out)
+    write_property("Value", part.value, Point {}, pose.side, true, mut out)
+    out.push("    (attr ${if part.is_through_hole(board) { "through_hole" } else { "smd" }})\n")
+    if part.body is .Some(body) && part.courtyard() is .Some(yard) {
+        write_box(part, body.bounds(), "Fab", "0.1", mut out)
+        write_box(part, yard, "CrtYd", "0.05", mut out)
+    }
+    for pad in part.pads {
+        write_pad(board.copper[pad.copper], pad, pose.turn, mut out)
+        let net = board.copper[pad.copper].net
+        out.push(" (net ${net + 1} \"${board.nets[net].name}\"))\n")
+    }
+    out.push("  )\n")
+}
+
+priv fn write_property(key: str, value: str, offset: Point, side: Side, is_hidden: bool, mut out: str) {
+    out.push("    (property \"$key\" \"$value\" (at ${at(offset)}) (layer \"${side.letter()}.Fab\")")
+    if is_hidden { out.push(" (hide yes)") }
+    out.push(" (effects (font (size 1 1) (thickness 0.15))")
+    if side is .Back { out.push(" (justify mirror)") }
+    out.push("))\n")
+}
+
+priv fn write_box(part: Component, b: Bounds, layer: str, width: str, mut out: str) {
+    let back = part.pose.turn.inverse()
+    let first = Point { x: b.left / 2, y: b.top / 2 }.minus(part.pose.at).turned(back)
+    let last = Point { x: b.right / 2, y: b.bottom / 2 }.minus(part.pose.at).turned(back)
+    out.push("    (fp_rect (start ${at(first)}) (end ${at(last)}) (stroke (width $width) (type default)) (fill none)")
+    out.push(" (layer \"${part.pose.side.letter()}.$layer\"))\n")
+}
+
+priv fn write_pad(c: Copper, pad: Pad, turn: Turn, mut out: str) {
+    let center = at(pad.offset.turned(turn.inverse()))
+    let .Land { paste, .. } = c.role else {
+        let size = mm(c.shape.width())
+        out.push("    (pad \"${pad.number}\" thru_hole circle (at $center) (size $size $size)")
+        out.push(" (drill ${mm(c.drill() ?? 0)}) (layers \"*.Cu\" \"*.Mask\")")
+        return
+    }
+    let side = c.layers.letters()
+    let (w, h) = (c.shape.width(), c.shape.height())
+    let size = if turn.is_sideways() { "${mm(h)} ${mm(w)}" } else { "${mm(w)} ${mm(h)}" }
+    out.push("    (pad \"${pad.number}\" smd ${c.form()} (at $center${kicad_turn(turn)}) (size $size) (layers \"$side.Cu\"")
+    if paste is .Inset(_) { out.push(" \"$side.Paste\"") }
+    out.push(" \"$side.Mask\")")
+    if paste is .Inset(margin) && margin > 0 { out.push(" (solder_paste_margin -${mm(margin)})") }
+}
+
+priv fn write_mount(mount: Mount, mut out: str) {
+    let size = mm(mount.drill)
+    out.push("  (footprint \"Mount_$size\" (layer \"F.Cu\") (at ${at(mount.at)})\n")
+    write_property("Reference", mount.part, Point {}, .Front, false, mut out)
+    write_property("Value", "NPTH_$size", Point {}, .Front, true, mut out)
+    out.push("    (attr exclude_from_pos_files exclude_from_bom)\n")
+    for side in Side.values() {
+        out.push("    (fp_circle (center 0 0) (end ${half_mm(mount.head)} 0) (stroke (width 0.1) (type default)) (fill none)")
+        out.push(" (layer \"${side.letter()}.Fab\"))\n")
+    }
+    out.push("    (pad \"\" np_thru_hole circle (at 0 0) (size $size $size) (drill $size) (layers \"*.Cu\" \"*.Mask\"))\n  )\n")
+}

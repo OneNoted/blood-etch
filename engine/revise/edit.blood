@@ -1,0 +1,87 @@
+namespace etch
+
+pub struct Edited {
+    pub source: str
+    pub placements: Vec<(u64, str)>
+    pub cleared: Vec<str>
+    pub removed: u64
+    pub airwires: u64
+    pub repair: Option<Autoroute>
+    pub is_checked: bool
+    pub impact: Vec<NetImpact>
+}
+
+@derive(Copy, Eq, std.Name)
+pub enum Change { Clear, Reset, Extend }
+
+pub struct NetImpact { pub net: str, pub change: Change, pub before: Routing, pub after: Routing }
+
+pub fn edit_layout(source: str, script: str, wiring: Option<Wiring>) -> Edited fails { Fault, Rejected } {
+    let board = Board.read(source)?
+    let plan = EditScript.read(board, source, script)?
+    let lines = source.split("\n")
+    let placements = plan.rewrite_placements(board, mut lines)?
+    let draft = board.strip_routes(lines, plan.cleared)?
+    if placements.is_empty() && draft.removed == 0 { fail Fault.wrong("plan makes no changes") }
+    let text = draft.source.clone()
+    let result = Board.read(text)?
+    let report = result.check_rules()?
+    if wiring is .Some(schedule) { schedule.verify(result, mut report) }
+    report.accept()?
+    let airwires = result.airwires()?.len()
+    let repair: Option<Autoroute> = .None
+    if plan.reconnect is .Some(connect) {
+        if airwires > 0 {
+            let routed = autoroute(text, connect.width, connect.pitch, connect.order)?
+            text = routed.source.clone()
+            result = Board.read(text)?
+            repair = .Some(routed)
+        }
+        result.accept(wiring)?
+    }
+    Edited {
+        source: text, placements, removed: draft.removed, airwires, repair, is_checked: plan.reconnect is .Some(_),
+        cleared: [board.nets[i].name.clone() for i in 0..board.nets.len() if plan.cleared.contains(i)],
+        impact: impact_of(board, result, plan.cleared),
+    }
+}
+
+priv fn EditScript.rewrite_placements(mut plan: EditScript, board: Board, mut lines: Vec<str>) -> Vec<(u64, str)> fails { Fault } {
+    let changed: Vec<(u64, str)> = []
+    for old in board.placements {
+        let next = plan.apply(old)
+        if next.pose == old.pose && next.value == old.value { continue }
+        let statement = plan.place_statement(board, old, next)?
+        let row = old.line - 1
+        let ending = if lines[row].ends_with("\r") { "\r" } else { "" }
+        lines[row] = "$statement$ending"
+        changed.push((old.line, statement))
+    }
+    changed
+}
+
+priv fn EditScript.place_statement(mut plan: EditScript, board: Board, old: Placement, next: Placement) -> str fails { Fault } {
+    let pose = next.pose
+    let out = "place ${next.part} ${next.footprint} ${next.value} ${pose.side.letter()}"
+    out.push(" ${mm(pose.at.x)} ${mm(pose.at.y)} ${pose.turn.degrees()}")
+    for terminal in board.footprint_named(old.footprint)?.terminals {
+        let pad = board.copper[board.pin_named("${old.part}.${terminal.number}")?]
+        out.push(" ${board.nets[pad.net].name}")
+        let moved = next.pad(terminal, pad.net)
+        if pad.shape != moved.shape || pad.layers != moved.layers { let _ = plan.cleared.insert(pad.net) }
+    }
+    out
+}
+
+priv fn impact_of(before: Board, after: Board, cleared: Set<u64>) -> Vec<NetImpact> {
+    let (old, new) = (before.routing(), after.routing())
+    let rows: Vec<NetImpact> = []
+    for i in 0..before.nets.len() {
+        let change: Change = if !cleared.contains(i) {
+            if old[i].total() == new[i].total() && old[i].vias == new[i].vias { continue }
+            .Extend
+        } else if new[i] == (Routing {}) { .Clear } else { .Reset }
+        rows.push(NetImpact { net: before.nets[i].name.clone(), change, before: old[i], after: new[i] })
+    }
+    rows
+}

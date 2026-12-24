@@ -1,0 +1,74 @@
+namespace etch
+
+priv fn open_board_svg(board: Board, title: str) -> str {
+    let size = "width='${mm(board.width)}mm' height='${mm(board.height)}mm'"
+    let view = "viewBox='0 0 ${2 * board.width} ${2 * board.height}'"
+    "<svg xmlns='http://www.w3.org/2000/svg' $size $view>\n<title>${board.name} / $title</title>\n"
+}
+
+priv fn open_page_svg(width: i64, height: i64, style: str) -> str {
+    let size = "width='${mm(width)}mm' height='${mm(height)}mm'"
+    "<svg xmlns='http://www.w3.org/2000/svg' $size viewBox='0 0 $width $height' $style>\n"
+}
+
+pub fn Side.seen(side: Side, board: Board, p: Point) -> Point {
+    if side is .Back { Point { x: board.width - p.x, y: p.y } } else { p }
+}
+
+priv fn open_mirror(board: Board, side: Side, mut out: str) {
+    if side is .Back { out.push("<g transform='translate(${2 * board.width} 0) scale(-1 1)'>\n") }
+}
+
+priv fn close_mirror(side: Side, mut out: str) { if side is .Back { out.push("</g>\n") } }
+
+priv fn rect_of(b: Bounds) -> str { "<rect x='${b.left}' y='${b.top}' width='${b.width()}' height='${b.height()}'" }
+
+priv fn draw_shape(shape: Shape, ink: str, title: str, mut out: str) {
+    match shape {
+        .Land { form, .. } => {
+            out.push(rect_of(shape.bounds()))
+            if form is .Oval { out.push(" rx='${shape.thickness()}'") }
+            out.push(" fill='$ink'>$title</rect>\n")
+        },
+        .Stroke { line, width } => {
+            let (a, b) = (line.a.doubled(), line.b.doubled())
+            out.push("<path d='M${a.x} ${a.y} L${b.x} ${b.y}' stroke='$ink' stroke-width='${2 * width}'>$title</path>\n")
+        },
+        .Disk { center, diameter } => {
+            out.push("<circle cx='${2 * center.x}' cy='${2 * center.y}' r='$diameter' fill='$ink'>$title</circle>\n")
+        },
+    }
+}
+
+priv fn copper_title(board: Board, c: Copper) -> str {
+    let what = if c.pin() is .Some(pin) { pin.text() } else { c.kind() }
+    let out = "<title>${board.nets[c.net].name} / $what / ${mm(c.shape.width())} mm"
+    if c.shape is .Land { height, .. } { out.push(" x ${mm(height)} mm ${c.form()}") }
+    if c.drill() is .Some(drill) { out.push(" / drill ${mm(drill)} mm") }
+    out.push(" / line ${c.line}</title>")
+    out
+}
+
+priv fn draw_scale_bar(y: i64, mut out: str) {
+    out.push("<g id='gauge' transform='translate(10000 $y)'>\n")
+    out.push("<path d='M0 0H20000 M0 -1400V1400 M10000 -700V700 M20000 -1400V1400' fill='none' stroke='#14191d' stroke-width='180'/>\n")
+    out.push("<text x='24000' y='800' font-size='2300'>Check 20 mm after printing at 100%</text>\n</g>\n")
+}
+
+priv fn draw_registration(board: Board, side: Side, mut out: str) {
+    out.push("<g id='alignment' stroke='#193039' stroke-width='100' fill='none'>\n")
+    out.push("<rect width='${board.width}' height='${board.height}'/>\n")
+    let across: [(i64, i64); 2] = [(0, -1), (board.width, 1)]
+    let down: [(i64, i64); 2] = [(0, -1), (board.height, 1)]
+    for (x, dx) in across {
+        for (y, dy) in down {
+            out.push("<path d='M${x + 700 * dx} $y h${3000 * dx} M$x ${y + 700 * dy} v${3000 * dy}'/>\n")
+        }
+    }
+    for mount in board.mounts {
+        let p = side.seen(board, mount.at)
+        out.push("<g transform='translate(${p.x} ${p.y})'><circle r='${mount.drill}' transform='scale(.5)' stroke-width='200'>")
+        out.push("<title>${mount.part}</title></circle><path d='M-350 0H350 M0 -350V350'/></g>\n")
+    }
+    out.push("</g>\n")
+}

@@ -1,0 +1,141 @@
+namespace etch
+
+@derive(Copy, Eq)
+pub struct Line { pub a: Point, pub b: Point }
+
+@derive(Copy, Eq)
+pub enum Form { Rect, Oval }
+
+@derive(Copy, Eq)
+pub enum Shape {
+    Stroke { line: Line, width: i64 }
+    Disk { center: Point, diameter: i64 }
+    Land { center: Point, width: i64, height: i64, form: Form }
+}
+
+@derive(Copy, Eq, Ord)
+pub struct Reach { priv sixteenths: i64 }
+
+pub fn Shape.start(shape: Shape) -> Point {
+    match shape { .Stroke { line, .. } => line.a, .Disk { center, .. } => center, .Land { center, .. } => center }
+}
+
+pub fn Shape.end(shape: Shape) -> Point { if shape is .Stroke { line, .. } { line.b } else { shape.start() } }
+
+pub fn Shape.width(shape: Shape) -> i64 {
+    match shape { .Stroke { width, .. } => width, .Disk { diameter, .. } => diameter, .Land { width, .. } => width }
+}
+
+pub fn Shape.height(shape: Shape) -> i64 { if shape is .Land { height, .. } { height } else { shape.width() } }
+
+pub fn Shape.thickness(shape: Shape) -> i64 {
+    if shape is .Land { form: .Rect, .. } { 0 } else { min(shape.width(), shape.height()) }
+}
+
+pub fn Shape.bounds(shape: Shape) -> Bounds {
+    let (w, h) = (shape.width(), shape.height())
+    let b = Bounds.around(shape.start(), shape.end())
+    Bounds { left: b.left - w, top: b.top - h, right: b.right + w, bottom: b.bottom + h }
+}
+
+priv fn Shape.core(shape: Shape) -> Line {
+    let (a, b) = (shape.start().doubled(), shape.end().doubled())
+    let (dx, dy) = (shape.width() - shape.thickness(), shape.height() - shape.thickness())
+    Line { a: Point { x: a.x - dx, y: a.y - dy }, b: Point { x: b.x + dx, y: b.y + dy } }
+}
+
+priv fn Shape.is_box(shape: Shape) -> bool { shape is .Land { form: .Rect, .. } }
+
+pub fn Shape.distance(a: Shape, b: Shape) -> Reach {
+    let quarters = if a.is_box() && b.is_box() {
+        box_to_box(a.bounds(), b.bounds())
+    } else if a.is_box() {
+        box_to_line(a.bounds(), b.core())
+    } else if b.is_box() {
+        box_to_line(b.bounds(), a.core())
+    } else {
+        line_to_line(a.core(), b.core())
+    }
+    Reach { sixteenths: quarters }
+}
+
+pub fn Shape.distance_to_point(shape: Shape, p: Point) -> Reach {
+    let at = p.doubled()
+    Reach { sixteenths: if shape.is_box() { box_to_point(shape.bounds(), at) } else { point_to_line(at, shape.core()) } }
+}
+
+pub fn Bounds.distance_to_point(b: Bounds, p: Point) -> Reach { Reach { sixteenths: box_to_point(b, p.doubled()) } }
+
+pub fn Reach.apart(first: i64, second: i64, gap: i64) -> Reach {
+    Reach { sixteenths: 4 * square(first + second + 2 * gap) }
+}
+
+pub fn Shape.reach(a: Shape, b: Shape, gap: i64) -> Reach { Reach.apart(a.thickness(), b.thickness(), gap) }
+
+pub fn Shape.touches(a: Shape, b: Shape, distance: Reach) -> bool {
+    if a.is_box() && b.is_box() { a.bounds().overlaps(b.bounds()) } else { distance < a.reach(b, 0) }
+}
+
+priv fn box_to_box(a: Bounds, b: Bounds) -> i64 {
+    let dx = max(0, max(a.left - b.right, b.left - a.right))
+    let dy = max(0, max(a.top - b.bottom, b.top - a.bottom))
+    4 * (square(dx) + square(dy))
+}
+
+priv fn box_to_point(b: Bounds, p: Point) -> i64 {
+    box_to_box(b, Bounds { left: p.x, top: p.y, right: p.x, bottom: p.y })
+}
+
+priv fn box_to_line(b: Bounds, line: Line) -> i64 {
+    if box_to_point(b, line.a) == 0 || box_to_point(b, line.b) == 0 { return 0 }
+    if line.a == line.b { return box_to_point(b, line.a) }
+    let nw = Point { x: b.left, y: b.top }
+    let ne = Point { x: b.right, y: b.top }
+    let sw = Point { x: b.left, y: b.bottom }
+    let se = Point { x: b.right, y: b.bottom }
+    let vertical = min(line_to_line(line, Line { a: nw, b: sw }), line_to_line(line, Line { a: ne, b: se }))
+    let horizontal = min(line_to_line(line, Line { a: nw, b: ne }), line_to_line(line, Line { a: sw, b: se }))
+    min(vertical, horizontal)
+}
+
+priv fn line_to_line(s: Line, t: Line) -> i64 {
+    if s.a == s.b { return point_to_line(s.a, t) }
+    if t.a == t.b { return point_to_line(t.a, s) }
+    if s.separates(t) && t.separates(s) { return 0 }
+    min(min(point_to_line(s.a, t), point_to_line(s.b, t)), min(point_to_line(t.a, s), point_to_line(t.b, s)))
+}
+
+priv fn Line.separates(s: Line, t: Line) -> bool {
+    let (a, b) = (s.turning(t.a), s.turning(t.b))
+    (a < 0 && b > 0) || (a > 0 && b < 0)
+}
+
+pub fn Line.turning(s: Line, p: Point) -> i64 {
+    (s.b.x - s.a.x) * (p.y - s.a.y) - (s.b.y - s.a.y) * (p.x - s.a.x)
+}
+
+priv fn point_to_line(p: Point, line: Line) -> i64 {
+    let d = line.b.minus(line.a)
+    let v = p.minus(line.a)
+    let along = v.x * d.x + v.y * d.y
+    if along <= 0 { return 4 * p.squared_distance(line.a) }
+    if along >= square(d.x) + square(d.y) { return 4 * p.squared_distance(line.b) }
+    if d.x == 0 { return 4 * square(v.x) }
+    if d.y == 0 { return 4 * square(v.y) }
+    2 * square(if d.x == d.y { v.x - v.y } else { v.x + v.y })
+}
+
+pub fn Line.check(line: Line) fails { Fault } {
+    let dx = (line.a.x - line.b.x).abs()
+    let dy = (line.a.y - line.b.y).abs()
+    if dx == 0 && dy == 0 { fail Fault.wrong("track has a zero-length step") }
+    if dx != 0 && dy != 0 && dx != dy { fail Fault.wrong("tracks must follow axes or 45 degree diagonals") }
+}
+
+pub fn Shape.moved_to(shape: Shape, center: Point) -> Shape {
+    match shape {
+        .Stroke { line, width } => .Stroke { line: Line { a: center, b: center.plus(line.b.minus(line.a)) }, width },
+        .Disk { diameter, .. } => .Disk { center, diameter },
+        .Land { width, height, form, .. } => .Land { center, width, height, form },
+    }
+}

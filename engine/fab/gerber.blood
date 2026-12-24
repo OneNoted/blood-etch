@@ -1,0 +1,186 @@
+namespace etch
+
+priv const MAX_COMMANDS: u64 = 32_768
+
+priv struct GerberReader {
+    art: Artwork
+    attributes: Attributes = Attributes {}
+    tool: Option<u64> = .None
+    decimals: Option<u64> = .None
+    is_metric: bool = false
+    is_linear: bool = false
+    is_finished: bool = false
+    position: Option<Nano> = .None
+}
+
+pub fn read_gerber(source: str) -> Artwork fails { Fault } {
+    if source.len() > MAX_SOURCE { fail Fault.too_many(MAX_SOURCE, "bytes in one Gerber file") }
+    let reader = GerberReader { art: Artwork { format: .Gerber } }
+    let line: u64 = 1
+    let commands: u64 = 0
+    let at: u64 = 0
+    try {
+        while at < source.len() {
+            match source.byte(at) {
+                '\n' => { line += 1; at += 1; continue },
+                '\r' | ' ' | '\t' => { at += 1; continue },
+                _ => (),
+            }
+            let is_extended = source.byte(at) == '%'
+            if is_extended { at += 1 }
+            let end = command_end(source, at)?
+            commands += 1
+            if commands > MAX_COMMANDS { fail Fault.too_many(MAX_COMMANDS, "Gerber commands") }
+            let next = if is_extended { end + 2 } else { end + 1 }
+            if is_extended && (next > source.len() || source.byte(end + 1) != '%') { fail Fault.expected("closing percent") }
+            reader.read(source[at..end], is_extended, line)?
+            at = next
+        }
+        if !reader.is_finished { fail Fault.wrong("missing Gerber M02") }
+        reader.art
+    } catch { fault => fail fault.on(.Gerber, line) }
+}
+
+priv fn command_end(source: str, start: u64) -> u64 fails { Fault } {
+    let at = start
+    while at < source.len() && source.byte(at) != '*' {
+        let c = source.byte(at)
+        if c < ' ' || c > '~' || c == '%' || at - start >= 4096 {
+            fail Fault.wrong("invalid character or overlong command")
+        }
+        at += 1
+    }
+    if at == source.len() || at == start { fail Fault.wrong("missing command or terminator") }
+    at
+}
+
+priv fn GerberReader.read(mut reader: GerberReader, command: str, is_extended: bool, line: u64) fails { Fault } {
+    if reader.is_finished { fail Fault.wrong("command after M02") }
+    if is_extended { return reader.read_extended(command)? }
+    if command.starts_with("G04") { return }
+    if !reader.is_metric || reader.decimals is .None {
+        fail Fault.expected("absolute 4.5 or 4.6 format and metric units")
+    }
+    match command {
+        "G01" => { reader.is_linear = true },
+        "M02" => { reader.is_finished = true },
+        _ if command.starts_with("D") => {
+            reader.tool = .Some(reader.art.tool_numbered(read_tool_number(command[1..], .Gerber)?)?)
+        },
+        _ if command.starts_with("X") || command.starts_with("Y") => reader.plot(command, line)?,
+        _ => fail Fault.wrong("unsupported Gerber command"),
+    }
+}
+
+priv fn GerberReader.read_extended(mut reader: GerberReader, command: str) fails { Fault } {
+    match command {
+        "MOMM" => {
+            if reader.is_metric { fail Fault.wrong("duplicate unit command") }
+            reader.is_metric = true
+        },
+        "FSLAX46Y46" | "FSLAX45Y45" => {
+            if reader.decimals is .Some(_) { fail Fault.wrong("duplicate coordinate format") }
+            reader.decimals = .Some(if command == "FSLAX46Y46" { 6 } else { 5 })
+        },
+        "LPD" => (),
+        _ if command.starts_with("T") => read_attribute(mut reader.attributes, mut reader.art, command)?,
+        _ if command.starts_with("ADD") => {
+            if !reader.is_metric { fail Fault.wrong("declare metric units before tools") }
+            let aperture = read_aperture(command[3..], reader.attributes.role)?
+            reader.art.declare(aperture)?
+        },
+        _ => fail Fault.wrong("unsupported extended Gerber command"),
+    }
+}
+
+priv fn read_aperture(text: str, role: Option<str>) -> Aperture fails { Fault } {
+    let halves = text.split(",")
+    if halves.len() != 2 || halves[0].len() < 3 { fail Fault.expected("standard aperture") }
+    let digits = halves[0].len() - 1
+    let sizes = halves[1].split("X")
+    let .Some(opening) = Opening.from_name(halves[0][digits..]) else { fail Fault.expected("solid C, R or O aperture") }
+    if sizes.len() != if opening is .Circle { 1 } else { 2 } { fail Fault.expected("solid C, R or O aperture") }
+    let number = read_tool_number(halves[0][..digits], .Gerber)?
+    let width = read_tool_size(sizes[0])?
+    let height = if opening is .Circle { width } else { read_tool_size(sizes[1])? }
+    Aperture { number, opening, width, height, role: role.clone() }
+}
+
+priv fn GerberReader.plot(mut reader: GerberReader, command: str, line: u64) fails { Fault } {
+    if command.len() < 5 { fail Fault.wrong("incomplete plot operation") }
+    let cut = command.len() - 3
+    let stop = reader.target(command[..cut])?
+    match command[cut..] {
+        "D02" => (),
+        "D03" => reader.mark(.Flash, stop, stop, line)?,
+        "D01" => {
+            let .Some(start) = reader.position else { fail Fault.wrong("draw needs G01 and a current point") }
+            if !reader.is_linear { fail Fault.wrong("draw needs G01 and a current point") }
+            reader.mark(.Draw, start, stop, line)?
+        },
+        _ => fail Fault.wrong("unsupported plot operation"),
+    }
+    reader.position = .Some(stop)
+}
+
+priv fn GerberReader.target(reader: GerberReader, text: str) -> Nano fails { Fault } {
+    let decimals = reader.decimals ?? 6
+    let split = text.find("Y") ?? text.len()
+    let x: Option<i64> = if split == 0 { .None } else { .Some(read_grid_steps(text[1..split], decimals)?) }
+    let y: Option<i64> = if split == text.len() { .None } else { .Some(read_grid_steps(text[split + 1..], decimals)?) }
+    if reader.position is .Some(last) { return Nano { x: x ?? last.x, y: y ?? last.y } }
+    if x is .Some(right) && y is .Some(up) { return Nano { x: right, y: up } }
+    fail Fault.wrong("initial position needs both axes")
+}
+
+priv fn GerberReader.mark(mut reader: GerberReader, stroke: Stroke, start: Nano, stop: Nano, line: u64) fails { Fault } {
+    let .Some(tool) = reader.tool else { fail Fault.wrong("operation before tool selection") }
+    if stroke is .Draw && !(reader.art.tools[tool].opening is .Circle) {
+        fail Fault.wrong("draw needs a circular aperture")
+    }
+    let mark = Mark { stroke, start, stop, tool, line, net: reader.attributes.net.clone(), part: reader.attributes.part.clone() }
+    if reader.attributes.pin is .Some(pin) {
+        if (mark.part ?? pin.part) != pin.part { fail Fault.wrong("component and pin attributes disagree") }
+        mark.part = .Some(pin.part.clone())
+        mark.pin = .Some(pin.number.clone())
+    }
+    reader.art.add(mark)?
+}
+
+pub fn Artwork.to_gerber(art: Artwork) -> str {
+    let out = "%TF.SameCoordinates,Original*%\n%TF.FileFunction,${art.purpose ?? ""}*%\n"
+    if art.polarity is .Some(polarity) { out.push("%TF.FilePolarity,${polarity.name()}*%\n") }
+    out.push("%FSLAX46Y46*%\n%MOMM*%\n%LPD*%\n")
+    for tool in art.tools { tool.define(mut out) }
+    out.push("G01*\n")
+    let active: Option<u64> = .None
+    for mark in art.marks {
+        if active != .Some(mark.tool) { out.push("${art.tool_code(mark.tool)}*\n") }
+        active = .Some(mark.tool)
+        let has_attributes = mark.define(mut out)
+        if mark.stroke is .Draw {
+            out.push("X${mark.start.x}Y${mark.start.y}D02*\nX${mark.stop.x}Y${mark.stop.y}D01*\n")
+        } else {
+            out.push("X${mark.start.x}Y${mark.start.y}D03*\n")
+        }
+        if has_attributes { out.push("%TD*%\n") }
+    }
+    out.push("M02*\n")
+    out
+}
+
+priv fn Aperture.define(tool: Aperture, mut out: str) {
+    if tool.role is .Some(role) { out.push("%TA.AperFunction,$role*%\n") }
+    out.push("%ADD${tool.number}${tool.opening.name()},${nano_mm(tool.width)}")
+    if !(tool.opening is .Circle) { out.push("X${nano_mm(tool.height)}") }
+    out.push("*%\n")
+    if tool.role is .Some(_) { out.push("%TD*%\n") }
+}
+
+priv fn Mark.define(mark: Mark, mut out: str) -> bool {
+    if mark.part is .Some(part) {
+        out.push(if mark.pin is .Some(pin) { "%TO.P,$part,$pin*%\n" } else { "%TO.C,$part*%\n" })
+    }
+    if mark.net is .Some(net) { out.push("%TO.N,$net*%\n") }
+    mark.part is .Some(_) || mark.net is .Some(_)
+}

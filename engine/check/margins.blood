@@ -1,0 +1,55 @@
+namespace etch
+
+@derive(Copy)
+pub struct NarrowTrack { pub width: i64, pub line: u64 }
+
+@derive(Copy)
+pub struct TightGap {
+    pub measured: i64
+    pub least: i64
+    pub is_contact: bool
+    pub line: u64
+    pub near: u64
+    pub near_line: u64
+}
+
+pub struct NetMargin { pub narrowest: Option<NarrowTrack> = .None, pub tightest: Option<TightGap> = .None }
+
+pub fn Board.margins(board: Board, window: i64) -> Vec<NetMargin> fails { Fault } {
+    let rows: Vec<NetMargin> = [NetMargin {} for _ in board.nets]
+    for c in board.copper {
+        if !c.is_track() { continue }
+        let width = c.shape.width()
+        if rows[c.net].narrowest is .Some(known) && known.width <= width { continue }
+        rows[c.net].narrowest = .Some(NarrowTrack { width, line: c.line })
+    }
+    for pair in board.pairs_within(window)? {
+        let a = board.copper[pair.a]
+        let b = board.copper[pair.b]
+        if a.net == b.net { continue }
+        let least = board.gap_between(a.net, b.net)
+        let is_contact = pair.distance <= a.shape.reach(b.shape, 0)
+        let measured = widest_gap(a.shape, b.shape, pair.distance, least + window)
+        rows[a.net].consider(TightGap { measured, least, is_contact, line: a.line, near: b.net, near_line: b.line })
+        rows[b.net].consider(TightGap { measured, least, is_contact, line: b.line, near: a.net, near_line: a.line })
+    }
+    rows
+}
+
+priv fn NetMargin.consider(mut row: NetMargin, gap: TightGap) {
+    if row.tightest is .Some(known) && gap.rank() >= known.rank() { return }
+    row.tightest = .Some(gap)
+}
+
+priv fn TightGap.rank(gap: TightGap) -> (bool, i64, u64, u64) {
+    (!gap.is_contact, gap.measured - gap.least, gap.line, gap.near_line)
+}
+
+priv fn widest_gap(a: Shape, b: Shape, distance: Reach, limit: i64) -> i64 {
+    let (low, high): (i64, i64) = (0, limit + 1)
+    while low + 1 < high {
+        let middle = (low + high) / 2
+        if a.reach(b, middle) <= distance { low = middle } else { high = middle }
+    }
+    low
+}

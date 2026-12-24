@@ -1,0 +1,112 @@
+namespace etch
+
+@derive(Copy, Eq)
+pub struct Body { pub a: Point, pub b: Point, pub margin: i64 }
+
+pub struct Terminal { pub number: str, pub offset: Point, pub contact: Contact }
+
+@derive(Copy, Eq)
+pub enum Contact {
+    Hole { diameter: i64, drill: i64 }
+    Land { width: i64, height: i64, form: Form, paste: Paste }
+}
+
+pub struct Footprint {
+    pub name: str
+    pub body: Option<Body> = .None
+    pub terminals: Vec<Terminal> = []
+    pub line: u64
+}
+
+pub struct Placement {
+    pub part: str
+    pub footprint: str
+    pub value: str
+    pub pose: Pose
+    pub line: u64
+}
+
+priv fn read_terminal(mut footprint: Footprint, s: Statement) fails { Fault } {
+    match s.word() {
+        "body" => {
+            if footprint.body is .Some(_) { fail Fault.wrong("duplicate footprint body") }
+            s.expect("body LEFT TOP RIGHT BOTTOM MARGIN")?
+            let (a, b) = (s.offset(1)?, s.offset(3)?)
+            if a.x >= b.x || a.y >= b.y { fail Fault.wrong("body requires increasing corners") }
+            footprint.body = .Some(Body { a, b, margin: s.microns(5)? })
+        },
+        "hole" => {
+            s.expect("hole PIN X Y DIAMETER DRILL")?
+            let (diameter, drill) = (s.size(4)?, s.size(5)?)
+            if drill >= diameter { fail Fault.wrong("drill must be smaller than pad") }
+            footprint.add(s, .Hole { diameter, drill })?
+        },
+        "land" => {
+            if s.len() != 7 && s.len() != 8 { fail Fault.expected("land PIN X Y WIDTH HEIGHT rect|oval [INSET|off]") }
+            let form: Form = match s.words[6] {
+                "rect" => .Rect,
+                "oval" => .Oval,
+                _ => fail Fault.wrong("land shape must be rect or oval"),
+            }
+            let (width, height) = (s.size(4)?, s.size(5)?)
+            footprint.add(s, .Land { width, height, form, paste: s.paste(7, min(width, height))? })?
+        },
+        _ => fail Fault.expected("body, land, hole or end inside footprint"),
+    }
+}
+
+priv fn Statement.paste(s: Statement, i: u64, narrow: i64) -> Paste fails { Fault } {
+    if i >= s.len() { return .Inset(0) }
+    if s.words[i] == "off" { return .Off }
+    let margin = s.microns(i)?
+    if 2 * margin >= narrow { fail Fault.wrong("paste inset closes the aperture") }
+    .Inset(margin)
+}
+
+priv fn Footprint.add(mut footprint: Footprint, s: Statement, contact: Contact) fails { Fault } {
+    let number = s.name(1)?
+    if footprint.terminals.len() >= 128 { fail Fault.too_many(128, "pins on one footprint") }
+    if footprint.terminals.any({ t => t.number == number }) { fail Fault.repeated("footprint pin", number, .None) }
+    footprint.terminals.push(Terminal { number, offset: s.offset(2)?, contact })
+}
+
+pub fn Placement.pad(placement: Placement, terminal: Terminal, net: u64) -> Copper {
+    let pin = Pin { part: placement.part.clone(), number: terminal.number.clone() }
+    let center = placement.pose.place(terminal.offset)
+    let line = placement.line
+    match terminal.contact {
+        .Hole { diameter, drill } => Copper {
+            net, layers: .Both, shape: .Disk { center, diameter }, role: .Hole { pin, drill }, line,
+        },
+        .Land { width, height, form, paste } => {
+            let (w, h) = if placement.pose.turn.is_sideways() { (height, width) } else { (width, height) }
+            let shape: Shape = .Land { center, width: w, height: h, form }
+            Copper { net, layers: placement.pose.side.layers(), shape, role: .Land { pin, paste }, line }
+        },
+    }
+}
+
+pub fn Body.placed(body: Body, pose: Pose) -> Body {
+    Body { a: pose.place(body.a), b: pose.place(body.b), margin: body.margin }
+}
+
+pub fn Body.bounds(body: Body) -> Bounds { Bounds.around(body.a, body.b) }
+
+priv fn read_placement(mut board: Board, s: Statement) fails { Fault } {
+    s.expect("place REF FOOTPRINT VALUE F|B X Y ANGLE NET ...")?
+    if board.placements.len() >= 512 { fail Fault.too_many(512, "placements") }
+    let part = s.name(1)?
+    let value = s.name(3)?
+    if board.owners.contains(part) { fail Fault.wrong("reference $part already in use") }
+    let footprint = board.footprint_named(s.words[2])?.to_owned()
+    let count = footprint.terminals.len()
+    if s.len() != 8 + count { fail Fault.wrong("${s.words[2]} needs $count net assignments") }
+    let pose = Pose { at: s.point(5)?, side: s.side(4)?, turn: s.turn(7)? }
+    if !board.contains(pose.at) { fail Fault.wrong("placement origin outside board") }
+    let placement = Placement { part: part.clone(), footprint: footprint.name.clone(), value, pose, line: s.line }
+    board.owners.insert(part, .Placed(board.placements.len()))
+    for i in 0..count {
+        board.add(placement.pad(footprint.terminals[i], board.net_named(s.words[8 + i])?))?
+    }
+    board.placements.push(placement)
+}

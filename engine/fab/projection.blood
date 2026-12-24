@@ -1,0 +1,101 @@
+namespace etch
+
+pub fn Board.artwork(board: Board, layer: Layer) -> Artwork fails { Fault } {
+    let art = Artwork { format: layer.format(), purpose: .Some(layer.purpose()), polarity: layer.polarity() }
+    match layer.film() {
+        .Silk(side) => plot_silk(board, side, mut art)?,
+        .Outline => plot_outline(board, mut art)?,
+        film => {
+            for c in board.copper {
+                if !film.shows(c) { continue }
+                let tool = art.tool_for(film.aperture(c))?
+                art.add(film.mark(board, c, tool))?
+            }
+            plot_mounts(board, film, mut art)?
+        },
+    }
+    art
+}
+
+priv fn Film.shows(film: Film, c: Copper) -> bool {
+    match film {
+        .Drill => c.drill() is .Some(_),
+        .Copper(side) => c.layers.include(side),
+        .Mask(side) => c.is_pad() && c.layers.include(side),
+        .Paste(side) => c.layers.include(side) && c.role is .Land { paste: .Inset(_), .. },
+        _ => false,
+    }
+}
+
+priv fn Film.aperture(film: Film, c: Copper) -> Aperture {
+    let (width, height) = match (film, c.role) {
+        (.Drill, _) => (c.drill() ?? 0, c.drill() ?? 0),
+        (.Paste(_), .Land { paste: .Inset(margin), .. }) => (c.shape.width() - 2 * margin, c.shape.height() - 2 * margin),
+        _ => (c.shape.width(), c.shape.height()),
+    }
+    let opening: Opening = match c.shape {
+        .Land { form: .Rect, .. } => .Rect,
+        .Land { form: .Oval, .. } => .Obround,
+        _ => .Circle,
+    }
+    Aperture { number: 0, opening, width: 1000 * width, height: 1000 * height, role: film.role(c) }
+}
+
+priv fn Film.role(film: Film, c: Copper) -> Option<str> {
+    .Some(match (film, c.role) {
+        (.Drill, .Via { .. }) => "Plated,PTH,ViaDrill",
+        (.Drill, _) => "Plated,PTH,ComponentDrill",
+        (.Copper(_), .Via { .. }) => "ViaPad",
+        (.Copper(_), .Track) => "Conductor",
+        (.Copper(_), .Land { .. }) => "SMDPad,CuDef",
+        (.Copper(_), .Hole { .. }) => "ComponentPad",
+        _ => return .None,
+    })
+}
+
+priv fn Film.mark(film: Film, board: Board, c: Copper, tool: u64) -> Mark {
+    let stroke: Stroke = if film is .Drill { .Hit } else if c.is_track() { .Draw } else { .Flash }
+    let mark = Mark { stroke, start: c.shape.start().plotted(), stop: c.shape.end().plotted(), tool, line: c.line }
+    if film is .Copper(_) { mark.net = .Some(board.nets[c.net].name.clone()) }
+    if c.pin() is .Some(pin) && !(film is .Drill) {
+        mark.part = .Some(pin.part.clone())
+        if film is .Copper(_) { mark.pin = .Some(pin.number.clone()) }
+    }
+    mark
+}
+
+priv fn plot_mounts(board: Board, film: Film, mut art: Artwork) fails { Fault } {
+    if !(film is .Mask(_) | .Drill) { return }
+    for mount in board.mounts {
+        let size = 1000 * mount.drill
+        let at = mount.at.plotted()
+        let role: Option<str> = if film is .Drill { .Some("NonPlated,NPTH,ComponentDrill") } else { .None }
+        let tool = art.tool_for(Aperture { number: 0, opening: .Circle, width: size, height: size, role })?
+        let mark = Mark { stroke: .Hit, start: at, stop: at, tool, line: mount.line }
+        if film is .Mask(_) {
+            mark.stroke = .Flash
+            mark.part = .Some(mount.part.clone())
+        }
+        art.add(mark)?
+    }
+}
+
+priv fn plot_silk(board: Board, side: Side, mut art: Artwork) fails { Fault } {
+    for legend in board.legends {
+        if legend.side != side { continue }
+        let size = 1000 * legend.width
+        let tool = art.tool_for(Aperture { number: 0, opening: .Circle, width: size, height: size })?
+        for stroke in legend.strokes {
+            art.add(Mark { stroke: .Draw, start: stroke.a.plotted(), stop: stroke.b.plotted(), tool, line: legend.line })?
+        }
+    }
+}
+
+priv fn plot_outline(board: Board, mut art: Artwork) fails { Fault } {
+    let tool = art.tool_for(Aperture { number: 0, opening: .Circle, width: 50_000, height: 50_000, role: .Some("Profile") })?
+    let (w, h) = (board.width, board.height)
+    let corners = [Point {}, Point { x: w }, Point { x: w, y: h }, Point { y: h }, Point {}]
+    for i in 0..4 {
+        art.add(Mark { stroke: .Draw, start: corners[i].plotted(), stop: corners[i + 1].plotted(), tool, line: board.line })?
+    }
+}

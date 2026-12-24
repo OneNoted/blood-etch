@@ -1,0 +1,152 @@
+namespace etch
+
+pub struct Board {
+    pub name: str
+    pub width: i64
+    pub height: i64
+    pub line: u64
+    pub rules: Rules = Rules {}
+    pub via: Option<ViaRule> = .None
+    pub nets: Vec<Net> = []
+    pub classes: Vec<NetClass> = []
+    pub copper: Vec<Copper> = []
+    pub mounts: Vec<Mount> = []
+    pub legends: Vec<Legend> = []
+    pub footprints: Map<str, Footprint>
+    pub placements: Vec<Placement> = []
+    pub limits: Vec<LengthLimit> = []
+    priv nodes: Map<str, Node>
+    priv net_index: Map<str, u64>
+    priv pins: Map<str, u64>
+    priv owners: Map<str, Owner>
+    priv explicit_rules: bool = false
+}
+
+@derive(Copy, Eq)
+pub enum Owner { Loose, Placed { placement: u64 }, Mounted { mount: u64 } }
+
+pub fn Board.new(move name: str, width: i64, height: i64) -> Board {
+    Board {
+        name, width, height, line: 1, footprints: Map.new(), nodes: Map.new(), net_index: Map.new(),
+        pins: Map.new(), owners: Map.new(),
+    }
+}
+
+pub fn Board.read(source: str) -> Board fails { Fault } {
+    let statements = read_statements(source, .Layout)?
+    if statements.is_empty() { fail Fault.wrong("missing board declaration") }
+    let line: u64 = 0
+    try {
+        line = statements[0].line
+        let board = read_header(statements[0])?
+        let draft: Option<Footprint> = .None
+        for i in 1..statements.len() {
+            line = statements[i].line
+            board.read_line(mut draft, statements[i])?
+        }
+        if draft is .Some(footprint) {
+            line = footprint.line
+            fail Fault.wrong("missing end for footprint ${footprint.name}")
+        }
+        board
+    } catch { fault => fail fault.on(.Layout, line) }
+}
+
+priv fn read_header(s: Statement) -> Board fails { Fault } {
+    if s.word() != "board" || s.len() != 4 { fail Fault.wrong("start with board NAME WIDTH HEIGHT") }
+    let board = Board.new(s.name(1)?, s.size(2)?, s.size(3)?)
+    board.line = s.line
+    board
+}
+
+priv fn Board.read_line(mut board: Board, mut draft: Option<Footprint>, s: Statement) fails { Fault } {
+    let .Some(footprint) = std.mem.take(mut draft) else {
+        if s.word() == "footprint" { draft = .Some(board.read_footprint(s)?) } else { board.read_statement(s)? }
+        return
+    }
+    if s.word() == "end" && s.len() == 1 {
+        if footprint.terminals.is_empty() { fail Fault.wrong("empty footprint ${footprint.name}") }
+        board.footprints.insert(footprint.name.clone(), footprint)
+        return
+    }
+    read_terminal(mut footprint, s)?
+    draft = .Some(footprint)
+}
+
+priv fn Board.read_footprint(board: Board, s: Statement) -> Footprint fails { Fault } {
+    s.expect("footprint NAME")?
+    let name = s.name(1)?
+    if board.footprints.contains(name) { fail Fault.repeated("footprint", name, .None) }
+    if board.footprints.len() >= 256 { fail Fault.too_many(256, "footprints") }
+    Footprint { name, line: s.line }
+}
+
+priv fn Board.read_statement(mut board: Board, s: Statement) fails { Fault } {
+    match s.word() {
+        "rules" => read_rules(mut board, s)?,
+        "router" => read_router(mut board, s)?,
+        "net" => read_net(mut board, s)?,
+        "class" => read_class(mut board, s)?,
+        "label" | "silk" => read_legend(mut board, s)?,
+        "mount" => read_mount(mut board, s)?,
+        "pad" => read_pad(mut board, s)?,
+        "via" => read_via(mut board, s)?,
+        "place" => read_placement(mut board, s)?,
+        "length" | "skew" => read_limit(mut board, s)?,
+        "node" => read_node(mut board, s)?,
+        "stitch" => read_stitch(mut board, s)?,
+        "route" => read_route(mut board, s)?,
+        "track" => read_track(mut board, s)?,
+        _ => fail Fault.unknown("statement", s.word()),
+    }
+}
+
+pub fn Board.contains(board: Board, p: Point) -> bool {
+    p.x >= 0 && p.y >= 0 && p.x <= board.width && p.y <= board.height
+}
+
+pub fn Board.sheet(board: Board) -> Bounds { Bounds.of_sheet(board.width, board.height) }
+
+pub fn Board.net_named(board: Board, name: str) -> u64 fails { Fault } {
+    board.net_index.get(name) ?? fail Fault.unknown("net", name)
+}
+
+pub fn Board.pin_named(board: Board, name: str) -> u64 fails { Fault } {
+    board.pins.get(name) ?? fail Fault.unknown("pin", name)
+}
+
+pub fn Board.find_pin(board: Board, name: str) -> Option<u64> { board.pins.lookup(name) }
+
+pub fn Board.pin_count(board: Board) -> u64 { board.pins.len() }
+
+pub fn Board.owner_of(board: Board, part: str) -> Option<Owner> { board.owners.lookup(part) }
+
+pub fn Board.placement_named(board: Board, part: str) -> Option<view Placement> {
+    if board.owners.lookup(part) is .Some(.Placed(i)) { .Some(board.placements[i]) } else { .None }
+}
+
+pub fn Board.footprint_named(board: Board, name: str) -> view Footprint fails { Fault } {
+    let .Some(footprint) = board.footprints.get_view(name) else { fail Fault.unknown("footprint", name) }
+    footprint
+}
+
+pub fn Board.add(mut board: Board, move copper: Copper) fails { Fault } {
+    if board.copper.len() >= 4096 { fail Fault.too_many(4096, "copper features") }
+    if !board.contains(copper.shape.start()) || !board.contains(copper.shape.end()) {
+        fail Fault.wrong("point outside board outline")
+    }
+    if copper.pin() is .Some(pin) {
+        let name = pin.text()
+        if board.pins.contains(name) { fail Fault.repeated("pad", name, .None) }
+        match board.owner_of(pin.part) {
+            .Some(.Mounted(_)) => fail Fault.wrong("reference ${pin.part} belongs to a mount"),
+            .Some(.Placed(i)) if i < board.placements.len() => {
+                fail Fault.wrong("reference ${pin.part} belongs to a placement")
+            },
+            .Some(_) => (),
+            .None => { board.owners.insert(pin.part.clone(), .Loose) },
+        }
+        board.pins.insert(name, board.copper.len())
+    }
+    board.copper.push(copper)
+}

@@ -1,0 +1,78 @@
+namespace etch
+
+@derive(Copy, Eq)
+pub enum Outcome { Active, Missed, Stuck, Ghost, Hole }
+
+pub struct CellReading { pub row: u64, pub column: u64, pub label: Option<str>, pub outcome: Outcome, pub path: str }
+
+pub struct Scan { pub pressed: u64, pub low: u64, pub cells: Vec<CellReading> }
+
+pub struct Chord { pub pressed: u64, pub keys: Vec<str>, pub pivot: str, pub row: u64, pub column: u64 }
+
+pub fn Keypad.sense(keypad: Keypad, pressed: u64, fault: ScanFault) -> u64 {
+    let masks = keypad.masks(fault)
+    keypad.matrix.sense(masks.edges(pressed, keypad.is_isolated)) & ~masks.mute
+}
+
+pub fn Keypad.scan(keypad: Keypad, pressed: u64, fault: ScanFault) -> Scan {
+    let m = keypad.matrix
+    let masks = keypad.masks(fault)
+    let edges = masks.edges(pressed, keypad.is_isolated)
+    let low = keypad.sense(pressed, fault)
+    let cells: Vec<CellReading> = []
+    for row in 0..m.rows {
+        for column in 0..m.columns {
+            let cell = m.cell(row, column)
+            if (low | pressed) & cell == 0 { continue }
+            let label = keypad.label_at(row, column)
+            let outcome: Outcome = if label is .None { .Hole }
+                else if low & cell == 0 { .Missed }
+                else if pressed & cell != 0 { .Active }
+                else if masks.held & cell != 0 { .Stuck }
+                else { .Ghost }
+            let path = if low & cell == 0 { "-" } else { keypad.describe_path(m.path(edges, row, column), fault) }
+            cells.push(CellReading { row, column, label, outcome, path })
+        }
+    }
+    Scan { pressed, low, cells }
+}
+
+priv fn Keypad.describe_path(keypad: Keypad, nodes: Vec<u64>, fault: ScanFault) -> str {
+    let rows = keypad.matrix.rows
+    let out = "J1.${nodes[0] + 1}"
+    for i in 1..nodes.len() {
+        let (from, to) = (nodes[i - 1], nodes[i])
+        let is_return = from >= rows
+        let (row, column) = if is_return { (to, from - rows) } else { (from, to - rows) }
+        out.push(" -> ${keypad.describe_contact(row, column, is_return, fault)}")
+        out.push(if i + 1 == nodes.len() { " -> J2.${column + 1}" } else if is_return { " -> R${row + 1}" } else { " -> C${column + 1}" })
+    }
+    out
+}
+
+priv fn Keypad.describe_contact(keypad: Keypad, row: u64, column: u64, is_return: bool, fault: ScanFault) -> str {
+    let tag = "${row + 1}${column + 1}"
+    let contact = "SW$tag (${keypad.label_at(row, column) ?? ""})"
+    if !keypad.is_isolated { return contact }
+    let defect = match fault {
+        .Key { index, defect } if defect is .Reverse | .Bypass && keypad.keys[index].tag() == tag => "${defect.name()} ",
+        _ => "",
+    }
+    if is_return { "$contact -> ${defect}D$tag" } else { "${defect}D$tag -> $contact" }
+}
+
+pub fn Keypad.return_paths(keypad: Keypad, pivot: Key) -> Vec<Chord> {
+    let chords: Vec<Chord> = []
+    for above in keypad.keys {
+        if above.column != pivot.column || above.row == pivot.row { continue }
+        for beside in keypad.keys {
+            if beside.row != pivot.row || beside.column == pivot.column { continue }
+            chords.push(Chord {
+                pressed: keypad.cell(above) | keypad.cell(pivot) | keypad.cell(beside),
+                keys: [above.label.clone(), pivot.label.clone(), beside.label.clone()],
+                pivot: pivot.label.clone(), row: above.row, column: beside.column,
+            })
+        }
+    }
+    chords
+}

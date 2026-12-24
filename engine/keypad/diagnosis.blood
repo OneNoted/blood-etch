@@ -1,0 +1,71 @@
+namespace etch
+
+@derive(Copy, Eq)
+pub struct Sample { pub pressed: u64, pub low: u64 }
+
+pub struct Trial { pub keys: str, pub pressed: u64 }
+
+pub enum Diagnosis {
+    NoMatch
+    Unique { fault: ScanFault }
+    Several { faults: Vec<ScanFault>, next: Option<Trial> }
+}
+
+pub fn Keypad.read_samples(keypad: Keypad, source: str) -> Vec<Sample> fails { Fault } {
+    let statements = read_statements(source, .Samples)?
+    check_log_header(statements, "samples", keypad.name, .Samples)?
+    let samples: Vec<Sample> = []
+    let lines: Map<u64, u64> = Map.new()
+    for i in 1..statements.len() {
+        let s = statements[i]
+        try {
+            if s.word() != "read" || s.len() < 2 { fail Fault.expected("read ROWS [KEY ...]") }
+            let pressed = keypad.press(s.words.slice(2, s.len()))?
+            if lines.lookup(pressed) is .Some(line) { fail Fault.wrong("repeated chord from line $line") }
+            lines.insert(pressed, s.line)
+            samples.push(Sample { pressed, low: keypad.read_cells(s.words[1])? })
+        } catch { fault => fail fault.on(.Samples, s.line) }
+    }
+    samples
+}
+
+pub fn Keypad.trials(keypad: Keypad) -> Vec<Trial> {
+    let trials: Vec<Trial> = [Trial { keys: "-", pressed: 0 }]
+    for key in keypad.keys { trials.push(Trial { keys: key.label.clone(), pressed: keypad.cell(key) }) }
+    if !keypad.is_isolated { return trials }
+    for key in keypad.keys {
+        let chords = keypad.return_paths(key)
+        if chords.is_empty() { continue }
+        trials.push(Trial { keys: std.text.join(chords[0].keys, " "), pressed: chords[0].pressed })
+    }
+    trials
+}
+
+pub fn Keypad.diagnose(keypad: Keypad, samples: Vec<Sample>) -> Diagnosis {
+    let faults = keypad.faults()
+    faults.retain { fault => samples.all { sample => keypad.sense(sample.pressed, fault) == sample.low } }
+    match faults.len() {
+        0 => .NoMatch,
+        1 => .Unique(faults[0]),
+        _ => .Several { next: keypad.best_trial(faults), faults },
+    }
+}
+
+priv fn Keypad.best_trial(keypad: Keypad, faults: Vec<ScanFault>) -> Option<Trial> {
+    let best: Option<Trial> = .None
+    let largest = faults.len()
+    for trial in keypad.trials() {
+        let counts: Map<u64, u64> = Map.new()
+        let worst: u64 = 0
+        for fault in faults {
+            let low = keypad.sense(trial.pressed, fault)
+            let count = (counts.lookup(low) ?? 0) + 1
+            counts.insert(low, count)
+            worst = std.num.max(worst, count)
+        }
+        if worst >= largest { continue }
+        best = .Some(trial.clone())
+        largest = worst
+    }
+    best
+}

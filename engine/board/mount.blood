@@ -1,0 +1,19 @@
+namespace etch
+
+pub struct Mount { pub part: str, pub at: Point, pub drill: i64, pub head: i64, pub line: u64 }
+
+priv fn read_mount(mut board: Board, s: Statement) fails { Fault } {
+    s.expect("mount REF X Y DRILL HEAD")?
+    if board.mounts.len() >= 64 { fail Fault.too_many(64, "mounting holes") }
+    let part = s.name(1)?
+    if board.owners.contains(part) { fail Fault.wrong("reference $part already in use") }
+    let mount = Mount { part: part.clone(), at: s.point(2)?, drill: s.size(4)?, head: s.size(5)?, line: s.line }
+    if !board.contains(mount.at) { fail Fault.wrong("mounting center outside board outline") }
+    if mount.head < mount.drill { fail Fault.wrong("hardware diameter smaller than hole") }
+    board.owners.insert(part, .Mounted(board.mounts.len()))
+    board.mounts.push(mount)
+}
+
+pub fn Board.relief(board: Board, mount: Mount) -> i64 {
+    max(mount.head, mount.drill + 2 * max(board.rules.edge, board.rules.gap))
+}

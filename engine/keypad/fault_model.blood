@@ -1,0 +1,62 @@
+namespace etch
+
+@derive(Copy, Eq, std.Enum)
+pub enum KeyDefect { Open, Stuck, Reverse, Bypass }
+
+@derive(Copy, Eq)
+pub enum ScanFault { Healthy, Key { index: u64, defect: KeyDefect }, Row { row: u64 }, Column { column: u64 } }
+
+@derive(Copy, Eq)
+pub struct FaultMasks { pub block: u64 = 0, pub held: u64 = 0, pub back: u64 = 0, pub mute: u64 = 0 }
+
+pub fn Keypad.faults(keypad: Keypad) -> Vec<ScanFault> {
+    let faults: Vec<ScanFault> = [.Healthy]
+    for index in 0..keypad.keys.len() {
+        for defect in KeyDefect.values() {
+            if keypad.is_isolated || defect is .Open | .Stuck { faults.push(.Key { index, defect }) }
+        }
+    }
+    for row in 0..keypad.matrix.rows { faults.push(.Row(row)) }
+    for column in 0..keypad.matrix.columns { faults.push(.Column(column)) }
+    faults
+}
+
+pub fn Keypad.masks(keypad: Keypad, fault: ScanFault) -> FaultMasks {
+    let m = keypad.matrix
+    match fault {
+        .Healthy => FaultMasks {},
+        .Row(row) => FaultMasks { mute: m.full_row() << (row * m.columns) },
+        .Column(column) => FaultMasks { mute: [m.cell(row, column) for row in 0..m.rows].fold(0) { a, b => a | b } },
+        .Key { index, defect } => {
+            let cell = keypad.cell(keypad.keys[index])
+            match defect {
+                .Open => FaultMasks { block: cell },
+                .Stuck => FaultMasks { held: cell },
+                .Reverse => FaultMasks { block: cell, back: cell },
+                .Bypass => FaultMasks { back: cell },
+            }
+        },
+    }
+}
+
+pub fn Keypad.fault_title(keypad: Keypad, fault: ScanFault) -> str {
+    match fault {
+        .Healthy => "healthy",
+        .Row(row) => "row R${row + 1}",
+        .Column(column) => "column C${column + 1}",
+        .Key { index, defect } => "${defect.name()} ${keypad.keys[index].label}",
+    }
+}
+
+pub fn Keypad.fault_named(keypad: Keypad, title: str) -> ScanFault fails { Fault } {
+    for fault in keypad.faults() {
+        if !(fault is .Healthy) && keypad.fault_title(fault) == title { return fault }
+    }
+    fail Fault.wrong("unknown fault '$title' for ${keypad.name}")
+}
+
+pub fn FaultMasks.edges(masks: FaultMasks, pressed: u64, is_isolated: bool) -> Edges {
+    let closed = pressed | masks.held
+    let forward = closed & ~masks.block
+    Edges { forward, back: if is_isolated { closed & masks.back } else { forward } }
+}

@@ -1,0 +1,114 @@
+namespace etch
+
+@derive(std.Json)
+pub struct ProbeSheet {
+    pub board: str
+    pub width: i64
+    pub height: i64
+    pub tip: i64
+    pub error: i64
+    pub pitch: i64
+    pub mounts: Vec<Vec<i64>>
+    pub contacts: Vec<SheetContact>
+    pub steps: Vec<Vec<u64>>
+}
+
+@derive(std.Json)
+pub struct SheetContact {
+    pub pin: str
+    pub face: u8
+    pub target: Vec<i64>
+    pub pad: Vec<i64>
+    pub layers: u8
+    pub shape: str
+    pub width: i64
+    pub height: i64
+    pub drill: i64
+}
+
+pub fn Fixture.to_sheet(fixture: Fixture, board: Board) -> ProbeSheet {
+    let tip = fixture.jig.tip
+    ProbeSheet {
+        board: board.name.clone(), width: board.width, height: board.height,
+        tip: tip.diameter, error: tip.tolerance, pitch: fixture.jig.pitch,
+        mounts: [[m.at.x, m.at.y, m.drill] for m in board.mounts],
+        contacts: [sheet_contact(board, probe) for probe in fixture.probes],
+        steps: [[step.left + 1, step.right + 1] for step in fixture.comparisons(board)],
+    }
+}
+
+priv fn sheet_contact(board: Board, probe: Probe) -> SheetContact {
+    let c = board.copper[probe.copper]
+    let target = probe.side.seen(board, probe.site.at)
+    let at = c.at()
+    SheetContact {
+        pin: c.pin_text(), face: probe.side.number(), target: [target.x, target.y], pad: [at.x, at.y],
+        layers: c.layers.mask(), shape: c.form(), width: c.shape.width(), height: c.shape.height(), drill: c.drill() ?? 0,
+    }
+}
+
+@derive(std.Json)
+pub struct LabScene {
+    @std.Json(flatten: true) pub board: BoardScene
+    pub mounts: Vec<SceneMount>
+    pub rows: u64
+    pub columns: u64
+    pub isolated: bool
+    pub keys: Vec<SceneKey>
+    pub cases: Vec<SceneFault>
+    pub vectors: Vec<SceneTrial>
+}
+
+@derive(std.Json)
+pub struct SceneKey { pub label: str, pub row: u64, pub column: u64, pub tag: str, pub at: Vec<i64> }
+
+@derive(std.Json)
+pub struct SceneFault { pub title: str, pub block: u64, pub held: u64, pub back: u64, pub mute: u64 }
+
+@derive(std.Json)
+pub struct SceneTrial { pub keys: str, pub pressed: u64 }
+
+@derive(std.Json)
+pub struct DecoderScene {
+    pub name: str
+    pub rows: u64
+    pub columns: u64
+    pub isolated: bool
+    pub present: u64
+    pub settle: u64
+    @std.Json(rename: "maxGap") pub max_gap: u64
+    pub keys: Vec<SceneKey>
+}
+
+priv fn scene_keys(buttons: Vec<Button>) -> Vec<SceneKey> {
+    [
+        SceneKey {
+            label: b.key.label.clone(), row: b.key.row + 1, column: b.key.column + 1, tag: b.key.tag(), at: [b.at.x, b.at.y],
+        }
+        for b in buttons
+    ]
+}
+
+pub fn Keypad.to_lab(keypad: Keypad, board: Board) -> LabScene fails { Fault, Rejected } {
+    let buttons = keypad.buttons(board)?
+    check_guides(board, buttons)?
+    LabScene {
+        board: board.board_scene(), mounts: board.mount_scenes(),
+        rows: keypad.matrix.rows, columns: keypad.matrix.columns, isolated: keypad.is_isolated,
+        keys: scene_keys(buttons), cases: [scene_fault(keypad, fault) for fault in keypad.faults()],
+        vectors: [SceneTrial { keys: trial.keys.clone(), pressed: trial.pressed } for trial in keypad.trials()],
+    }
+}
+
+priv fn scene_fault(keypad: Keypad, fault: ScanFault) -> SceneFault {
+    let FaultMasks { block, held, back, mute } = keypad.masks(fault)
+    SceneFault { title: keypad.fault_title(fault), block, held, back, mute }
+}
+
+pub fn Keypad.to_decoder(keypad: Keypad, board: Board, settle: u64, max_gap: u64) -> DecoderScene fails { Fault, Rejected } {
+    DecoderScene {
+        name: board.name.clone(), rows: keypad.matrix.rows, columns: keypad.matrix.columns,
+        isolated: keypad.is_isolated, present: keypad.present(), settle, max_gap,
+        keys: scene_keys(keypad.buttons(board)?),
+    }
+}

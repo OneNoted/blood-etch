@@ -1,0 +1,49 @@
+namespace etch
+
+priv struct Attributes {
+    role: Option<str> = .None
+    net: Option<str> = .None
+    part: Option<str> = .None
+    pin: Option<Pin> = .None
+}
+
+priv fn read_attribute(mut attributes: Attributes, mut art: Artwork, command: str) fails { Fault } {
+    let halves = command.split_once(",") ?? return remove_attribute(mut attributes, command)?
+    let value = halves.after.clone()
+    if value.is_empty() || value.len() > 128 { fail Fault.expected("attribute of 1 to 128 characters") }
+    match halves.before {
+        "TF.FileFunction" => {
+            if art.purpose is .Some(_) { fail Fault.wrong("duplicate file function") }
+            art.purpose = .Some(value)
+        },
+        "TF.FilePolarity" => {
+            if art.polarity is .Some(_) { fail Fault.wrong("duplicate file polarity") }
+            let .Some(polarity) = Polarity.from_name(value) else { fail Fault.wrong("unknown file polarity") }
+            art.polarity = .Some(polarity)
+        },
+        "TA.AperFunction" => { attributes.role = .Some(value) },
+        "TO.N" => { attributes.net = .Some(value) },
+        "TO.C" => { attributes.part = .Some(value) },
+        "TO.P" => {
+            let fields = value.split(",")
+            if fields.len() < 2 || fields.len() > 3 || fields[0].is_empty() || fields[1].is_empty() {
+                fail Fault.expected("pin reference and number")
+            }
+            attributes.pin = .Some(Pin { part: fields[0].clone(), number: fields[1].clone() })
+        },
+        other => if !other.starts_with("TF.") { fail Fault.wrong("unsupported Gerber attribute") },
+    }
+}
+
+priv fn remove_attribute(mut attributes: Attributes, command: str) fails { Fault } {
+    match command {
+        "TD" => { attributes = Attributes {} },
+        "TD.AperFunction" => { attributes.role = .None },
+        "TD.N" => { attributes.net = .None },
+        "TD.P" => { attributes.pin = .None },
+        "TD.C" => { attributes.part = .None },
+        "TF.FileFunction" | "TF.FilePolarity" => fail Fault.wrong("unsupported Gerber attribute"),
+        _ if command.starts_with("TF.") => (),
+        _ => fail Fault.wrong("unsupported Gerber attribute"),
+    }
+}

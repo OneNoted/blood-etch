@@ -1,0 +1,67 @@
+namespace etch
+
+@derive(Copy, Eq)
+priv enum Print { Ink { legend: u64 }, Pad { copper: u64 }, Head { mount: u64 } }
+
+priv const THINNEST_PEN: i64 = 120
+
+priv fn check_silk(board: Board, mut report: Report) fails { Fault } {
+    if board.ink_strokes() == 0 { return }
+    let solids: Vec<Solid> = []
+    let marks: Vec<Print> = []
+    for i in 0..board.legends.len() {
+        let legend = board.legends[i]
+        if legend.width < THINNEST_PEN {
+            report.add(Issue.new(.SilkWidth, "line ${legend.line} below 0.12 mm stroke minimum").over(i))
+        }
+        let leaves_sheet = false
+        for stroke in legend.strokes {
+            let shape = legend.stroke(stroke)
+            if shape.bounds().margin_within(board.sheet()) < 2 * board.rules.edge { leaves_sheet = true }
+            solids.push(Solid { shape, layers: legend.side.layers() })
+            marks.push(.Ink(i))
+        }
+        if leaves_sheet { report.add(Issue.new(.SilkEdge, "line ${legend.line} inside the edge margin").over(i)) }
+    }
+    for i in 0..board.copper.len() {
+        if !board.copper[i].is_pad() { continue }
+        solids.push(board.copper[i].solid())
+        marks.push(.Pad(i))
+    }
+    for i in 0..board.mounts.len() {
+        let mount = board.mounts[i]
+        solids.push(Solid { shape: .Disk { center: mount.at, diameter: mount.head }, layers: .Both })
+        marks.push(.Head(i))
+    }
+    let gap = board.rules.gap
+    let seen: Vec<(u64, Print)> = []
+    for pair in nearby_pairs(solids, board.sheet(), gap, { _, _ => gap })? {
+        let (first, second) = if pair.a < pair.b { (pair.a, pair.b) } else { (pair.b, pair.a) }
+        let .Ink(i) = marks[first] else { continue }
+        let other = marks[second]
+        if other == Print.Ink(i) { continue }
+        if pair.distance >= solids[first].shape.reach(solids[second].shape, gap) { continue }
+        if seen.any({ known => known.0 == i && known.1 == other }) { continue }
+        seen.push((i, other))
+        report.add(silk_issue(board, i, other))
+    }
+}
+
+priv fn silk_issue(board: Board, i: u64, other: Print) -> Issue {
+    let line = board.legends[i].line
+    match other {
+        .Pad(j) => {
+            let why = "line $line too close to exposed ${board.copper[j].pin_text()}"
+            Issue.new(.SilkMask, why).over(i).on(board, j)
+        },
+        .Head(j) => {
+            let mount = board.mounts[j]
+            let why = "line $line too close to ${mount.part} on line ${mount.line}"
+            Issue.new(.SilkHardware, why).over(i).near(j)
+        },
+        .Ink(j) => {
+            let why = "lines $line and ${board.legends[j].line} need ${mm(board.rules.gap)} mm separation"
+            Issue.new(.SilkGap, why).over(i).over(j)
+        },
+    }
+}

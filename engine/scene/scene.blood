@@ -1,0 +1,113 @@
+namespace etch
+
+@derive(std.Json)
+pub struct Scene {
+    @std.Json(flatten: true) pub board: BoardScene
+    pub classes: Vec<SceneClass>
+    pub mounts: Vec<SceneMount>
+    pub legends: Vec<SceneLegend>
+    pub violations: u64
+    pub issues: Vec<SceneIssue>
+    pub islands: Vec<Vec<u64>>
+    pub wires: Vec<SceneWire>
+    pub routing: Vec<SceneRouting>
+    pub refs: Vec<ScenePads>
+    pub wiring: Vec<SceneAssignment>
+    pub source: Map<str, str>
+}
+
+@derive(std.Json)
+pub struct SceneClass { pub name: str, pub gap: i64, pub track: i64, pub via: i64, pub hole: i64, pub cost: i64 }
+
+@derive(std.Json)
+pub struct SceneLegend { pub line: u64, pub face: u8, pub width: i64, pub text: str, pub strokes: Vec<Vec<i64>> }
+
+@derive(std.Json)
+pub struct SceneIssue {
+    pub code: Rule
+    pub why: str
+    pub features: Vec<u64>
+    pub mounts: Vec<u64>
+    pub legends: Vec<u64>
+}
+
+@derive(std.Json, Copy)
+pub struct SceneWire { pub from: u64, pub to: u64, pub faces: u8 }
+
+@derive(std.Json, Copy)
+pub struct SceneRouting { pub front: i64, pub back: i64, pub length: i64, pub vias: u64 }
+
+@derive(std.Json)
+pub struct ScenePads {
+    pub name: str
+    pub pads: Vec<u64>
+    pub extent: Vec<i64>
+    @std.Json(omit_empty: true) pub label: Option<Vec<i64>>
+}
+
+@derive(std.Json)
+pub struct SceneAssignment { pub pin: str, pub net: str, pub line: u64 }
+
+pub fn Scene.read(source: str, wiring: Option<Wiring>) -> Scene fails { Fault } {
+    let board = Board.read(source)?
+    let Inspection { report, islands } = board.inspect()?
+    let wires = board.missing_links(islands)?
+    if wiring is .Some(schedule) { schedule.verify(board, mut report) }
+    Scene {
+        board: board.board_scene(), classes: [scene_class(board, net) for net in 0..board.nets.len()],
+        mounts: board.mount_scenes(), legends: [scene_legend(legend) for legend in board.legends],
+        violations: report.violations, issues: [scene_issue(issue) for issue in report.issues],
+        islands: [island.copper.clone() for island in islands],
+        wires: [scene_wire(wire) for wire in wires],
+        routing: [scene_routing(row) for row in board.routing()],
+        refs: [scene_pads(board, part) for part in board.components()],
+        wiring: scene_wiring(wiring), source: source_lines(board, source),
+    }
+}
+
+pub fn Scene.to_json(scene: Scene) -> str { std.json.encode(scene) }
+
+priv fn scene_class(board: Board, net: u64) -> SceneClass {
+    let class = board.class_of(net)
+    let via = board.via_of(class)
+    SceneClass { name: class.name.clone(), gap: class.gap, track: class.track, via: via.width, hole: via.drill, cost: via.cost }
+}
+
+priv fn scene_legend(legend: Legend) -> SceneLegend {
+    SceneLegend {
+        line: legend.line, face: legend.side.number(), width: legend.width, text: legend.text.clone() ?? "",
+        strokes: [[line.a.x, line.a.y, line.b.x, line.b.y] for line in legend.strokes],
+    }
+}
+
+priv fn scene_issue(issue: Issue) -> SceneIssue {
+    SceneIssue {
+        code: issue.rule, why: issue.why.clone(), features: issue.copper.clone(),
+        mounts: issue.mounts.clone(), legends: issue.legends.clone(),
+    }
+}
+
+priv fn scene_wire(wire: Airwire) -> SceneWire {
+    SceneWire { from: wire.from, to: wire.to, faces: if wire.layers is .Some(layers) { layers.mask() } else { 0 } }
+}
+
+priv fn scene_routing(row: Routing) -> SceneRouting {
+    SceneRouting {
+        front: row.front.microns(), back: row.back.microns(), length: row.total().microns(), vias: row.vias,
+    }
+}
+
+priv fn scene_wiring(wiring: Option<Wiring>) -> Vec<SceneAssignment> {
+    let .Some(schedule) = wiring else { return [] }
+    [SceneAssignment { pin: a.pin.text(), net: a.net.clone(), line: a.line } for a in schedule.assignments]
+}
+
+priv fn source_lines(board: Board, source: str) -> Map<str, str> {
+    let lines = source.split("\n")
+    let used: Vec<u64> = [c.line for c in board.copper]
+    for mount in board.mounts { used.push(mount.line) }
+    for legend in board.legends { used.push(legend.line) }
+    let found: Map<str, str> = Map.new()
+    for line in used { if !found.contains("$line") { found.insert("$line", lines[line - 1].clone()) } }
+    found
+}

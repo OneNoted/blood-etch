@@ -1,0 +1,118 @@
+namespace etch
+
+@derive(Copy, Eq)
+pub struct Rules {
+    pub gap: i64 = 200
+    pub edge: i64 = 500
+    pub track: i64 = 200
+    pub drill: i64 = 300
+    pub ring: i64 = 150
+}
+
+@derive(Copy, Eq)
+pub struct ViaRule { pub width: i64, pub drill: i64, pub cost: i64 }
+
+pub struct NetClass {
+    pub name: str
+    pub gap: i64
+    pub track: i64
+    pub via: Option<ViaRule> = .None
+    pub line: u64 = 0
+}
+
+pub struct Net { pub name: str, pub class: Option<u64> = .None }
+
+priv fn Rules.via(rules: Rules) -> ViaRule {
+    let drill = max(400, rules.drill)
+    ViaRule { width: drill + 2 * max(200, rules.ring), drill, cost: 8000 }
+}
+
+pub fn Board.class_of(board: Board, net: u64) -> NetClass {
+    if board.nets[net].class is .Some(i) { board.classes[i].clone() } else { board.default_class() }
+}
+
+pub fn Board.default_class(board: Board) -> NetClass {
+    NetClass { name: "Default", gap: board.rules.gap, track: board.rules.track }
+}
+
+pub fn Board.via_of(board: Board, class: NetClass) -> ViaRule { class.via ?? board.via ?? board.rules.via() }
+
+pub fn Board.gap_between(board: Board, a: u64, b: u64) -> i64 {
+    if a == b { board.rules.gap } else { max(board.net_gap(a), board.net_gap(b)) }
+}
+
+priv fn Board.net_gap(board: Board, net: u64) -> i64 {
+    if board.nets[net].class is .Some(i) { board.classes[i].gap } else { board.rules.gap }
+}
+
+pub fn Board.widest_gap(board: Board) -> i64 {
+    let widest = board.rules.gap
+    for class in board.classes { widest = max(widest, class.gap) }
+    widest
+}
+
+priv fn read_rules(mut board: Board, s: Statement) fails { Fault } {
+    if s.len() != 6 || board.explicit_rules || !board.classes.is_empty() || board.via is .Some(_) || !board.copper.is_empty() {
+        fail Fault.wrong("define rules GAP EDGE TRACK DRILL RING once before copper, classes and router settings")
+    }
+    board.rules = Rules { gap: s.size(1)?, edge: s.size(2)?, track: s.size(3)?, drill: s.size(4)?, ring: s.size(5)? }
+    board.explicit_rules = true
+}
+
+priv fn read_net(mut board: Board, s: Statement) fails { Fault } {
+    s.expect("net NAME")?
+    let name = s.name(1)?
+    if board.net_index.contains(name) { fail Fault.repeated("net", name, .None) }
+    let _ = board.import_net(name)?
+}
+
+priv fn read_class(mut board: Board, s: Statement) fails { Fault } {
+    s.expect("class NAME GAP TRACK NET ...")?
+    if !board.copper.is_empty() { fail Fault.wrong("define classes before copper") }
+    if board.classes.len() >= 64 { fail Fault.too_many(64, "net classes") }
+    let name = s.name(1)?
+    if name.eq_ignore_ascii_case("default") { fail Fault.wrong("Default is reserved") }
+    for class in board.classes {
+        if class.name.eq_ignore_ascii_case(name) { fail Fault.repeated("class", name, .Some(class.line)) }
+    }
+    let (gap, track) = (s.size(2)?, s.size(3)?)
+    if gap < board.rules.gap || track < board.rules.track {
+        fail Fault.wrong("class minima cannot be below board rules")
+    }
+    board.classes.push(NetClass { name, gap, track, line: s.line })
+    for i in 4..s.len() {
+        let net = board.net_named(s.words[i])?
+        if board.nets[net].class is .Some(other) {
+            fail Fault.wrong("${s.words[i]} already belongs to ${board.classes[other].name}")
+        }
+        board.nets[net].class = .Some(board.classes.len() - 1)
+    }
+}
+
+priv fn read_router(mut board: Board, s: Statement) fails { Fault } {
+    if !board.copper.is_empty() || (s.len() != 4 && s.len() != 5) {
+        fail Fault.wrong("define router [CLASS] VIA DRILL COST after rules and before copper")
+    }
+    let first = s.len() - 3
+    let via = ViaRule { width: s.size(first)?, drill: s.size(first + 1)?, cost: s.size(first + 2)? }
+    if via.drill < board.rules.drill { fail Fault.wrong("router drill below board minimum") }
+    if via.width - via.drill < 2 * board.rules.ring { fail Fault.wrong("router annular ring below board minimum") }
+    if first == 1 {
+        if board.via is .Some(_) { fail Fault.wrong("define global router only once") }
+        board.via = .Some(via)
+        return
+    }
+    let name = s.words[1].clone()
+    let i = board.classes.find_index { class => class.name == name } ?? fail Fault.unknown("router class", name)
+    if board.classes[i].via is .Some(_) { fail Fault.wrong("define router for $name only once") }
+    board.classes[i].via = .Some(via)
+}
+
+pub fn Board.import_net(mut board: Board, name: str) -> u64 fails { Fault } {
+    if board.net_index.lookup(name) is .Some(net) { return net }
+    if board.nets.len() >= 512 { fail Fault.too_many(512, "nets") }
+    let net = board.nets.len()
+    board.net_index.insert("$name", net)
+    board.nets.push(Net { name: "$name" })
+    net
+}

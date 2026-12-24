@@ -1,0 +1,260 @@
+namespace etch
+
+priv fn on_small_board(copper: str) -> str { rules_of("board A 20 10\nnet N\nnet M\n$copper") }
+
+test "sizes at the minimum pass" {
+    assert on_small_board("via N 0.8 2 0.6 0.3\ntrack N F 0.2 1 1 19.4 1") == "A   0 violations"
+}
+
+test "undersized copper is reported with its measured size" {
+    let round = on_small_board("track N B 0.201 2 0.601 2 9.4")
+    assert round.contains("[edge] 0.4995 mm") && round.contains("line 4 track N B at 2,0.601 to 2,9.4")
+    assert on_small_board("via N 0.3 1 0.601 0.3").contains("[edge] -0.0005 mm")
+    let small = on_small_board("pad P.1 N 1 3 0.598 0.299\ntrack N F 0.199 2 3 4 3")
+    for wanted in ["3 violations", "[drill] 0.299 mm", "[ring] 0.1495 mm", "[width] 0.199 mm", "P.1 N F+B"] {
+        assert small.contains(wanted)
+    }
+    let thin = "footprint T\nland A 0 0 1 0.199 rect\nend\nplace R1 T X F 2 2 0 N"
+    assert on_small_board(thin).contains("[land] 0.199")
+}
+
+test "a long report keeps counting after 64 findings" {
+    let report = Report { board: "A" }
+    for i in 0..66 { report.add(Issue.new(.Short, "example $i")) }
+    assert report.violations == 66 && report.issues.len() == 64 && report.text().contains("2 more violations omitted")
+}
+
+test "plated copper sees tracks on both faces" {
+    let text = on_small_board("via N 4 2 0.6 0.3\ntrack M B 0.2 2 2 6 2\ntrack M F 0.2 4 1 4 3")
+    for wanted in ["2 violations", "[short]", "line 4 via N F+B", "line 5 track M B", "line 6 track M F"] {
+        assert text.contains(wanted)
+    }
+}
+
+test "tracks of two nets cross only on different faces" {
+    let track = "track N F 0.2 1 1 5 5\n"
+    assert on_small_board("${track}track M F 0.2 1 5 5 1").contains("[short]")
+    assert on_small_board("${track}track N F 0.2 1 5 5 1") == "A   0 violations"
+    assert on_small_board("${track}track M B 0.2 1 5 5 1") == "A   0 violations"
+}
+
+test "round track ends may be exactly the gap apart" {
+    let track = "track N F 0.201 1 1 5 1\n"
+    assert on_small_board("${track}track M F 0.203 5.402 1 6 1") == "A   0 violations"
+    assert on_small_board("${track}track M F 0.203 5.401 1 6 1").contains("[clearance]")
+    assert on_small_board("${track}track M F 0.203 5.202 1 6 1").contains("[short]")
+}
+
+test "drills of one net still need a web between them" {
+    let via = "via N 2 2 1 0.6\n"
+    assert on_small_board("${via}via N 2.8 2 1 0.6") == "A   0 violations"
+    let close = on_small_board("${via}via N 2.799 2 1 0.6")
+    assert close.contains("[web]") && !close.contains("[short]")
+    let stacked = on_small_board("${via}pad J.1 M 2 2 1 0.6")
+    assert stacked.contains("[web]") && stacked.contains("[short]")
+}
+
+priv fn draw_solids(mut t: std.Tape) -> Vec<Solid> {
+    t.vec(14) { mut t =>
+        let layers = [Layers.Front, Layers.Back, Layers.Both][t.pick(3)]
+        Solid { shape: draw_shape_from(mut t), layers }
+    }
+}
+
+test "the sweep finds the pairs that a plain double loop finds" {
+    let found: u64 = 0
+    verify.property(seed: 8, trials: 200) { mut t =>
+        let solids = draw_solids(mut t)
+        let gap = t.int_span(0, 6)
+        let pairs = nearby_pairs(solids, Bounds.of_sheet(60, 50), gap, { _, _ => gap }) ?? []
+        let expected: u64 = 0
+        for i in 0..solids.len() {
+            for j in 0..i {
+                let (a, b) = (solids[i], solids[j])
+                if a.layers.meet(b.layers) && a.shape.distance(b.shape) <= a.shape.reach(b.shape, gap) { expected += 1 }
+            }
+        }
+        found += expected
+        pairs.len() == expected
+    }
+    assert found > 500
+}
+
+test "a class gap counts from either side" {
+    for (one, two) in [("A", "B"), ("B", "A"), ("D", "C"), ("C", "D")] {
+        let tracks = "${CLASSES}track $one F 0.6 2 3 28 3\ntrack $two F 0.6 3"
+        assert rules_of("$tracks 4.1 29 4.1").contains("0 violations")
+        assert rules_of("$tracks 4.099 29 4.099").contains("[clearance] less than 0.5")
+    }
+}
+
+test "classes change tracks of their nets and nothing else" {
+    assert rules_of("${CLASSES}track D B 0.599 3 4 6 7").contains("[width] 0.599")
+    for copper in [
+        "track B B 0.21 3 4 6 7", "footprint X\nland A 0 0 0.3 0.35 rect\nend\nplace J X One F 5 6 0 A",
+        "pad J.A A 2 5 1 0.5\npad J.B A 2.75 5 1 0.5", "pad J.A B 3 5 1 0.5\npad J.B C 4.25 5 1 0.5",
+        "track A F 0.6 2 5 18 5\ntrack B B 0.6 2 5 18 5",
+    ] {
+        assert rules_of("$CLASSES$copper").contains("0 violations")
+    }
+}
+
+test "lands meet copper on their own face and plated holes" {
+    assert rules_of("${CHIP}track M F 0.3 2 7 14 7").contains("0 violations")
+    assert rules_of("${CHIP}track M B 0.3 2 7 14 7").contains("1 violations")
+    assert rules_of("${CHIP}via M 8 7 0.8 0.4").contains("1 violations")
+}
+
+test "courtyards may touch and may overlap from different faces" {
+    for (place, wanted) in [
+        ("F 8.5 5 0", "0 violations"), ("F 8.499 5 0", "[courtyard] J1 and J2 overlap on F"), ("B 8.499 5 0", "0 violations"),
+        ("F 8 5 90", "0 violations"), ("F 7.999 5 90", "[courtyard]"), ("F 12 1.749 270", "[overhang]"),
+        ("F 12 1.75 270", "0 violations"),
+    ] {
+        assert rules_of("${HOUSING}place J2 Test X $place N").contains(wanted)
+    }
+}
+
+test "a courtyard covers pads that stick out of a small body" {
+    let source = "${HOUSING}footprint Wide\nhole A 0 0 2.001 1\nbody -0.5 -0.5 0.5 0.5 0.2\nend\nplace J2 Wide Button B 10 10 0 N"
+    let part = Board.read(source)?.components()[1].clone()
+    let .Some(yard) = part.courtyard() else { fail Fault.wrong("no courtyard") }
+    assert half_mm(yard.left) == "8.799" && half_mm(yard.bottom) == "11.201"
+}
+
+priv fn beside_mount(statements: str) -> str { rules_of("board Test 20 20\nnet N\nmount M1 10 10 2 4\n$statements") }
+
+test "copper keeps clear of screw heads on both faces" {
+    for side in ["F", "B"] {
+        assert beside_mount("track N $side 0.4 4 7.8 16 7.8").contains("0 violations")
+        let clash = beside_mount("track N $side 0.4 4 7.801 16 7.801")
+        assert clash.contains("[mount]") && clash.contains("M1") && clash.contains("line 4")
+    }
+    let narrow = "mount M2 3 2 2 2\n"
+    assert beside_mount("${narrow}pad P.1 N 5 2 1 0.4").contains("0 violations")
+    assert beside_mount("${narrow}pad P.1 N 4.999 2 1 0.4").contains("[mount]")
+}
+
+test "mounts are checked against each other, the edge and parts" {
+    for (statement, wanted) in [
+        ("mount M2 14 10 2 4", "0 violations"), ("mount M2 13.999 10 2 4", "[hardware]"), ("mount M2 12.1 10 2 2", "[web]"),
+        ("mount M2 0.8 0.8 1 1", "[mount-edge]"), ("mount M2 2 1 0.1 1", "[mount-drill]"),
+    ] {
+        assert beside_mount(statement).contains(wanted)
+    }
+    let square = "footprint A\nland 1 0 0 2 2 rect\nend\nplace X A One B 12.2"
+    assert beside_mount("$square 12.6 0 N").contains("0 violations") && beside_mount("$square 12.599 0 N").contains("[mount]")
+    let large = "footprint B\nbody -4 -1 4 1 0.5\nland 1 0 0 2 2 oval\nend\nplace J B Part B 10 15 90 N"
+    assert beside_mount(large).contains("[mount-yard]")
+}
+
+priv fn with_silk(statements: str) -> str { rules_of("board Test 20 20\nnet A\n$statements") }
+
+test "silk keeps clear of open copper and ignores covered copper" {
+    let pad = "pad J1.A A 5 5 1 0.4\n"
+    assert with_silk("${pad}silk B 0.2 2 5.8 9 5.8").contains("0 violations")
+    assert with_silk("${pad}silk B 0.2 2 5.799 9 5.799").contains("[silk-mask]")
+    assert with_silk("track A F 0.3 2 5 8 5\nvia A 5 5 1 0.4\nsilk F 0.2 3 5 10 5").contains("0 violations")
+    let land = "footprint Socket\nland 1 0 0 1 1 rect off\nend\nplace J Socket Port B 5 5 0 A\n"
+    assert with_silk("${land}label F 5 5 0 0.2 0.15 A").contains("0 violations")
+    assert with_silk("${land}label B 5 5 0 0.2 0.15 A").contains("1 violations")
+}
+
+test "a pad beside another pad does not hide what the silk touches" {
+    let pads = "pad P.1 A 2 5 1 0.4\npad P.2 A 3.1 5 1 0.4\npad P.3 A 12 5 1 0.4\n"
+    assert with_silk("${pads}silk F 0.2 12 2 12 8").contains("too close to exposed P.3")
+}
+
+test "strokes of one legend may cross, two legends may not" {
+    let zigzag = "silk F 0.2 2 2 8 8 8 2 2 8\n"
+    assert with_silk(zigzag).contains("0 violations") && with_silk("${zigzag}silk B 0.2 2 5 8 5").contains("0 violations")
+    let conflict = with_silk("${zigzag}silk F 0.2 2 5 8 5")
+    assert conflict.contains("1 violations") && conflict.contains("lines 3 and 4")
+}
+
+test "silk needs a pen, an edge margin and room for screws" {
+    for (statement, wanted) in [
+        ("silk F 0.119 2 2 6 6", "[silk-width]"), ("silk F 0.12 2 0.56 6 0.56", "0 violations"),
+        ("silk F 0.12 2 0.559 6 0.559", "[silk-edge]"), ("mount H 6 6 2 4\nsilk B 0.2 4 7.5 9 7.5", "[silk-hardware]"),
+    ] {
+        assert with_silk(statement).contains(wanted)
+    }
+}
+
+priv fn connected(statements: str) -> str { check_of("board A 20 10\nnet N\n$statements") }
+
+test "copper joins where it overlaps on one face" {
+    assert connected("${PORTS}pad C.1 N 10 2 1 0.4\ntrack N F 0.2 2 5 18 5\ntrack N F 0.2 10 2 10 5") == "A   0 violations"
+    let split = "${PORTS}track N F 0.2 2 5 10 5\ntrack N B 0.2 10 5 18 5"
+    let text = connected(split)
+    for wanted in ["3 violations", "[open]", "unconnected end", "unconnected start"] { assert text.contains(wanted) }
+    assert connected("$split\nvia N 10 5 0.8 0.4") == "A   0 violations"
+    assert connected("${PORTS}track N F 0.2 2 5 18 5\nvia N 10 5 0.8 0.4").contains("[via]")
+}
+
+test "tracks that only touch do not conduct" {
+    let start = "${PORTS}track N F 0.2 2 5 10 5\ntrack N F 0.2"
+    assert connected("$start 10.2 5 18 5").contains("[open]") && connected("$start 10.199 5 18 5") == "A   0 violations"
+}
+
+test "every net needs two pads" {
+    let ring = connected("track N F 0.3 2 2 4 2 4 4 2 4 2 2")
+    assert ring.contains("[terminals] N has 0 named pads") && !ring.contains("[stub]")
+    assert connected("pad K.1 N 3 3 1 0.4").contains("1 named pads")
+    assert check_of("board A 5 5").contains("[empty]")
+}
+
+test "a short does not join two nets" {
+    let board = Board.read("board X 20 10\nnet N\nnet M\n${PORTS}track M F 0.2 2 5 18 5")?
+    let Inspection { report, islands } = board.inspect()?
+    assert islands.len() == 3 && report.text().contains("[open]") && report.text().contains("[short]")
+}
+
+priv const MEASURED: str = """
+board Design 20 10
+net N
+net M
+pad A.1 N 2 2 1 0.4
+pad B.1 N 3 3 1 0.4
+pad A.2 M 2 6 1 0.4
+pad B.2 M 3.414 6 1 0.4
+route F 0.2 A.1 B.1
+route B 0.2 A.2 B.2
+
+"""
+
+test "length limits compare exact lengths, not the printed ones" {
+    let text = check_of("${MEASURED}length N 1.414\nskew N M 0")
+    assert text.contains("2 violations") && text.contains("[length] N exceeds 1.414 mm on line 10") && text.contains("[skew]")
+    assert check_of("${MEASURED}length M 1.414\nlength N 1.415\nskew M N 0.001").contains("0 violations")
+    for (limits, reason) in [
+        ("skew M N 1\nskew N M 2", "already defined"), ("skew N N 1", "distinct nets"), ("length Z 2", "unknown net"),
+        ("length N 3\nlength N 4", "already defined"),
+    ] {
+        assert fault_of("$MEASURED$limits").contains(reason)
+    }
+    let source = "board Test 10 10\nnet N\ntrack N F 0.3 2 2 2.001 2.001\ntrack N B 0.3 3 3 3.001 3.001\nvia N 4 4 1 0.4"
+    let row = Board.read(source)?.routing()[0]
+    assert row.front.microns() == 1 && row.total().microns() == 3 && row.vias == 1
+}
+
+priv fn tightest(copper: str, net: u64, window: i64) -> Option<TightGap> fails { Fault } {
+    Board.read("$CLASSES$copper")?.margins(window)?[net].tightest
+}
+
+test "margins name the tightest neighbor of each net" {
+    let source = "track B F 0.4 3 2 28 2\ntrack B F 0.209 3 4 28 4\ntrack C F 0.4 3 2.7 28 2.7\ntrack A F 0.6 3 4.93 28 4.93"
+    let row = Board.read("$CLASSES$source")?.margins(50)?[1]
+    let .Some(track) = row.narrowest else { fail Fault.wrong("no track") }
+    let .Some(gap) = row.tightest else { fail Fault.wrong("no gap") }
+    assert track.width == 209 && track.line == 9
+    assert gap.measured == 525 && gap.least == 500 && gap.line == 9 && gap.near == 0 && gap.near_line == 11
+    assert tightest(source, 2, 50)? is .Some(TightGap { measured: 300, line: 10, near: 1, near_line: 8, .. })
+    assert tightest(source, 1, 25)? is .None
+}
+
+test "margins tell contact from a gap of less than a micron" {
+    let pads = "pad J.A A 3 3 1 0.5\npad J.B B 4 3.001 1 0.5"
+    assert tightest(pads, 0, 0)? is .Some(TightGap { measured: 0, is_contact: false, near: 1, .. })
+    assert tightest("$pads\npad J.C C 3 4 1 0.5", 0, 0)? is .Some(TightGap { is_contact: true, near: 2, .. })
+}

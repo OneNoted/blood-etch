@@ -1,0 +1,121 @@
+namespace etch
+
+priv fn pt(x: i64, y: i64) -> Point { Point { x, y } }
+
+priv fn fault_of(source: str) -> str {
+    try {
+        let board = Board.read(source)?
+        "${board.name} was read"
+    } catch { fault => fault.text() }
+}
+
+priv fn rules_of(source: str) -> str {
+    try { Board.read(source)?.check_rules()?.text() } catch { fault => fault.text() }
+}
+
+priv fn check_of(source: str) -> str { try { Board.read(source)?.check(.None)?.text() } catch { fault => fault.text() } }
+
+priv const PORTS: str = "pad A.1 N 2 5 1 0.4\npad B.1 N 18 5 1 0.4\n"
+
+priv const BUS: str = "board Bus 20 10\nnet N\n$PORTS"
+
+priv const HOP: str = """
+board Hop 20 10
+net S
+pad J1.1 S 18 5 1.6 0.8
+pad J1.2 S 2 5 1.6 0.8
+via S 10 5 0.8 0.4
+track S F 0.25 2 5 10 5
+track S B 0.35 10 5 18 5
+"""
+
+priv const NAMED_HOP: str = """
+board Hop 20 10
+net S
+length S 16
+pad J1.1 S 18 5 1.6 0.8
+pad J1.2 S 2 5 1.6 0.8
+node Way S F 6 5
+stitch V S 10 5 0.8 0.4
+route F 0.25 J1.2 @Way @V
+route B 0.35 @V J1.1
+
+"""
+
+priv const CHIP: str = """
+board Mixed 16 12
+net N
+net M
+footprint Test
+land A -1 0 0.8 1.2 rect
+land K 1 0 0.801 1.2 oval
+end
+place D1 Test Red B 8 6 90 N M
+
+"""
+
+priv const REDUCED: str = """
+board X 10 10
+net A
+net B
+footprint Test
+land A -1 0 1 1.5 oval 0.075
+land B 1 0 1 1.5 rect off
+end
+place D1 Test Red B 4 5 90 A B
+"""
+
+priv const HOLES: str = "board Tongue 30 20\nnet IN\nmount H1 4 5 2.2 4.5\nmount H2 25 15 3.2 3.2\n"
+
+priv const HOUSING: str = """
+board Bodies 20 20
+net N
+footprint Test
+hole 1 0 0 1 0.4
+body -1.5 -1 1.5 1 0.25
+end
+place J1 Test X F 5 5 0 N
+
+"""
+
+priv const CLASSES: str = """
+board Test 32 20
+rules 0.25 0.5 0.21 0.3 0.15
+net A
+net B
+net C
+net D
+class Rail 0.5 0.6 A D
+
+"""
+
+priv const TAG: str = "board Tag 20 12\nlabel F 10 3 0 0.2 0.15 A + B\nsilk B 0.2 2 3 5 6 9 6"
+
+priv const TWO_PARTS: str = """
+board Test 30 18
+net A
+net B
+footprint Mix
+body -1 -1 4 1 0.1
+hole 1 0 0 1.6 0.8
+land 2 3 0 1 1.3 rect
+end
+place J1 Mix In F 6 4 0 A B
+place J2 Mix Out F 6 14 0 A B
+route F 0.4 J1.1 J2.1
+route F 0.3 J1.2 J2.2
+
+"""
+
+priv const FOUR_PADS: str = """
+board Test 20 20
+net N
+pad J1.A N 2 2 1 0.4
+pad J1.B N 16 16 1 0.4
+pad J1.C N 4 2 1 0.4
+pad J1.D N 14 16 1 0.4
+
+"""
+
+priv const PLAIN_KEYS: str = "matrix Slate plain 16 19.05\nrow UP - GO\nrow LT DN RT\n"
+priv const DIODE_KEYS: str = "matrix Slate isolated 16 19.05\nrow UP - GO\nrow LT DN RT\n"

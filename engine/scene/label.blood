@@ -1,0 +1,28 @@
+namespace etch
+
+priv fn scene_pads(board: Board, part: Component) -> ScenePads {
+    let b = part.outline()
+    let outline = Bounds { left: b.left / 2, top: b.top / 2, right: b.right / 2, bottom: b.bottom / 2 }
+    ScenePads {
+        name: part.name.clone(), pads: [pad.copper for pad in part.pads],
+        extent: [outline.left, outline.top, outline.right, outline.bottom], label: fit_label(board, part.name, outline),
+    }
+}
+
+priv fn fit_label(board: Board, name: str, around: Bounds) -> Option<Vec<i64>> {
+    let letters = name.len().to_i64()
+    let size = min(min(1150, max(board.width, board.height) / 32), 4 * board.width / (3 * letters + 2))
+    let half = (3 * letters * size + 7) / 8
+    let x = max(half, min(board.width - half, (around.left + around.right) / 2))
+    let y = max(size, min(board.height - size, (around.top + around.bottom) / 2))
+    let above = Point { x, y: around.top - size }
+    let below = Point { x, y: around.bottom + size }
+    let left = Point { x: around.left - half - size / 2, y }
+    let right = Point { x: around.right + half + size / 2, y }
+    let spots = if around.height() > around.width() { [right, left, above, below] } else { [above, below, right, left] }
+    for p in spots {
+        if p.x - half < 0 || p.x + half > board.width || p.y - size / 2 < 0 || p.y + size / 2 > board.height { continue }
+        return .Some([p.x, p.y, size])
+    }
+    .None
+}

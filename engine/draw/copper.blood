@@ -1,0 +1,76 @@
+namespace etch
+
+pub fn Board.draw_copper(board: Board, view: Layers, has_airwires: bool) -> str fails { Fault } {
+    let side: Side = if view is .Back { .Back } else { .Front }
+    let title = match view { .Front => "front", .Back => "back", .Both => "both" }
+    let (w, h) = (2 * board.width, 2 * board.height)
+    let out = open_board_svg(board, title)
+    out.push("<defs><pattern id='grid' width='2000' height='2000' patternUnits='userSpaceOnUse'>")
+    out.push("<circle cx='1000' cy='1000' r='70' fill='#345068'/></pattern></defs>\n")
+    out.push("<rect width='$w' height='$h' fill='#172c3c'/>\n")
+    open_mirror(board, side, mut out)
+    out.push("<rect width='$w' height='$h' fill='url(#grid)' stroke='#86a5b2' stroke-width='240'/>\n")
+    if view.include(.Back) { draw_layer(board, .Back, "back", mut out) }
+    if view.include(.Front) { draw_layer(board, .Front, "front", mut out) }
+    draw_layer(board, .Both, "plated", mut out)
+    out.push("<g id='drills' fill='#081119' pointer-events='none'>\n")
+    for c in board.copper { if c.drill() is .Some(drill) { draw_bore(c.at(), drill, "", mut out) } }
+    out.push("</g>\n")
+    draw_mounts(board, side, MountInk { line: "#c8e3f2", fill: "#081119" }, mut out)
+    if has_airwires { draw_airwires(board, mut out)? }
+    close_mirror(side, mut out)
+    out.push("</svg>\n")
+    out
+}
+
+priv fn draw_bore(at: Point, drill: i64, style: str, mut out: str) {
+    out.push("<circle cx='${2 * at.x}' cy='${2 * at.y}' r='$drill'$style/>\n")
+}
+
+priv fn draw_layer(board: Board, layers: Layers, id: str, mut out: str) {
+    out.push("<g id='$id' stroke-linecap='round'>\n")
+    for c in board.copper { if c.layers == layers { draw_shape(c.shape, c.ink(), copper_title(board, c), mut out) } }
+    out.push("</g>\n")
+}
+
+pub fn Copper.ink(c: Copper) -> str {
+    if c.is_via() { return "#f6cf77" }
+    match c.layers { .Both => "#f6ad55", .Back => "#45ceec", .Front => "#ff816a" }
+}
+
+priv struct MountInk { line: str, fill: str }
+
+priv fn draw_mounts(board: Board, side: Side, ink: MountInk, mut out: str) {
+    if board.mounts.is_empty() { return }
+    out.push("<g id='mounts' stroke='${ink.line}' stroke-width='130' fill='none'>\n")
+    for mount in board.mounts {
+        let p = mount.at.doubled()
+        let place = "cx='${p.x}' cy='${p.y}'"
+        let size = min(2200, 5 * mount.drill / (2 * mount.part.len().to_i64() + 1))
+        out.push("<g><title>${mount.part} / NPTH ${mm(mount.drill)} mm / hardware ${mm(mount.head)} mm</title>\n")
+        out.push("<circle $place r='${mount.head}' stroke-dasharray='360 240'/>\n")
+        out.push("<circle $place r='${mount.drill}' fill='${ink.fill}'/>\n")
+        out.push("<text x='${p.x}' y='${p.y}' text-anchor='middle' dominant-baseline='central' ")
+        if side is .Back { out.push("transform='translate(${2 * p.x} 0) scale(-1 1)' ") }
+        out.push("font-family='monospace' font-size='$size' fill='${ink.line}' stroke='none'>${mount.part}</text>\n</g>\n")
+    }
+    out.push("</g>\n")
+}
+
+priv fn draw_airwires(board: Board, mut out: str) fails { Fault } {
+    out.push("<g id='airwires' fill='none' stroke-width='240' stroke-linecap='round'>\n")
+    for wire in board.airwires()? {
+        let from = board.copper[wire.from]
+        let to = board.copper[wire.to]
+        let (a, b) = (from.at().doubled(), to.at().doubled())
+        let ink = if wire.layers is .None { "#ff9af1" } else { "#d9f99d" }
+        let ends = "${from.pin_text()} to ${to.pin_text()}"
+        let title = "<title>${board.nets[from.net].name} / $ends / ${wire.hint()}</title>"
+        if a == b {
+            out.push("<circle cx='${a.x}' cy='${a.y}' r='1500' stroke='$ink'>$title</circle>\n")
+        } else {
+            out.push("<path d='M${a.x} ${a.y} L${b.x} ${b.y}' stroke='$ink' stroke-dasharray='750 500'>$title</path>\n")
+        }
+    }
+    out.push("</g>\n")
+}

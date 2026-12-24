@@ -1,0 +1,291 @@
+namespace etch
+
+priv fn recipe_fault(source: str) -> str { try { "${Keypad.read(source)?.name} was read" } catch { fault => fault.text() } }
+
+test "a recipe names rows, columns and keys, holes stay empty" {
+    let keypad = Keypad.read(PLAIN_KEYS)?
+    assert keypad.matrix == Matrix { rows: 2, columns: 3 } && keypad.pitch == pt(16_000, 19_050) && keypad.keys.len() == 5
+    assert keypad.label_at(0, 1) is .None && keypad.keys[1].switch() == "SW13" && keypad.present() == 61
+}
+
+test "a recipe with gaps, repeats or a wrong size is refused with its line" {
+    for rows in [
+        "row A B", "row A B\nrow - -", "row A -\nrow B -", "row A - B\nrow C - D", "row A B\nrow A C", "row A B\nrow C D E", "row A b\nrow C D",
+        "row ABCDE B\nrow C D", "row A\nrow B", "row A B C D E F G\nrow 1 2 3 4 5 6 7", "row 1 2\n".repeat(7),
+    ] {
+        assert recipe_fault("matrix Deck plain 16 16\n$rows").contains("keypad recipe line")
+    }
+    for size in ["?", "plain 15.999 16", "plain 16 25.001", "reversed 16 16"] {
+        assert recipe_fault("matrix Keys $size\nrow 1 2\nrow 3 4").contains("keypad recipe line 1")
+    }
+    assert recipe_fault("matrix Keys isolated 16 25\r\nrow F1 F2\r\nrow PREV NEXT") == "Keys was read"
+    let last = "${"\n".repeat(125)}matrix Duo plain 16 17\nrow A B\nrow - C"
+    assert recipe_fault("$last\n") == "Duo was read" && recipe_fault("\n$last").contains("128 lines")
+}
+
+test "the wiring schedule follows the switches and diodes" {
+    let plain = Keypad.read(PLAIN_KEYS)?.to_wiring()
+    assert plain.contains("R1 J1.1 SW11.1 SW11.3 SW13.1 SW13.3") && plain.contains("C2 J2.2 SW22.2 SW22.4") && !plain.contains("SW12")
+    let diodes = Keypad.read(DIODE_KEYS)?.to_wiring()
+    assert diodes.contains("R1 J1.1 D11.K D13.K") && diodes.contains("K13 D13.A SW13.1 SW13.3")
+    assert Wiring.read(plain)?.assignments.len() == 25 && Wiring.read(diodes)?.assignments.len() == 35
+}
+
+test "a generated board has a switch and maybe a diode for each key" {
+    let diodes = Keypad.read(DIODE_KEYS)?.to_layout()?
+    let board = Board.read(diodes)?
+    assert board.pin_count() == 35 && board.placements.len() == 12
+    for statement in [
+        "place SW13 Button NO F 52 20 0 K13 C3 K13 C3", "place D13 Series Signal F 48.75 26.05 0 K13 R1",
+        "route B 0.35 J2.2 SW22.2 SW22.4", "D11.K D13.K", "label F 52 15 0 0.25 0.16 GO",
+    ] {
+        assert diodes.contains(statement)
+    }
+    let plain = Keypad.read(PLAIN_KEYS)?.to_layout()?
+    assert plain.contains("route F 0.35 @N22 SW22.3 SW22.1") && !plain.contains("Series") && Board.read(plain)?.pin_count() == 25
+}
+
+test "boards of every size pass all checks" {
+    let deck = "matrix Deck isolated 16 16.001\nrow A B C D E F\nrow G H I J K L\nrow M N O P Q R\nrow S T U V W X\nrow Y Z 1 2 3 4\nrow 5 6 7 8 9 0"
+    let board = Board.read(Keypad.read(deck)?.to_layout()?)?
+    assert board.pin_count() == 228 && board.width == 112_000 && board.height == 114_005
+    verify.property(seed: 31, trials: 12) { mut t =>
+        let (rows, columns) = (t.uint_span(2, 6), t.uint_span(2, 6))
+        let source = "matrix R ${if t.bool() { "plain" } else { "isolated" }} ${t.int_span(16, 25)} ${t.int_span(16, 25)}\n"
+        for row in 0..rows {
+            source.push("row")
+            for column in 0..columns { source.push(if row != column % rows && t.pick(3) == 0 { " -" } else { " K$row$column" }) }
+            source.push("\n")
+        }
+        let is_full = (try Keypad.read(source)).is_ok()
+        let layout: Option<str> = if is_full { try Keypad.read(source)?.to_layout() } else { .Some("") }
+        layout is .Some(_)
+    }
+}
+
+priv fn scanned(recipe: str, fault: str, labels: Vec<str>) -> Scan fails { Fault } {
+    let keypad = Keypad.read(recipe)?
+    keypad.scan(keypad.press(labels)?, if fault == "" { .Healthy } else { keypad.fault_named(fault)? })
+}
+
+priv fn outcomes(scan: Scan, outcome: Outcome) -> Vec<str> {
+    [cell.label.clone() ?? "R${cell.row + 1} C${cell.column + 1}" for cell in scan.cells if cell.outcome == outcome]
+}
+
+test "three pressed corners make the fourth appear" {
+    let ghost = scanned(PLAIN_KEYS, "", ["UP", "LT", "RT"])?
+    assert outcomes(ghost, .Ghost) == ["GO"] && ghost.low == 61 - 16
+    assert outcomes(scanned(PLAIN_KEYS, "", ["UP", "LT", "DN"])?, .Hole) == ["R1 C2"]
+    let isolated = scanned(DIODE_KEYS, "", ["UP", "LT", "DN", "RT"])?
+    assert isolated.low == isolated.pressed && scanned(PLAIN_KEYS, "", ["UP", "RT"])?.low == 33
+    assert (try scanned(PLAIN_KEYS, "", ["UP", "UP"])).is_err() && (try scanned(DIODE_KEYS, "", ["DOWN"])).is_err()
+}
+
+test "each fault changes the scan in its own way" {
+    let chord: Vec<str> = ["UP", "LT", "DN"]
+    let reverse = scanned(DIODE_KEYS, "reverse LT", chord)?
+    assert outcomes(reverse, .Hole) == ["R1 C2"] && outcomes(reverse, .Missed) == ["LT"]
+    let bypass = scanned(DIODE_KEYS, "bypass LT", chord)?
+    assert outcomes(bypass, .Hole) == ["R1 C2"] && outcomes(bypass, .Missed).is_empty()
+    assert outcomes(scanned(DIODE_KEYS, "open LT", chord)?, .Missed) == ["LT"]
+    assert outcomes(scanned(PLAIN_KEYS, "stuck RT", [])?, .Stuck) == ["RT"]
+    let row = scanned(PLAIN_KEYS, "row R2", ["UP", "LT", "RT"])?
+    assert row.low >> 3 == 0 && outcomes(row, .Ghost) == ["GO"]
+    let column = scanned(PLAIN_KEYS, "column C1", ["UP", "LT", "RT"])?
+    assert outcomes(column, .Missed) == ["UP", "LT"] && outcomes(column, .Ghost) == ["GO"]
+    for title in ["reverse LT", "row R3", "healthy", "open XX"] { assert (try scanned(PLAIN_KEYS, title, [])).is_err() }
+}
+
+test "a low path runs through switches and diodes to its column" {
+    let scan = scanned(DIODE_KEYS, "reverse LT", ["UP", "LT", "RT"])?
+    let paths = [cell.path.clone() for cell in scan.cells if cell.outcome is .Ghost]
+    assert paths == ["J1.1 -> D11 -> SW11 (UP) -> C1 -> SW21 (LT) -> reverse D21 -> R2 -> D23 -> SW23 (RT) -> J2.3"]
+}
+
+priv fn reachable(m: Matrix, edges: Edges, row: u64) -> Vec<bool> {
+    let seen: Vec<bool> = Vec.filled(m.rows + m.columns, false)
+    seen[row] = true
+    let changed = true
+    while changed {
+        changed = false
+        for r in 0..m.rows {
+            for c in 0..m.columns {
+                let (cell, target) = (m.cell(r, c), m.rows + c)
+                if edges.forward & cell != 0 && seen[r] && !seen[target] {
+                    seen[target] = true
+                    changed = true
+                }
+                if edges.back & cell != 0 && seen[target] && !seen[r] {
+                    seen[r] = true
+                    changed = true
+                }
+            }
+        }
+    }
+    seen
+}
+
+priv fn draw_matrix(mut t: std.Tape) -> Matrix { Matrix { rows: t.uint_span(1, 6), columns: t.uint_span(1, 6) } }
+
+priv fn draw_cells(mut t: std.Tape, m: Matrix) -> u64 { t.draw<u64>() & t.draw<u64>() & std.u64.mask_below(m.len()) }
+
+test "sensing and paths agree with a walk through the contacts" {
+    let returns: u64 = 0
+    verify.property(seed: 9, trials: 300) { mut t =>
+        let m = draw_matrix(mut t)
+        let edges = Edges { forward: draw_cells(mut t, m), back: draw_cells(mut t, m) }
+        let low = m.sense(edges)
+        let is_right = true
+        for row in 0..m.rows {
+            let seen = reachable(m, edges, row)
+            for column in 0..m.columns {
+                let path = m.path(edges, row, column)
+                if low & m.cell(row, column) != 0 != seen[m.rows + column] || path.is_empty() == seen[m.rows + column] { is_right = false }
+                if path.len() > 2 { returns += 1 }
+            }
+        }
+        is_right
+    }
+    assert returns > 100
+}
+
+test "paths are the shortest ones" {
+    let two = Matrix { rows: 2, columns: 2 }
+    assert two.path(Edges { forward: 9, back: 4 }, 0, 1) == [0, 2, 1, 3]
+    assert two.path(Edges { forward: 11, back: 4 }, 0, 1) == [0, 3] && two.path(Edges { forward: 9, back: 0 }, 0, 1).is_empty()
+    assert Matrix { rows: 3, columns: 3 }.path(Edges { forward: 273, back: 136 }, 0, 2) == [0, 3, 1, 4, 2, 5]
+}
+
+test "every return path closes exactly one more position" {
+    let keypad = Keypad.read("matrix Test plain 18 18\nrow 1 2 3\nrow 4 5 6\nrow 7 8 9")?
+    let seen: Set<u64> = Set.new()
+    for key in keypad.keys {
+        for chord in keypad.return_paths(key) {
+            assert keypad.sense(chord.pressed, .Healthy) == chord.pressed | keypad.matrix.cell(chord.row, chord.column)
+            assert seen.insert(chord.pressed)
+        }
+    }
+    assert seen.len() == 36
+}
+
+priv fn chords_that_explain(m: Matrix, present: u64, low: u64) -> Vec<u64> {
+    [chord for chord in 0..(1u64 << m.len()) if chord & ~present == 0 && m.explains(chord, low)]
+}
+
+test "decoding agrees with trying every chord" {
+    let ambiguous: u64 = 0
+    verify.property(seed: 2, trials: 60) { mut t =>
+        let m = Matrix { rows: t.uint_span(2, 3), columns: t.uint_span(2, 3) }
+        let present = draw_cells(mut t, m) | draw_cells(mut t, m) | draw_cells(mut t, m) | draw_cells(mut t, m)
+        let pressed = draw_cells(mut t, m) | draw_cells(mut t, m)
+        let low = if t.pick(4) == 0 { pressed } else { m.sense(Edges { forward: pressed & present, back: pressed & present }) }
+        let chords = chords_that_explain(m, present, low)
+        let .Some(certain) = m.certain(present, low, false) else { return chords.is_empty() }
+        if chords.len() > 1 { ambiguous += 1 }
+        let fewest = m.fewest(present & low, low, false).popcount()
+        certain == chords.fold(present) { all, chord => all & chord } &&
+            m.count_chords(present & low, low, false) == chords.len() && chords.all { chord => chord.popcount() >= fewest }
+    }
+    assert ambiguous > 5
+}
+
+test "chords of full grids are counted without listing them" {
+    assert Matrix { rows: 3, columns: 3 }.count_chords(511, 511, false) == 205
+    assert Matrix { rows: 4, columns: 4 }.count_chords(65_535, 65_535, false) == 36_317
+}
+
+test "a scan can be certain, ambiguous or impossible" {
+    let keypad = Keypad.read(PLAIN_KEYS)?
+    assert keypad.decode(keypad.read_cells("110/110")?) == Decoded.Unique(keypad.press(["UP", "LT", "DN"])?)
+    let .Ambiguous { chords, required, fewest, .. } = keypad.decode(keypad.read_cells("111/111")?) else { fail Fault.wrong("not ambiguous") }
+    assert chords == 5 && keypad.labels(required) == ["DN"] && fewest.popcount() == 4
+    assert keypad.decode(keypad.read_cells("100/101")?) is .Impossible
+    let isolated = Keypad.read(DIODE_KEYS)?
+    assert isolated.decode(isolated.read_cells("110/110")?) is .Impossible
+    assert isolated.decode(isolated.read_cells("100/101")?) is .Unique(_) && (try isolated.read_cells("11/11")).is_err()
+}
+
+priv fn diagnosed(recipe: str, log: str) -> Vec<str> fails { Fault } {
+    let keypad = Keypad.read(recipe)?
+    match keypad.diagnose(keypad.read_samples(log)?) {
+        .NoMatch => [],
+        .Unique(fault) => [keypad.fault_title(fault)],
+        .Several { faults, next } => {
+            let titles = [keypad.fault_title(fault) for fault in faults]
+            titles.push(if next is .Some(trial) { "next ${trial.keys}" } else { "no trial" })
+            titles
+        },
+    }
+}
+
+test "another chord tells a reversed diode from an open switch" {
+    let log = "samples Slate\nread 000/000 LT\nread 100/000 UP\nread 000/010 DN"
+    assert diagnosed(DIODE_KEYS, log)? == ["open LT", "reverse LT", "next UP LT DN"]
+    assert diagnosed(DIODE_KEYS, "$log\nread 110/010 UP LT DN")? == ["reverse LT"]
+    let sparse = "matrix Deck plain 16 16\nrow A -\nrow - B"
+    assert diagnosed(sparse, "samples Deck\nread 00/00 A")? == ["open A", "row R1", "column C1", "no trial"]
+    let healthy = "samples Slate\nread 000/000\nread 100/000 UP\nread 001/000 GO\nread 000/100 LT\nread 000/010 DN\nread 000/001 RT"
+    assert diagnosed(PLAIN_KEYS, healthy)? == ["healthy"] && diagnosed(PLAIN_KEYS, "samples Slate\nread 101/000")?.is_empty()
+    for bad in [
+        "samples Other", "samples Slate\nread 10/001 UP", "samples Slate\nread 100/00X", "samples Slate\nread 000/000 N",
+        "samples Slate\nread 100/000 UP GO\nread 001/000 GO UP",
+    ] {
+        assert (try diagnosed(PLAIN_KEYS, bad)).is_err()
+    }
+}
+
+test "trials cover every key and one chord for each possible return path" {
+    let keypad = Keypad.read(DIODE_KEYS)?
+    let trials = keypad.trials()
+    assert trials.len() == 10 && trials.any { trial => trial.keys == "UP LT DN" && keypad.matrix.text(trial.pressed) == "100/110" }
+}
+
+priv fn replayed(log: str) -> Vec<Frame> fails { Fault } { Keypad.read(PLAIN_KEYS)?.replay(log)? }
+
+test "a key changes state after it was steady for the settling time, also when the clock wraps" {
+    let frames = replayed("capture Slate 5 5\n4294967294 100/000\n0 000/000\n1 100/000\n6 100/000\n7 000/000\n12 000/000")?
+    assert frames[3].state.down == 1 && frames[3].state.stable == 1 && frames[5].state.up == 1 && frames[5].state.stable == 0
+    assert frames.all { frame => frame.status.text() == "ok" }
+}
+
+test "uncertain keys keep their state and gaps restart the timers" {
+    let frames = replayed("capture Slate 5 7\n0 100/000\n5 100/000\n15 111/111\n20 111/111\n22 010/000")?
+    let keypad = Keypad.read(PLAIN_KEYS)?
+    assert frames[2].status.text() == "gap+ambiguous" && keypad.labels(frames[2].state.pending) == ["DN"]
+    assert keypad.labels(frames[2].state.uncertain) == ["UP", "GO", "LT", "RT"]
+    assert keypad.labels(frames[3].state.stable) == ["UP", "DN"] && frames[4].status.text() == "impossible"
+    assert keypad.labels(frames[4].state.stable) == ["UP", "DN"] && frames[4].state.uncertain == 61
+}
+
+test "a key that was changing before a gap starts again after it" {
+    let frames = replayed("capture Slate 5 7\n0 000/000\n2 100/000\n10 100/000\n15 100/000")?
+    assert frames[2].status.text() == "gap" && frames[2].state.stable == 0 && frames[2].state.pending == 1
+    assert frames[3].state.down == 1
+}
+
+test "a capture names the line that goes wrong" {
+    for head in ["capture Test 5 5", "record Slate 5 5", "capture Slate 5", "capture Slate 0 1", "capture Slate 10 60001"] {
+        let text = try { "${replayed("$head\n0 000/000")?.len()} frames" } catch { fault => fault.text() }
+        assert text.contains("capture line 1")
+    }
+    for line in ["10 000/000", "9 000/000", "2147483658 000/000", "4294967296 000/000", "11 0/0", "11"] {
+        let text = try { "${replayed("capture Slate 6 8\n10 000/000\n$line")?.len()} frames" } catch { fault => fault.text() }
+        assert text.contains("capture line 3")
+    }
+}
+
+test "key guides follow the switches on the board" {
+    let keypad = Keypad.read(PLAIN_KEYS)?
+    let board = Board.read(keypad.to_layout()?)?
+    let buttons = keypad.buttons(board)?
+    let drawing = draw_key_overlay(board, buttons)?
+    assert has_all(drawing, ["id='SW13' transform='translate(52000 20000)'", "id='gauge'", "id='alignment'"]) && !drawing.contains("SW12")
+    for (at, is_free) in [(pt(6000, 20_000), false), (pt(6100, 6100), false), (pt(40_000, 20_000), false), (pt(39_999, 20_000), true)] {
+        buttons[0].at = at
+        assert (try check_guides(board, buttons)).is_ok() == is_free
+    }
+    let isolated = Keypad.read(DIODE_KEYS)?
+    let others: Option<Vec<Button>> = try isolated.buttons(board)
+    let renamed: Option<Vec<Button>> = try Keypad.read(PLAIN_KEYS.replace("Slate", "Other"))?.buttons(board)
+    assert others is .None && renamed is .None
+}

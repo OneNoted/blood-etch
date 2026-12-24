@@ -1,0 +1,166 @@
+namespace etch
+
+priv fn track(a: Point, b: Point, width: i64) -> Shape { .Stroke { line: Line { a, b }, width } }
+
+priv fn land(form: Form, center: Point, width: i64, height: i64) -> Shape { .Land { center, width, height, form } }
+
+priv fn is_within(a: Shape, b: Shape, gap: i64) -> bool { a.distance(b) < a.reach(b, gap) }
+
+priv fn is_touching(a: Shape, b: Shape) -> bool { a.touches(b, a.distance(b)) }
+
+test "millimeters keep zeros, signs and half microns" {
+    assert microns("01.030")? == 1030 && mm(1030) == "1.03" && microns("500.000")? == 500_000
+    assert microns("0.001")? == 1 && mm(-20) == "-0.02" && mm(3000) == "3"
+    assert half_mm(1) == "0.0005" && half_mm(-9998) == "-4.999" && nano_mm(-1) == "-0.000001"
+    assert signed_microns("-1.5")? == -1500
+}
+
+test "measurements that cannot be represented are refused" {
+    for text in ["", ".9", "2.", "2..0", "-1", "1.0001", "500.001", "0x4", "1e2", "1.2.3"] {
+        assert (try microns(text)).is_err()
+    }
+}
+
+test "every measurement up to 500 mm survives writing and reading" {
+    verify.property(seed: 11, trials: 300) { mut t =>
+        let value = t.int_span(0, 500_000)
+        (microns(mm(value)) ?? -1) == value
+    }
+}
+
+test "crossing and overlapping tracks have no distance" {
+    let rising = track(pt(0, 0), pt(499_999, 499_999), 1)
+    let falling = track(pt(499_999, 0), pt(0, 499_999), 1)
+    assert is_touching(rising, falling) && is_touching(falling, rising)
+    let a = track(pt(500, 300), pt(0, 300), 200)
+    let b = track(pt(400, 300), pt(600, 300), 201)
+    let c = track(pt(700, 300), pt(1000, 300), 200)
+    assert is_touching(a, b) && is_touching(b, c)
+    assert !is_within(a, c, 0) && a.distance(c) == a.reach(c, 0)
+}
+
+test "clearances of parallel, diagonal and distant copper are exact to a micron" {
+    let a = track(pt(0, 0), pt(2000, 2000), 201)
+    let b = track(pt(3000, 3567), pt(1000, 1567), 201)
+    assert !is_within(a, b, 199) && is_within(a, b, 200)
+    let left: Shape = .Disk { center: pt(0, 0), diameter: 500_000 }
+    let right: Shape = .Disk { center: pt(500_000, 500_000), diameter: 500_000 }
+    assert !is_within(left, right, 207_106) && is_within(left, right, 207_107)
+    let level = track(pt(0, 1000), pt(2000, 1000), 199)
+    assert is_touching(level, track(pt(400, 0), pt(400, 1000), 201))
+    let next = track(pt(400, 1400), pt(1500, 1400), 201)
+    assert !is_within(level, next, 200) && is_within(level, next, 201)
+}
+
+test "rectangles that share an edge do not touch, corners measure diagonally" {
+    let a = land(.Rect, pt(1000, 1000), 801, 1500)
+    assert !is_touching(a, land(.Rect, pt(1801, 1000), 801, 1000))
+    assert is_touching(a, land(.Rect, pt(1800, 1000), 801, 1000))
+    let square = land(.Rect, pt(1000, 1000), 800, 1200)
+    let corner = land(.Rect, pt(2100, 2100), 800, 200)
+    assert !is_within(square, corner, 500) && is_within(square, corner, 501)
+}
+
+test "a track through a land is found with both ends outside" {
+    let pad = land(.Rect, pt(1000, 1000), 500, 300)
+    let through = track(pt(0, 0), pt(2000, 2000), 100)
+    assert is_touching(pad, through) && is_touching(through, pad)
+    let square = land(.Rect, pt(2000, 2000), 1000, 1000)
+    let beside = track(pt(2800, 1200), pt(2800, 2900), 200)
+    assert !is_within(square, beside, 200) && is_within(square, beside, 201)
+    let slanted = track(pt(0, 1707), pt(2200, 3907), 200)
+    assert !is_within(square, slanted, 399) && is_within(square, slanted, 400)
+}
+
+test "ovals keep their round ends" {
+    let wide = land(.Oval, pt(2000, 2000), 1501, 800)
+    assert is_touching(wide, land(.Oval, pt(2000, 2000), 800, 1501))
+    assert !is_within(wide, land(.Rect, pt(3151, 2000), 400, 200), 200)
+    assert is_within(wide, land(.Rect, pt(3150, 2000), 400, 200), 200)
+    let pill = land(.Oval, pt(1000, 1000), 1200, 600)
+    let corner = land(.Rect, pt(1600, 1300), 100, 100)
+    assert pill.bounds().overlaps(corner.bounds())
+    assert !is_within(pill, corner, 53) && is_within(pill, corner, 54)
+}
+
+priv fn draw_shape_from(mut t: std.Tape) -> Shape {
+    let center = pt(t.int_span(0, 40), t.int_span(0, 40))
+    let (width, height) = (t.int_span(1, 12), t.int_span(1, 12))
+    match t.pick(4) {
+        0 => .Disk { center, diameter: width },
+        1 => land(.Rect, center, width, height),
+        2 => land(.Oval, center, width, height),
+        _ => {
+            let reach = t.int_span(1, 20)
+            let steps = [pt(reach, 0), pt(0, reach), pt(reach, reach), pt(reach, -reach)]
+            track(center, center.plus(steps[t.pick(4)]), width)
+        },
+    }
+}
+
+priv fn sampled_gap(a: Shape, b: Shape) -> f64 {
+    let closest = 1e9
+    let (first, second) = (outline_samples(a), outline_samples(b))
+    for (ax, ay) in first {
+        for (bx, by) in second {
+            let (dx, dy) = (ax - bx, ay - by)
+            closest = std.num.min(closest, (dx * dx + dy * dy).sqrt())
+        }
+    }
+    closest - round_radius(a) - round_radius(b)
+}
+
+priv fn round_radius(shape: Shape) -> f64 { shape.thickness().to_f64() / 2.0 }
+
+priv fn outline_samples(shape: Shape) -> Vec<(f64, f64)> {
+    let (a, b) = (shape.start(), shape.end())
+    let dx = (shape.width() - shape.thickness()).to_f64() / 2.0
+    let dy = (shape.height() - shape.thickness()).to_f64() / 2.0
+    let points: Vec<(f64, f64)> = []
+    for i in 0..=8 {
+        for j in 0..=8 {
+            let (u, v) = (i.to_f64() / 8.0, j.to_f64() / 8.0)
+            let along = if a == b { v } else { u }
+            points.push((
+                a.x.to_f64() + (b.x - a.x).to_f64() * along + (2.0 * u - 1.0) * dx,
+                a.y.to_f64() + (b.y - a.y).to_f64() * along + (2.0 * v - 1.0) * dy,
+            ))
+        }
+    }
+    points
+}
+
+test "exact clearance never exceeds what sampled points measure" {
+    verify.property(seed: 5, trials: 300) { mut t =>
+        let (a, b) = (draw_shape_from(mut t), draw_shape_from(mut t))
+        let distance = a.distance(b)
+        let sampled = sampled_gap(a, b)
+        let gap = sampled.floor().to_i64()
+        let is_bounded = sampled < 0.0 || distance <= a.reach(b, gap + 1)
+        let is_close = sampled < 4.0 || distance > a.reach(b, (sampled - 4.0).to_i64())
+        distance == b.distance(a) && is_bounded && is_close
+    }
+}
+
+test "moving a part and moving it back returns every point" {
+    verify.property(seed: 3, trials: 200) { mut t =>
+        let turn = Turn.values()[t.pick(4)]
+        let side = Side.values()[t.pick(2)]
+        let pose = Pose { at: pt(t.int_span(0, 900), t.int_span(0, 900)), side, turn }
+        let p = pt(t.int_span(-500, 500), t.int_span(-500, 500))
+        pose.locate(pose.place(p)) == p && p.turned(turn).turned(turn.inverse()) == p
+    }
+}
+
+test "lengths add up before they are rounded" {
+    assert Length { diagonal: 2_048_000_000 }.microns() == 2_896_309_376
+    let slope = Length { diagonal: 1000 }
+    let (short, long) = (Length { straight: 1414 }, Length { straight: 1415 })
+    assert slope.microns() == short.microns()
+    assert slope.minus(short).exceeds(0) && !slope.minus(short).exceeds(1)
+    assert long.minus(slope).exceeds(0) && !long.minus(slope).exceeds(1)
+    assert !long.minus(short).exceeds(1) && !slope.minus(slope).exceeds(0)
+    let before = Length { straight: 500, diagonal: 1 }
+    let after = Length { straight: 510, diagonal: 2 }
+    assert after.minus(before).microns() == 11 && before.minus(after).microns() == -11
+}

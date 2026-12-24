@@ -1,0 +1,31 @@
+namespace etch
+
+@derive(Copy, Eq)
+pub enum Measured { Net { net: u64 }, Difference { a: u64, b: u64 } }
+
+@derive(Copy)
+pub struct LengthLimit { pub of: Measured, pub maximum: i64, pub line: u64 }
+
+priv fn read_limit(mut board: Board, s: Statement) fails { Fault } {
+    if board.limits.len() >= 512 { fail Fault.too_many(512, "length constraints") }
+    let of: Measured = if s.word() == "length" {
+        s.expect("length NET MAX")?
+        .Net(board.net_named(s.words[1])?)
+    } else {
+        s.expect("skew NET NET MAX")?
+        let (a, b) = (board.net_named(s.words[1])?, board.net_named(s.words[2])?)
+        if a == b { fail Fault.wrong("skew requires distinct nets") }
+        .Difference { a, b }
+    }
+    for limit in board.limits {
+        if limit.of.same(of) { fail Fault.wrong("constraint already defined on line ${limit.line}") }
+    }
+    board.limits.push(LengthLimit { of, maximum: s.microns(s.len() - 1)?, line: s.line })
+}
+
+priv fn Measured.same(one: Measured, other: Measured) -> bool {
+    match (one, other) {
+        (.Difference { a, b }, .Difference { a: c, b: d }) => (a == c && b == d) || (a == d && b == c),
+        _ => one == other,
+    }
+}

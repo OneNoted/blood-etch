@@ -1,0 +1,79 @@
+namespace etch
+
+pub fn adopt_tracks(source: str, pcb: str, wiring: Option<Wiring>) -> str fails { Fault, Rejected } {
+    let board = Board.read(source)?
+    let root = read_pcb(pcb)?
+    check_outline(board, root)?
+    check_silk_lines(board, root)?
+    check_board_items(root)?
+    let names = NetNames.read(root)?
+    board.match_pads(root, names)?
+    let tracks = read_tracks(root, names)?
+    let every_net: Set<u64> = Set.new()
+    for i in 0..board.nets.len() { let _ = every_net.insert(i) }
+    let bare = board.strip_routes(source.split("\n"), every_net)?
+    let result = append_statements(bare.source.trim(), tracks)
+    Board.read(result)?.accept(wiring)?
+    result
+}
+
+priv fn check_outline(board: Board, root: Expression) fails { Fault } {
+    let outline = root.child("gr_rect")?
+    if outline.scalar("layer")? != "Edge.Cuts" { fail Fault.expected("a rectangular Edge.Cuts profile") }
+    if Bounds.around(outline.position("start")?, outline.position("end")?) != board.sheet() {
+        fail Fault.wrong("profile does not match the Etch outline")
+    }
+}
+
+priv fn check_silk_lines(board: Board, root: Expression) fails { Fault } {
+    let (expected, found) = (board.ink_strokes(), root.count("gr_line"))
+    if found != expected { fail Fault.expected("$expected silkscreen strokes, found $found") }
+    let drawn = Board.new("Import", board.width, board.height)
+    for item in root.children {
+        if item.head == "gr_line" { drawn.legends.push(read_silk_line(item)?) }
+    }
+    for layer in [Layer.FrontSilk, Layer.BackSilk] {
+        let diff = board.artwork(layer)?.compare(drawn.artwork(layer)?)
+        if diff.count() > 0 { fail Fault.wrong(diff.text(layer)) }
+    }
+}
+
+priv fn read_silk_line(item: Expression) -> Legend fails { Fault } {
+    let side: Side = match item.scalar("layer")? {
+        "F.SilkS" => .Front,
+        "B.SilkS" => .Back,
+        other => fail Fault.wrong("unexpected drawing on $other").on(.Pcb, item.line),
+    }
+    let stroke = item.child("stroke")?
+    let style = stroke.scalar("type")?
+    if style != "default" && style != "solid" { fail Fault.wrong("unsupported line style $style").on(.Pcb, item.line) }
+    let line = Line { a: item.position("start")?, b: item.position("end")? }
+    line.check()?
+    Legend { line: item.line, side, width: stroke.dimension("width")?, strokes: [line] }
+}
+
+priv fn check_board_items(root: Expression) fails { Fault } {
+    for item in root.children {
+        match item.head {
+            "footprint" => check_footprint_items(item)?,
+            "version" | "generator" | "generator_version" | "general" | "title_block" | "paper" | "layers" | "setup" => (),
+            "segment" | "via" | "net" | "gr_rect" | "gr_line" | "embedded_fonts" => (),
+            _ => fail Fault.wrong("unsupported board item ${item.head}").on(.Pcb, item.line),
+        }
+    }
+}
+
+priv fn check_footprint_items(part: Expression) fails { Fault } {
+    for field in part.children {
+        let is_known = match field.head {
+            "pad" | "at" | "layer" | "uuid" | "attr" | "tstamp" | "property" | "embedded_fonts" => true,
+            "duplicate_pad_numbers_are_jumpers" => part.is_switched_off(field.head)?,
+            "fp_rect" | "fp_circle" => match field.scalar("layer")? {
+                "F.Fab" | "B.Fab" | "F.CrtYd" | "B.CrtYd" => true,
+                _ => false,
+            },
+            _ => false,
+        }
+        if !is_known { fail Fault.wrong("unsupported footprint field ${field.head}").on(.Pcb, field.line) }
+    }
+}

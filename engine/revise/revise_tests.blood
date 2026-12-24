@@ -1,0 +1,123 @@
+namespace etch
+
+priv const PAIRS: str = "A J1.1 J2.1\nB J1.2 J2.2"
+
+priv fn edited(script: str, wires: str) -> Edited fails { Fault, Rejected } {
+    let wiring: Option<Wiring> = if wires == "" { .None } else { .Some(Wiring.read(wires)?) }
+    edit_layout(TWO_PARTS, "revise Test 30 18\n$script", wiring)?
+}
+
+priv fn edit_text(script: str, wires: str) -> str {
+    try { edited(script, wires)?.source } catch {
+        Fault { problem, place } => Fault { problem, place }.text(),
+        Rejected { report, .. } => report.text(),
+    }
+}
+
+test "moving a part clears the nets whose pads moved" {
+    let text = edit_text("move J1 B 6 4 0\nvalue J1 Debug", "")
+    assert text.contains("place J1 Mix Debug B 6 4 0 A B") && text.contains("route F 0.4 J1.1 J2.1") && !text.contains("route F 0.3")
+    assert Board.read(text)?.airwires()?.len() == 1
+    let turned = "board Turn 20 20\nnet A\nfootprint Pad\nland 1 0 0 1 2 rect\nend\nplace J Pad X F 4 4 0 A\ntrack A F 0.25 4 4 8 4"
+    let result = edit_layout(turned, "revise Turn 20 20\nmove J F 4 4 90", .None)?
+    assert result.removed == 1 && result.source.contains("place J Pad X F 4 4 90 A")
+}
+
+test "all moves happen at once" {
+    assert edit_text("move J1 F 6 14 0", "").contains("[web]")
+    let text = edit_text("move J1 F 6 14 0\nmove J2 F 6 4 0", "")
+    assert text.contains("place J1 Mix In F 6 14 0 A B") && text.contains("place J2 Mix Out F 6 4 0 A B") && !text.contains("route ")
+}
+
+test "expect protects against a script for another revision" {
+    let text = edit_text("value J1 Probe\nexpect J1 Mix In F 6 4 0 A B\nrip A", "")
+    assert text.contains("place J1 Mix Probe F 6 4 0 A B") && text.contains("route F 0.3") && !text.contains("route F 0.4")
+    for old in ["B A", "A"] { assert edit_text("expect J1 Mix In F 6 4 0 $old\nvalue J1 Probe", "").contains("stale") }
+}
+
+test "a wrong script names its line" {
+    for line in ["move J1 F 3 2 35", "move J3 B 3 4 0", "value J2 +!", "move J1 F 3 2", "rip Q", "run"] {
+        assert edit_text(line, "").contains("edit script line 2")
+    }
+    for lines in ["value J1 X\nvalue J1 Y", "move J2 F 3 2 0\nmove J2 F 6 2 0", "rip A\nrip A", "connect 0.3 0.5\nvalue J2 Z"] {
+        assert edit_text(lines, "").contains("edit script line 3")
+    }
+    for tail in ["connect 0.3", "connect 0 0.5", "connect 0.3 0.5 random", "connect 1 1 best more"] {
+        assert edit_text("value J1 Test\n$tail", "").contains("edit script line 3")
+    }
+    for script in ["revise Other 30 18", "revise Test 31 18", "value J1 Test", "", "revise Test 30 18\nmove J1 F 6 4 0"] {
+        let result: Option<Edited> = try edit_layout(TWO_PARTS, script, .None)
+        assert result is .None
+    }
+}
+
+test "connect repairs the cleared nets and leaves the others" {
+    let result = edited("move J1 B 6 4 0\nconnect 0.3 0.5 best", PAIRS)?
+    let .Some(repair) = result.repair else { fail Fault.wrong("nothing was routed") }
+    assert repair.paths == 1 && repair.vias == 1 && result.is_checked
+    assert result.source.contains("route F 0.4 J1.1 J2.1\n") && result.source.contains("via B ")
+    let closed = edited("value J1 Debug\nconnect 0.3 0.5", "")?
+    assert closed.is_checked && closed.repair is .None && closed.removed == 0
+    let limited = try { edit_layout("${TWO_PARTS}length A 3", "revise Test 30 18\nvalue J1 Debug\nconnect 0.3 0.5", .None)?.source }
+        catch { Rejected { report, .. } => report.text(), Fault { problem, .. } => problem.text() }
+    assert limited.contains("[length]")
+}
+
+test "drafts and finished edits both follow the wiring" {
+    for tail in ["", "\nconnect 0.3 0.5"] { assert edit_text("move J1 F 8 4 0$tail", "A J1.1 J2.2\nB J1.2 J2.1").contains("[assignment]") }
+}
+
+test "the impact lists nets that were cleared, rebuilt or extended" {
+    let cleared = edited("move J1 B 6 4 0", PAIRS)?.impact
+    assert cleared.len() == 1 && cleared[0].net == "B" && cleared[0].change is .Clear && cleared[0].before.total().microns() == 10_000
+    assert edited("value J1 Debug", PAIRS)?.impact.is_empty()
+    let open = rip_nets(TWO_PARTS, ["A"])?.source
+    let rows = edit_layout(open, "revise Test 30 18\nrip B\nconnect 0.3 0.5", .None)?.impact
+    assert rows[0].change is .Extend && rows[0].after.total().microns() == 10_000 && rows[1].change is .Reset
+}
+
+priv fn changes_to(source: str) -> Revisions fails { Fault } { compare_boards(Board.read(TWO_PARTS)?, Board.read(source)?)? }
+
+test "a comparison ignores order, direction and extra zeros" {
+    let source = """
+    board Test 30 18
+    net B
+    net A
+    footprint Mix
+    body -1 -1 4 1 0.1
+    hole 1 0 0 1.6 0.8
+    land 2 3 0 1 1.3 rect
+    end
+    place J2 Mix Out F 6 14 0 A B
+    place J1 Mix In F 6 4 0 A B
+    route F 0.300 J2.2 J1.2
+    route F 0.4 J2.1 J1.1
+    """
+    assert changes_to(source)?.is_empty()
+    let limits = compare_boards(Board.read("${TWO_PARTS}skew A B 1\n")?, Board.read("${TWO_PARTS}skew B A 1\n")?)?
+    assert limits.is_empty()
+}
+
+test "a comparison finds changes that no plot shows" {
+    let changes = changes_to("${TWO_PARTS.replace("J1 Mix In", "J1 Mix New")}skew B A 1\nlength A 20")?
+    let names = [field.name.clone() for field in changes.fields]
+    assert names == ["part J1", "skew A B", "length A"] && changes.layers.is_empty()
+    let marked = changes_to("${TWO_PARTS}mount H1 20 9 2 4\nlabel F 15 3 0 0.2 0.15 A")?
+    assert marked.layers.len() == 4 && marked.fields[0].name == "mount H1"
+    let drill = marked.layers.find { row => row.layer is .Drill } ?? fail Fault.wrong("no drill layer")
+    assert drill.kept == 2 && drill.removed == 0 && drill.added == 1
+}
+
+test "the first loose pad is the origin of its part" {
+    let (one, two) = ("pad J1.1 A 3 6 2 1\n", "pad J1.2 A 9 6 2 1\n")
+    let (head, tail) = ("board Tail 24 14\nnet A\n", "pad J2.1 A 15 6 2 1\ntrack A F 0.3 3 6 15 6")
+    let changes = compare_boards(Board.read("$head$one$two$tail")?, Board.read("$head$two$one$tail")?)?
+    assert changes.fields.len() == 1 && changes.fields[0].name == "part J1" && changes.layers.is_empty()
+}
+
+test "both revisions have to pass their checks" {
+    try {
+        Board.read("${TWO_PARTS}track B F 0.4 15 4 15 14")?.accept_as("revision", .None)?
+        assert false
+    } catch { Rejected { notes, .. } => assert notes == ["revision failed checks"], Fault { problem, .. } => fail Fault { problem } }
+}

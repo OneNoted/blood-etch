@@ -1,0 +1,114 @@
+namespace etch
+
+@derive(Copy)
+pub struct Probe { pub copper: u64, pub side: Side, pub site: Site }
+
+pub struct Fixture { pub jig: Jig, pub probes: Vec<Probe> }
+
+pub struct NoFixture { pub reasons: Vec<str> }
+
+pub fn NoFixture.text(failure: NoFixture) -> str { "No complete fixture\n${std.text.join(failure.reasons, "\n")}" }
+
+priv struct Menu { copper: u64, choices: Vec<(Side, Site)> }
+
+priv const MAX_FIXTURE_PADS: u64 = 128
+priv const MAX_BRANCHES: u64 = 4096
+priv const MAX_PITCH_CHECKS: u64 = 1_000_000
+
+pub fn Board.plan_fixture(board: Board, jig: str, wiring: Option<Wiring>) -> Fixture fails { Fault, Rejected, NoFixture } {
+    let rules = Jig.read(board, jig)?
+    board.accept(wiring)?
+    let menus = site_menus(board, rules)?
+    let chosen = choose_sites(menus, rules.pitch)?
+    let probes: Vec<Probe> = []
+    for i in 0..menus.len() {
+        let (side, site) = menus[i].choices[chosen[i]]
+        probes.push(Probe { copper: menus[i].copper, side, site })
+    }
+    Fixture { jig: rules, probes }
+}
+
+priv fn site_menus(board: Board, jig: Jig) -> Vec<Menu> fails { Fault, NoFixture } {
+    if board.pin_count() > MAX_FIXTURE_PADS { fail Fault.wrong("fixture limited to $MAX_FIXTURE_PADS named pads") }
+    let menus: Vec<Menu> = []
+    let reasons: Vec<str> = []
+    for (copper, access) in board.probe_access(jig.layers, jig.tip)? {
+        let pad = board.copper[copper]
+        let pin = pad.pin_text()
+        let choices: Vec<(Side, Site)> = []
+        let why = "no allowed site after contact and exclusion constraints"
+        match access {
+            .Closed(obstruction) => { why = obstruction.text() },
+            .Open(sites) => {
+                for side in Side.values() {
+                    if !jig.layers.include(side) || !pad.layers.include(side) { continue }
+                    for site in sites { if jig.allows(pin, side, site) { choices.push((side, site)) } }
+                }
+            },
+        }
+        if choices.is_empty() { reasons.push("$pin: $why") }
+        menus.push(Menu { copper, choices })
+    }
+    if !reasons.is_empty() { fail NoFixture { reasons } }
+    menus
+}
+
+@derive(Copy)
+priv struct Domain { open: u64, chosen: Option<u64> = .None }
+
+priv fn choose_sites(menus: Vec<Menu>, pitch: i64) -> Vec<u64> fails { Fault, NoFixture } {
+    let start = [Domain { open: std.u64.mask_below(menu.choices.len()) } for menu in menus]
+    let stack: Vec<Vec<Domain>> = [start]
+    let (branches, checks): (u64, u64) = (0, 0)
+    while stack.len() <= menus.len() {
+        let depth = stack.len() - 1
+        let i = tightest_menu(stack[depth])
+        let open = stack[depth][i].open
+        if open == 0 {
+            if depth == 0 { fail NoFixture { reasons: ["these sites cannot keep a pitch of ${mm(pitch)} mm"] } }
+            stack.truncate(depth)
+            continue
+        }
+        branches += 1
+        if branches > MAX_BRANCHES { fail Fault.wrong("fixture search exceeded $MAX_BRANCHES branches") }
+        let choice = open.trailing_zeros()
+        stack[depth][i].open = open.clear_lowest()
+        let next = stack[depth].clone()
+        next[i].chosen = .Some(choice)
+        if exclude_close_sites(menus, mut next, menus[i].choices[choice], pitch, mut checks)? { stack.push(next) }
+    }
+    [domain.chosen ?? 0 for domain in stack[menus.len()]]
+}
+
+priv fn tightest_menu(domains: Vec<Domain>) -> u64 {
+    let (best, fewest): (u64, u64) = (0, std.u64.MAX)
+    for i in 0..domains.len() {
+        let options = domains[i].open.popcount()
+        if domains[i].chosen is .None && options < fewest {
+            best = i
+            fewest = options
+        }
+    }
+    best
+}
+
+priv fn exclude_close_sites(
+    menus: Vec<Menu>,
+    mut domains: Vec<Domain>,
+    chosen: (Side, Site),
+    pitch: i64,
+    mut checks: u64,
+) -> bool fails { Fault } {
+    for i in 0..domains.len() {
+        if domains[i].chosen is .Some(_) { continue }
+        let choices = menus[i].choices
+        checks += choices.len()
+        if checks > MAX_PITCH_CHECKS { fail Fault.wrong("fixture pitch search exceeded one million comparisons") }
+        for j in 0..choices.len() {
+            let (side, site) = choices[j]
+            if side == chosen.0 && site.at.squared_distance(chosen.1.at) < square(pitch) { domains[i].open &= ~(1 << j) }
+        }
+        if domains[i].open == 0 { return false }
+    }
+    true
+}

@@ -1,0 +1,89 @@
+namespace etch
+
+@derive(Copy)
+priv struct Typeface { center: Point, side: Side, turn: Turn, step: i64 }
+
+priv fn glyph(c: u8) -> Option<str> {
+    let path = match c {
+        'A' => "0602204246.0444",
+        'B' => "06003041423303.3344453606",
+        'C' => "4130100105163645",
+        'D' => "06002042442606",
+        'E' => "40000646.0333",
+        'F' => "060040.0333",
+        'G' => "41301001051636454323",
+        'H' => "0006.4046.0343",
+        'I' => "0040.2026.0646",
+        'J' => "104045361605",
+        'K' => "0006.4004.1346",
+        'L' => "000646",
+        'M' => "0600224046",
+        'N' => "0600.0145.4046",
+        'O' => "103041453616050110",
+        'P' => "06003041423303",
+        'Q' => "103041442616050110.2446",
+        'R' => "06003041423303.1346",
+        'S' => "413010010213334445361605",
+        'T' => "0040.2026",
+        'U' => "000516364540",
+        'V' => "0004264440",
+        'W' => "0006244640",
+        'X' => "00014546.40410506",
+        'Y' => "0001234140.2326",
+        'Z' => "004041050646",
+        '0' => "103041453616050110.0541",
+        '1' => "022026.0646",
+        '2' => "01103041420646",
+        '3' => "01103041423313.334445361605",
+        '4' => "400444.4046",
+        '5' => "400003334445361605",
+        '6' => "30200205163645443303",
+        '7' => "0040411416",
+        '8' => "103041423313020110.1304051636454433",
+        '9' => "4333130201103041442616",
+        '+' => "0343.2125",
+        '-' => "0343",
+        '_' => "0646",
+        '/' => "0541",
+        '.' => "2526",
+        ':' => "2122.2425",
+        '>' => "104316",
+        '<' => "300336",
+        '=' => "0242.0444",
+        ' ' => "",
+        _ => return .None,
+    }
+    .Some(path)
+}
+
+priv fn Typeface.point(face: Typeface, origin: i64, path: str, i: u64) -> Point {
+    let column = origin + (path.byte(i) - '0').to_i64()
+    let row = (path.byte(i + 1) - '0').to_i64() - 3
+    let offset = Point { x: column * face.step, y: row * face.step }.turned(face.turn)
+    face.center.plus(if face.side is .Back { offset.flipped() } else { offset })
+}
+
+priv fn letter_strokes(face: Typeface, text: str) -> Vec<Line> fails { Fault } {
+    if text.is_empty() || text.len() > 64 { fail Fault.expected("a legend of 1 to 64 characters") }
+    let origin = 1 - 3 * text.len().to_i64()
+    let strokes: Vec<Line> = []
+    let letters: [u8] = text
+    for letter in letters {
+        if letter > '~' { fail Fault.wrong("legend requires ASCII") }
+        let paths = glyph(letter) ?? fail Fault.wrong("unsupported legend character ${std.text.from_scalar(letter.to_u32())}")
+        for path in paths.split(".") {
+            if path.is_empty() { continue }
+            let a = face.point(origin, path, 0)
+            let i: u64 = 2
+            while i < path.len() {
+                let b = face.point(origin, path, i)
+                strokes.push(Line { a, b })
+                a = b
+                i += 2
+            }
+        }
+        origin += 6
+    }
+    if strokes.is_empty() { fail Fault.wrong("empty label") }
+    strokes
+}

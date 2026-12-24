@@ -1,0 +1,150 @@
+namespace etch
+
+priv const MAX_EXPANSIONS: u64 = 32_768
+priv const MAX_ROUTE_FEATURES: u64 = 512
+
+@derive(Copy)
+pub struct Errand { pub net: u64, pub layers: Layers, pub width: i64, pub pitch: i64 }
+
+pub struct Route { pub copper: Vec<Copper>, pub cost: i64, pub effort: Effort }
+
+priv struct Maze { errand: Errand, via: ViaRule, grid: Grid, obstacles: Obstacles, goal: Node, target: u64 }
+
+@derive(Copy, Eq, Ord)
+priv struct Candidate { estimate: std.Reverse<i64>, cost: i64, state: std.Reverse<u64> }
+
+@derive(Copy)
+priv struct Visit { cost: i64, from: u64, is_settled: bool = false }
+
+priv struct Search { visits: Vec<Option<Visit>>, queue: std.BinaryHeap<Candidate>, effort: Effort = Effort {} }
+
+pub fn Board.find_route(board: Board, start: Node, goal: Node, errand: Errand) -> Route fails { Fault } {
+    if start.at == goal.at && start.layers.meet(goal.layers) { fail Fault.wrong("identical path endpoints") }
+    let class = board.class_of(errand.net)
+    if errand.width < class.track {
+        fail Fault.wrong("route width below ${mm(class.track)} mm minimum for ${class.name}")
+    }
+    let via = board.via_of(class)
+    let grid = Grid.new(board, start.at, goal.at, errand.width, errand.pitch)?
+    let widest = if errand.layers is .Both { max(errand.width, via.width) } else { errand.width }
+    let obstacles = Obstacles.new(board, grid, widest, errand.net)?
+    let target = grid.index_of(goal.at)?
+    let source = grid.index_of(start.at)?
+    let maze = Maze { errand, via, grid, obstacles, goal, target }
+    let search = Search { visits: Vec.filled(2 * maze.grid.len(), .None), queue: std.BinaryHeap.new() }
+    for side in Side.values() {
+        if !errand.layers.include(side) || !start.layers.include(side) { continue }
+        let state = maze.state(source, side)
+        search.offer(maze, state, state, 0)
+    }
+    while search.settle() is .Some(state) {
+        if state % maze.grid.len() == target && goal.layers.include(maze.side(state)) {
+            let cost = if search.visits[state] is .Some(visit) { visit.cost } else { 0 }
+            return Route { copper: search.retrace(maze, state)?, cost, effort: search.effort }
+        }
+        search.effort.expansions += 1
+        if search.effort.expansions > MAX_EXPANSIONS { fail Fault.wrong("route search exceeds $MAX_EXPANSIONS expansions") }
+        search.spread(board, maze, state)?
+        if errand.layers is .Both { search.change_side(board, maze, state)? }
+    }
+    fail Fault.wrong("no path on ${errand.layers.letters()} at ${mm(errand.pitch)} mm pitch")
+}
+
+priv fn Maze.state(maze: Maze, vertex: u64, side: Side) -> u64 {
+    if side is .Front { vertex } else { vertex + maze.grid.len() }
+}
+
+priv fn Maze.side(maze: Maze, state: u64) -> Side { if state < maze.grid.len() { .Front } else { .Back } }
+
+priv fn Maze.point(maze: Maze, state: u64) -> Point { maze.grid.point(state % maze.grid.len()) }
+
+priv fn Maze.remaining(maze: Maze, state: u64) -> i64 {
+    let distance = maze.point(state).route_cost(maze.goal.at)
+    if maze.goal.layers.include(maze.side(state)) { distance } else { distance + 1000 * maze.via.cost }
+}
+
+priv fn Maze.trace(maze: Maze, from: u64, to: u64) -> Copper {
+    let trace = Trace { net: maze.errand.net, side: maze.side(to), width: maze.errand.width, line: 0 }
+    trace.copper(Line { a: maze.point(from), b: maze.point(to) })
+}
+
+priv fn Maze.drill(maze: Maze, state: u64) -> Copper {
+    maze.via.copper(maze.errand.net, maze.point(state))
+}
+
+pub fn ViaRule.copper(via: ViaRule, net: u64, center: Point) -> Copper {
+    Copper { net, layers: .Both, shape: .Disk { center, diameter: via.width }, role: .Via(via.drill), line: 0 }
+}
+
+priv fn Search.would_improve(search: Search, state: u64, cost: i64) -> bool {
+    let .Some(visit) = search.visits[state] else { return true }
+    !visit.is_settled && cost < visit.cost
+}
+
+priv fn Search.offer(mut search: Search, maze: Maze, state: u64, from: u64, cost: i64) {
+    search.visits[state] = .Some(Visit { cost, from })
+    let estimate = std.Reverse.new(cost + maze.remaining(state))
+    search.queue.push(Candidate { estimate, cost, state: std.Reverse.new(state) })
+}
+
+priv fn Search.settle(mut search: Search) -> Option<u64> {
+    while search.queue.pop() is .Some(candidate) {
+        let state = candidate.state.value
+        let .Some(visit) = search.visits[state] else { continue }
+        if visit.is_settled || visit.cost != candidate.cost { continue }
+        search.visits[state] = .Some(Visit { is_settled: true, ..visit })
+        return .Some(state)
+    }
+    .None
+}
+
+priv fn Search.cost(search: Search, state: u64) -> i64 {
+    if search.visits[state] is .Some(visit) { visit.cost } else { 0 }
+}
+
+priv fn Search.spread(mut search: Search, board: Board, maze: Maze, state: u64) fails { Fault } {
+    let vertex = state % maze.grid.len()
+    let offset = state - vertex
+    for next in maze.grid.neighbors(vertex) {
+        let cost = search.cost(state) + maze.grid.point(vertex).route_cost(maze.grid.point(next))
+        if !search.would_improve(next + offset, cost) { continue }
+        let track = maze.trace(state, next + offset)
+        if maze.obstacles.admit(board, maze.grid, vertex, track, mut search.effort)? {
+            search.offer(maze, next + offset, state, cost)
+        }
+    }
+}
+
+priv fn Search.change_side(mut search: Search, board: Board, maze: Maze, state: u64) fails { Fault } {
+    let vertex = state % maze.grid.len()
+    let next = maze.state(vertex, maze.side(state).other())
+    let cost = search.cost(state) + 1000 * maze.via.cost
+    if !search.would_improve(next, cost) { return }
+    let via = maze.drill(state)
+    if via.shape.bounds().margin_within(board.sheet()) < 2 * board.rules.edge { return }
+    if maze.obstacles.admit(board, maze.grid, vertex, via, mut search.effort)? { search.offer(maze, next, state, cost) }
+}
+
+priv fn Search.retrace(search: Search, maze: Maze, goal: u64) -> Vec<Copper> fails { Fault } {
+    let steps: Vec<Copper> = []
+    let current = goal
+    while search.visits[current] is .Some(visit) && visit.from != current {
+        let previous = visit.from
+        if maze.point(previous) == maze.point(current) {
+            steps.push(maze.drill(current))
+        } else if steps.is_empty() || !steps[steps.len() - 1].extend_back(maze.point(previous), maze.point(current)) {
+            steps.push(maze.trace(previous, current))
+        }
+        if steps.len() > MAX_ROUTE_FEATURES { fail Fault.wrong("route exceeds $MAX_ROUTE_FEATURES features") }
+        current = previous
+    }
+    steps.reverse()
+    steps
+}
+
+priv fn Copper.extend_back(mut track: Copper, a: Point, b: Point) -> bool {
+    let .Stroke { line, width } = track.shape else { return false }
+    if (Line { a, b }).turning(line.b) != 0 { return false }
+    track.shape = .Stroke { line: Line { a, b: line.b }, width }
+    true
+}

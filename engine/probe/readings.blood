@@ -1,0 +1,84 @@
+namespace etch
+
+pub struct Readings { pub count: u64 = 0, priv groups: Groups, priv apart: Set<(u64, u64)> }
+
+pub struct Grade {
+    pub confirmed: u64 = 0
+    pub opens: Vec<(u64, u64)> = []
+    pub shorts: Vec<(u64, u64)> = []
+    pub unresolved: u64 = 0
+}
+
+pub fn Readings.read(board: Board, fixture: Fixture, source: str) -> Readings fails { Fault } {
+    let statements = read_statements(source, .Readings)?
+    check_log_header(statements, "observe", board.name, .Readings)?
+    let probes: Map<str, u64> = Map.new()
+    for i in 0..fixture.probes.len() { probes.insert(board.copper[fixture.probes[i].copper].pin_text(), i) }
+    let readings = Readings { groups: Groups.new(fixture.probes.len()), apart: Set.new() }
+    let lines: Map<(u64, u64), u64> = Map.new()
+    let separated: Vec<(u64, u64, u64)> = []
+    for i in 1..statements.len() {
+        let s = statements[i]
+        try {
+            if s.len() != 3 || (s.word() != "join" && s.word() != "apart") { fail Fault.expected("join|apart REF.PIN REF.PIN") }
+            let a = probes.lookup(s.words[1]) ?? fail Fault.unknown("pin", s.words[1])
+            let b = probes.lookup(s.words[2]) ?? fail Fault.unknown("pin", s.words[2])
+            if a == b { fail Fault.wrong("select two different pins") }
+            if lines.lookup(ordered(a, b)) is .Some(line) { fail Fault.wrong("duplicate pair from line $line") }
+            lines.insert(ordered(a, b), s.line)
+            if s.word() == "join" { readings.groups.join(a, b) } else { separated.push((a, b, s.line)) }
+        } catch { fault => fail fault.on(.Readings, s.line) }
+    }
+    readings.count = lines.len()
+    for (a, b, line) in separated {
+        if readings.groups.are_joined(a, b) {
+            fail Fault.wrong("this contradicts the recorded joins").on(.Readings, line)
+        }
+        let _ = readings.apart.insert(ordered(readings.groups.root(a), readings.groups.root(b)))
+    }
+    readings
+}
+
+priv fn ordered(a: u64, b: u64) -> (u64, u64) { if a < b { (a, b) } else { (b, a) } }
+
+priv fn Readings.is_joined(readings: Readings, a: u64, b: u64) -> Option<bool> {
+    let (i, j) = (readings.groups.root(a), readings.groups.root(b))
+    if i == j { return .Some(true) }
+    if readings.apart.contains(ordered(i, j)) { .Some(false) } else { .None }
+}
+
+pub fn Readings.grade(readings: Readings, board: Board, fixture: Fixture) -> Grade {
+    let grade = Grade {}
+    for i in 0..fixture.probes.len() {
+        for j in (i + 1)..fixture.probes.len() {
+            let is_one_net = fixture.net_of(board, i) == fixture.net_of(board, j)
+            match readings.is_joined(i, j) {
+                .None => { grade.unresolved += 1 },
+                .Some(true) if !is_one_net => grade.shorts.push((i, j)),
+                .Some(false) if is_one_net => grade.opens.push((i, j)),
+                _ => { grade.confirmed += 1 },
+            }
+        }
+    }
+    grade
+}
+
+pub fn Readings.pending(readings: Readings, board: Board, fixture: Fixture) -> Vec<Comparison> {
+    let steps = fixture.comparisons(board)
+    let left: Vec<Comparison> = []
+    let merged = readings.groups.clone()
+    for step in steps {
+        if !step.is_joined || merged.are_joined(step.left, step.right) { continue }
+        add_comparison(mut left, step.left, step.right, true)
+        merged.join(step.left, step.right)
+    }
+    let known: Set<(u64, u64)> = Set.new()
+    readings.apart.for_each { pair => { let _ = known.insert(ordered(merged.root(pair.0), merged.root(pair.1))) } }
+    for step in steps {
+        if step.is_joined || known.contains(ordered(merged.root(step.left), merged.root(step.right))) { continue }
+        add_comparison(mut left, step.left, step.right, false)
+    }
+    left
+}
+
+pub fn Grade.faults(grade: Grade) -> u64 { grade.opens.len() + grade.shorts.len() }

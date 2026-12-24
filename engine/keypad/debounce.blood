@@ -1,0 +1,116 @@
+namespace etch
+
+pub const TICKS: u64 = 4_294_967_296
+
+@derive(Copy, Eq)
+pub struct FrameReader {
+    pub matrix: Matrix
+    pub present: u64
+    pub is_isolated: bool
+    pub settle: u64
+    pub max_gap: u64
+}
+
+@derive(Eq)
+pub struct KeyState {
+    pub tick: Option<u64> = .None
+    pub stable: u64 = 0
+    pub pending: u64 = 0
+    pub down: u64 = 0
+    pub up: u64 = 0
+    pub uncertain: u64 = 0
+    pub since: [u64; 36] = [0; 36]
+}
+
+@derive(Copy, Eq)
+pub enum Certainty { Clear, Ambiguous, Impossible }
+
+@derive(Copy, Eq)
+pub struct FrameStatus { pub has_gap: bool, pub certainty: Certainty }
+
+pub struct Frame { pub tick: u64, pub status: FrameStatus, pub state: KeyState }
+
+@derive(Copy, Eq)
+pub struct BackwardTick {}
+
+pub fn KeyState.advance(mut state: KeyState, reader: FrameReader, tick: u64, low: u64) -> FrameStatus fails { BackwardTick } {
+    let has_gap = false
+    if state.tick is .Some(last) {
+        let elapsed = ticks_between(last, tick)
+        if elapsed == 0 || elapsed >= TICKS / 2 { fail BackwardTick {} }
+        has_gap = elapsed > reader.max_gap
+    }
+    if has_gap { state.pending = 0 }
+    state.tick = .Some(tick)
+    let sure = reader.matrix.certain(reader.present, low, reader.is_isolated)
+    let required = sure ?? 0
+    state.uncertain = if sure is .None { reader.present } else { (low & reader.present) - required }
+    state.settle_keys(reader, tick, required)
+    let certainty: Certainty = if sure is .None { .Impossible } else if state.uncertain != 0 { .Ambiguous } else { .Clear }
+    FrameStatus { has_gap, certainty }
+}
+
+priv fn KeyState.settle_keys(mut state: KeyState, reader: FrameReader, tick: u64, required: u64) {
+    let (waiting, down, up): (u64, u64, u64) = (0, 0, 0)
+    for i in 0..reader.matrix.len() {
+        let cell: u64 = 1 << i
+        if state.uncertain & cell != 0 || required & cell == state.stable & cell { continue }
+        if state.pending & cell == 0 { state.since[i] = tick }
+        if ticks_between(state.since[i], tick) < reader.settle { waiting |= cell }
+        else if required & cell != 0 { down |= cell }
+        else { up |= cell }
+    }
+    state.stable = (state.stable - up) | down
+    state.pending = waiting
+    state.down = down
+    state.up = up
+}
+
+priv fn ticks_between(from: u64, to: u64) -> u64 { (TICKS + to - from) % TICKS }
+
+pub fn FrameStatus.text(status: FrameStatus) -> str {
+    match (status.has_gap, status.certainty) {
+        (false, .Clear) => "ok",
+        (false, .Ambiguous) => "ambiguous",
+        (false, .Impossible) => "impossible",
+        (true, .Clear) => "gap",
+        (true, .Ambiguous) => "gap+ambiguous",
+        (true, .Impossible) => "gap+impossible",
+    }
+}
+
+pub fn read_interval(text: str) -> u64 fails { Fault } {
+    let ms = read_digits(text, 5)?.to_u64()
+    if ms < 1 || ms > 60_000 { fail Fault.expected("1 to 60000 ms") }
+    ms
+}
+
+pub fn Keypad.replay(keypad: Keypad, source: str) -> Vec<Frame> fails { Fault } {
+    let statements = read_statements(source, .Capture)?
+    if statements.len() < 2 { fail Fault.expected("a capture header and at least one frame") }
+    let line = statements[0].line
+    try {
+        let head = statements[0].words
+        if head.len() != 4 || head[0] != "capture" || head[1] != keypad.name {
+            fail Fault.expected("capture ${keypad.name} SETTLE_MS GAP_MS")
+        }
+        let reader = keypad.frame_reader(read_interval(head[2])?, read_interval(head[3])?)
+        let state = KeyState {}
+        let frames: Vec<Frame> = []
+        for i in 1..statements.len() {
+            line = statements[i].line
+            let words = statements[i].words
+            if words.len() != 2 { fail Fault.expected("TICK_MS ROWS") }
+            let tick = read_digits(words[0], 10)?.to_u64()
+            if tick >= TICKS { fail Fault.wrong("tick exceeds 32 bits") }
+            let low = keypad.read_cells(words[1])?
+            let status = state.advance(reader, tick, low) catch { BackwardTick {} => fail Fault.expected("forward tick distance below 2147483648 ms") }
+            frames.push(Frame { tick, status, state: state.clone() })
+        }
+        frames
+    } catch { fault => fail fault.on(.Capture, line) }
+}
+
+pub fn Keypad.frame_reader(keypad: Keypad, settle: u64, max_gap: u64) -> FrameReader {
+    FrameReader { matrix: keypad.matrix, present: keypad.present(), is_isolated: keypad.is_isolated, settle, max_gap }
+}

@@ -1,0 +1,111 @@
+namespace etch
+
+@derive(Copy)
+priv struct Ends { first: bool = false, second: bool = false }
+
+pub struct Links { pub groups: Groups, priv ends: Vec<Ends> }
+
+pub struct Island { pub net: u64, pub copper: Vec<u64>, pub pads: Vec<u64> = [] }
+
+pub struct Inspection { pub report: Report, pub islands: Vec<Island> }
+
+pub fn Board.links(board: Board, pairs: Vec<Pair>) -> Links {
+    let count = board.copper.len()
+    let links = Links { groups: Groups.new(count), ends: Vec.filled(count, Ends {}) }
+    for pair in pairs {
+        let a = board.copper[pair.a]
+        let b = board.copper[pair.b]
+        if a.net != b.net || !a.shape.touches(b.shape, pair.distance) { continue }
+        links.groups.join(pair.a, pair.b)
+        links.ends[pair.a].record(a, b)
+        links.ends[pair.b].record(b, a)
+    }
+    links
+}
+
+priv fn Ends.record(mut ends: Ends, subject: Copper, other: Copper) {
+    match subject.role {
+        .Track => {
+            let touching = subject.shape.reach(other.shape, 0)
+            if other.shape.distance_to_point(subject.shape.start()) < touching { ends.first = true }
+            if other.shape.distance_to_point(subject.shape.end()) < touching { ends.second = true }
+        },
+        .Via { .. } => {
+            if other.layers is .Front { ends.first = true }
+            if other.layers is .Back { ends.second = true }
+        },
+        _ => (),
+    }
+}
+
+pub fn Board.islands(board: Board, links: Links) -> Vec<Island> {
+    let islands: Vec<Island> = []
+    let homes: Vec<Option<u64>> = Vec.filled(board.copper.len(), .None)
+    for i in 0..board.copper.len() {
+        let root = links.groups.root(i)
+        let home = homes[root] ?? islands.len()
+        if home == islands.len() {
+            islands.push(Island { net: board.copper[i].net, copper: [] })
+            homes[root] = .Some(home)
+        }
+        islands[home].copper.push(i)
+        if board.copper[i].is_pad() { islands[home].pads.push(i) }
+    }
+    islands
+}
+
+priv fn check_nets(board: Board, islands: Vec<Island>, mut report: Report) {
+    if board.nets.is_empty() { report.add(Issue.new(.Empty, "board has no nets")) }
+    let pads: Vec<u64> = Vec.filled(board.nets.len(), 0)
+    let firsts: Vec<Option<u64>> = Vec.filled(board.nets.len(), .None)
+    for island in islands {
+        let net = island.net
+        pads[net] += island.pads.len()
+        if firsts[net] is .Some(first) {
+            let why = "${board.nets[net].name} splits into separate islands"
+            report.add(Issue.new(.Open, why).on(board, first).on(board, island.copper[0]))
+        } else {
+            firsts[net] = .Some(island.copper[0])
+        }
+    }
+    for net in 0..pads.len() {
+        if pads[net] >= 2 { continue }
+        let why = "${board.nets[net].name} has ${pads[net]} named pads, needs at least two"
+        report.add(Issue.new(.Terminals, why))
+    }
+}
+
+priv fn check_contacts(board: Board, links: Links, mut report: Report) {
+    for i in 0..board.copper.len() {
+        let ends = links.ends[i]
+        match board.copper[i].role {
+            .Via { .. } if !ends.first || !ends.second => {
+                report.add(Issue.new(.Via, "via needs a single-layer connection on each face").on(board, i))
+            },
+            .Track => {
+                if !ends.first { report.add(Issue.new(.Stub, "unconnected start of track").on(board, i)) }
+                if !ends.second { report.add(Issue.new(.Stub, "unconnected end of track").on(board, i)) }
+            },
+            _ => (),
+        }
+    }
+}
+
+pub fn Board.inspect(board: Board) -> Inspection fails { Fault } {
+    let pairs = board.pairs_within(0)?
+    let report = physical_report(board, pairs)?
+    let links = board.links(pairs)
+    let islands = board.islands(links)
+    check_nets(board, islands, mut report)
+    check_contacts(board, links, mut report)
+    check_lengths(board, mut report)
+    Inspection { report, islands }
+}
+
+pub fn Board.check(board: Board, wiring: Option<Wiring>) -> Report fails { Fault } {
+    let Inspection { report, .. } = board.inspect()?
+    if wiring is .Some(schedule) { schedule.verify(board, mut report) }
+    report
+}
+
+pub fn Board.accept(board: Board, wiring: Option<Wiring>) fails { Fault, Rejected } { board.check(wiring)?.accept()? }

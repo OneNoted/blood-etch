@@ -1,0 +1,85 @@
+namespace etch
+
+@derive(std.Json)
+priv struct Project { meta: Meta, board: BoardSettings, net_settings: NetSettings }
+
+@derive(std.Json, Copy)
+priv struct Meta { version: u64 }
+
+@derive(std.Json, Copy)
+priv struct BoardSettings { design_settings: DesignSettings }
+
+@derive(std.Json, Copy)
+priv struct DesignSettings { rules: ProjectRules }
+
+@derive(std.Json, Copy)
+priv struct ProjectRules {
+    min_clearance: f64
+    min_copper_edge_clearance: f64
+    min_hole_clearance: f64
+    min_hole_to_hole: f64
+    min_through_hole_diameter: f64
+    min_track_width: f64
+    min_via_annular_width: f64
+    min_via_diameter: f64
+}
+
+@derive(std.Json)
+priv struct NetSettings {
+    meta: Meta
+    classes: Vec<ProjectClass>
+    @std.Json(omit_empty: true) netclass_patterns: Vec<ClassPattern>
+}
+
+@derive(std.Json)
+priv struct ProjectClass { name: str, clearance: f64, track_width: f64, via_diameter: f64, via_drill: f64 }
+
+@derive(std.Json)
+priv struct ClassPattern { pattern: str, netclass: str }
+
+priv const USUAL_TRACK: i64 = 250
+
+pub fn Board.to_kicad_project(board: Board) -> str {
+    let r = board.rules
+    let rules = ProjectRules {
+        min_clearance: millimeters(r.gap), min_copper_edge_clearance: millimeters(r.edge),
+        min_hole_clearance: millimeters(r.gap), min_hole_to_hole: millimeters(r.gap),
+        min_through_hole_diameter: millimeters(r.drill), min_track_width: millimeters(r.track),
+        min_via_annular_width: millimeters(r.ring), min_via_diameter: millimeters(r.drill + 2 * r.ring),
+    }
+    let classes: Vec<ProjectClass> = [project_class(board, board.default_class())]
+    for class in board.classes { classes.push(project_class(board, class)) }
+    let patterns: Vec<ClassPattern> = []
+    for net in board.nets {
+        if net.class is .Some(i) {
+            patterns.push(ClassPattern { pattern: net.name.clone(), netclass: board.classes[i].name.clone() })
+        }
+    }
+    let project = Project {
+        meta: Meta { version: 1 }, board: BoardSettings { design_settings: DesignSettings { rules } },
+        net_settings: NetSettings { meta: Meta { version: 3 }, classes, netclass_patterns: patterns },
+    }
+    let text = std.json.encode(project)
+    "${std.json.format_pretty(text) ?? text}\n"
+}
+
+priv fn project_class(board: Board, class: NetClass) -> ProjectClass {
+    let via = board.via_of(class)
+    ProjectClass {
+        name: class.name.clone(), clearance: millimeters(class.gap),
+        track_width: millimeters(max(USUAL_TRACK, class.track)),
+        via_diameter: millimeters(via.width), via_drill: millimeters(via.drill),
+    }
+}
+
+priv fn millimeters(microns: i64) -> f64 { microns.to_f64() / 1000.0 }
+
+pub fn Board.to_kicad_rules(board: Board) -> str {
+    let out = "(version 1)\n"
+    for class in board.classes {
+        if class.track == board.rules.track { continue }
+        out.push("(rule \"${class.name} track\"\n    (condition \"A.NetClass == '${class.name}'\")\n")
+        out.push("    (constraint track_width (min ${mm(class.track)}mm)))\n")
+    }
+    out
+}

@@ -1,0 +1,65 @@
+namespace etch
+
+pub struct Button { pub key: Key, pub at: Point }
+
+priv const GUIDE: i64 = 12_000
+
+pub fn Keypad.buttons(keypad: Keypad, board: Board) -> Vec<Button> fails { Fault, Rejected } {
+    keypad.verify(board)?
+    let buttons: Vec<Button> = []
+    for key in keypad.keys {
+        let switch = key.switch()
+        let .Some(placement) = board.placement_named(switch) else { fail Fault.wrong("missing switch placement $switch") }
+        if placement.pose.side is .Back { fail Fault.expected("$switch on front face") }
+        buttons.push(Button { key: key.clone(), at: placement.pose.at })
+    }
+    buttons
+}
+
+pub fn Keypad.verify(keypad: Keypad, board: Board) fails { Fault, Rejected } {
+    if keypad.name != board.name { fail Fault.expected("a recipe for ${board.name}") }
+    board.accept(.Some(Wiring.read(keypad.to_wiring())?))?
+}
+
+pub fn check_guides(board: Board, buttons: Vec<Button>) fails { Fault } {
+    let radius = GUIDE / 2
+    for i in 0..buttons.len() {
+        let p = buttons[i].at
+        let label = buttons[i].key.label.clone()
+        if p.x <= radius || p.y <= radius || p.x + radius >= board.width || p.y + radius >= board.height {
+            fail Fault.wrong("guide for $label reaches board edge")
+        }
+        for mount in board.mounts {
+            if 4 * p.squared_distance(mount.at) <= square(GUIDE + mount.head) {
+                fail Fault.wrong("guide for $label reaches hardware ${mount.part}")
+            }
+        }
+        for j in 0..i {
+            if p.squared_distance(buttons[j].at) <= square(GUIDE) {
+                fail Fault.wrong("guides overlap for $label and ${buttons[j].key.label}")
+            }
+        }
+    }
+}
+
+pub fn draw_key_overlay(board: Board, buttons: Vec<Button>) -> str fails { Fault } {
+    check_guides(board, buttons)?
+    let (width, height) = (max(130_000, board.width + 20_000), board.height + 35_000)
+    let out = open_page_svg(width, height, "font-family='monospace' fill='#17252f'")
+    out.push("<title>${board.name} / front key overlay</title>\n<rect width='$width' height='$height' fill='white'/>\n")
+    out.push("<text x='10000' y='8500' font-size='2900' font-weight='bold'>${board.name} / FRONT</text>\n")
+    out.push("<g id='datum' transform='translate(${(width - board.width) / 2} 16000)'>\n")
+    draw_registration(board, .Front, mut out)
+    for button in buttons {
+        let key = button.key
+        out.push("<g id='${key.switch()}' transform='translate(${button.at.x} ${button.at.y})' text-anchor='middle'>\n")
+        out.push("<title>${key.label} / J1.${key.row + 1} / J2.${key.column + 1}</title>\n")
+        out.push("<circle r='5900' stroke='#174955' stroke-width='200' fill='#e8f4f3'/>\n")
+        out.push("<text y='900' font-size='3000' font-weight='bold'>${key.label}</text>\n")
+        out.push("<text y='3650' font-size='1450'>${key.switch()}</text>\n</g>\n")
+    }
+    out.push("</g>\n")
+    draw_scale_bar(height - 8000, mut out)
+    out.push("</svg>\n")
+    out
+}

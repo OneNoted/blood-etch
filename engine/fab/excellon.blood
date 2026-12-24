@@ -1,0 +1,117 @@
+namespace etch
+
+@derive(Copy, Eq)
+priv enum DrillStage { Start, Header { is_metric: bool }, Body, Finished }
+
+priv struct DrillReader {
+    art: Artwork
+    attributes: Attributes = Attributes {}
+    stage: DrillStage = .Start
+    is_absolute: bool = false
+    is_drilling: bool = false
+    tool: Option<u64> = .None
+}
+
+pub fn read_excellon(source: str) -> Artwork fails { Fault } {
+    if source.len() > MAX_SOURCE { fail Fault.too_many(MAX_SOURCE, "bytes in one drill file") }
+    let reader = DrillReader { art: Artwork { format: .Excellon } }
+    let line: u64 = 0
+    try {
+        for text in source.lines() {
+            line += 1
+            if line > MAX_COMMANDS { fail Fault.too_many(MAX_COMMANDS, "drill lines") }
+            let record = text.trim()
+            if record.is_empty() { continue }
+            if record.len() > 4096 { fail Fault.wrong("drill record exceeds 4096 bytes") }
+            let bytes: [u8] = record
+            for c in bytes { if c < ' ' || c > '~' { fail Fault.expected("printable ASCII") } }
+            reader.read(record, line)?
+        }
+        if !(reader.stage is .Finished) { fail Fault.wrong("missing drill M30") }
+        reader.art
+    } catch { fault => fail fault.on(.Drill, line) }
+}
+
+priv fn DrillReader.read(mut reader: DrillReader, record: str, line: u64) fails { Fault } {
+    match reader.stage {
+        .Finished => fail Fault.wrong("unexpected content after M30"),
+        .Start => {
+            if record != "M48" { fail Fault.expected("M48") }
+            reader.stage = .Header(false)
+        },
+        _ if record.starts_with(";") => {
+            if record.starts_with("; #@! ") { read_attribute(mut reader.attributes, mut reader.art, record[6..])? }
+        },
+        .Header(is_metric) => reader.read_header(record, is_metric)?,
+        .Body => reader.read_body(record, line)?,
+    }
+}
+
+priv fn DrillReader.read_header(mut reader: DrillReader, record: str, is_metric: bool) fails { Fault } {
+    match record {
+        "METRIC" if !is_metric => { reader.stage = .Header(true) },
+        "FMAT,2" if !is_metric => (),
+        "%" if is_metric => { reader.stage = .Body },
+        _ if record.starts_with("T") => {
+            if !is_metric { fail Fault.wrong("declare METRIC before the tool list") }
+            let halves = record[1..].clone().split("C")
+            if halves.len() != 2 || !halves[1].contains(".") { fail Fault.expected("a decimal drill diameter") }
+            let number = read_tool_number(halves[0], .Excellon)?
+            let size = read_tool_size(halves[1])?
+            let role = std.mem.take(mut reader.attributes.role)
+            reader.art.declare(Aperture { number, opening: .Circle, width: size, height: size, role })?
+        },
+        _ => fail Fault.expected("metric decimal header, tool declaration or %"),
+    }
+}
+
+priv fn DrillReader.read_body(mut reader: DrillReader, record: str, line: u64) fails { Fault } {
+    match record {
+        "G90" => { reader.is_absolute = true },
+        "G05" => { reader.is_drilling = true },
+        _ if !reader.is_absolute || !reader.is_drilling => fail Fault.expected("G90 and G05"),
+        "M30" => { reader.stage = .Finished },
+        _ if record.starts_with("T") => {
+            reader.tool = .Some(reader.art.tool_numbered(read_tool_number(record[1..], .Excellon)?)?)
+        },
+        _ if record.starts_with("X") && !record.contains("G") => {
+            let at = read_hit(record[1..])?
+            let .Some(tool) = reader.tool else { fail Fault.wrong("operation before tool selection") }
+            reader.art.add(Mark { stroke: .Hit, start: at, stop: at, tool, line })?
+        },
+        _ => fail Fault.wrong("only round drill hits are supported"),
+    }
+}
+
+priv fn read_hit(text: str) -> Nano fails { Fault } {
+    let halves = text.split("Y")
+    if halves.len() != 2 || !halves[0].contains(".") || !halves[1].contains(".") {
+        fail Fault.expected("decimal X and Y coordinates")
+    }
+    Nano { x: read_nanometers(halves[0])?, y: read_nanometers(halves[1])? }
+}
+
+pub fn Artwork.to_excellon(art: Artwork) -> str {
+    let out = "M48\n; #@! TF.FileFunction,${art.purpose ?? ""}\nFMAT,2\nMETRIC\n"
+    for tool in art.tools {
+        if tool.role is .Some(role) { out.push("; #@! TA.AperFunction,$role\n") }
+        out.push("T${tool.number}C${drill_decimal(tool.width)}\n")
+    }
+    out.push("%\nG90\nG05\n")
+    for i in 0..art.tools.len() {
+        out.push("T${art.tools[i].number}\n")
+        for mark in art.marks {
+            if mark.tool == i { out.push("X${drill_decimal(mark.start.x)}Y${drill_decimal(mark.start.y)}\n") }
+        }
+    }
+    out.push("M30\n")
+    out
+}
+
+priv fn drill_decimal(nanometers: i64) -> str {
+    let text = nano_mm(nanometers)
+    let whole = text.find(".") ?? text.len()
+    if whole == text.len() { text.push(".") }
+    while text.len() < whole + 4 { text.push("0") }
+    text
+}

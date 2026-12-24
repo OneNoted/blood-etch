@@ -1,0 +1,59 @@
+namespace etch
+
+pub fn Board.draw_drill_template(board: Board, side: Side) -> str fails { Fault, Rejected } {
+    if board.mounts.is_empty() { fail Fault.wrong("no mounting holes on this board") }
+    board.check_rules()?.accept()?
+    let width = max(140_000, board.width + 28_000)
+    let height = board.height + 60_000 + 5200 * board.mounts.len().to_i64()
+    let out = open_page_svg(width, height, "font-family='monospace' fill='#14191d'")
+    out.push("<title>${board.name} / ${side.word()} mounting template</title>\n")
+    out.push("<rect width='$width' height='$height' fill='white'/>\n")
+    out.push("<text x='10000' y='9700' font-size='2900' font-weight='bold'>${board.name}</text>\n")
+    out.push("<text x='${width - 10_000}' y='9700' text-anchor='end' font-size='2500'>")
+    out.push("${mm(board.width)} x ${mm(board.height)} mm</text>\n")
+    out.push("<g id='datum' transform='translate(${(width - board.width) / 2} 17000)'>\n")
+    out.push("<rect width='${board.width}' height='${board.height}' fill='none' stroke='#14191d' stroke-width='150'/>\n")
+    out.push("<path d='M-3500 0H-700 M0 -3500V-700' stroke='#14191d' stroke-width='220'/>\n")
+    for mount in board.mounts { draw_hole(mount, side.seen(board, mount.at), board.width, mut out) }
+    out.push("</g>\n")
+    draw_hole_table(board, side, board.height + 26_000, mut out)
+    draw_scale_bar(height - 10_000, mut out)
+    out.push("</svg>\n")
+    out
+}
+
+priv fn draw_hole(mount: Mount, p: Point, width: i64, mut out: str) {
+    let arm = mount.drill / 2 + 450
+    out.push("<g id='hole-${mount.part}' transform='translate(${p.x} ${p.y})'>\n")
+    out.push("<title>${mount.part} / drill ${mm(mount.drill)} mm</title>\n<g fill='none' stroke='#14191d' stroke-width='110'>\n")
+    if mount.head != mount.drill {
+        out.push("<circle r='${mount.head}' transform='scale(.5)' stroke-width='190' stroke-dasharray='600 360'/>\n")
+    }
+    out.push("<circle r='${mount.drill}' transform='scale(.5)' stroke-width='220'/>\n")
+    out.push("<path d='M-$arm 0H$arm M0 -${arm}V$arm'/>\n</g>\n")
+    let offset = max(mount.head / 2, arm) + 600
+    let room = max(p.x, width - p.x) + 7000 - offset
+    let size = min(2100, room * 3 / (2 * mount.part.len().to_i64()))
+    let (x, anchor) = if 2 * p.x > width { (-offset, "end") } else { (offset, "start") }
+    out.push("<text x='$x' y='650' text-anchor='$anchor' font-size='$size'>${mount.part}</text>\n</g>\n")
+}
+
+priv fn draw_hole_table(board: Board, side: Side, top: i64, mut out: str) {
+    out.push("<g transform='translate(10000 $top)' font-size='2300'>\n<text y='0' font-weight='bold'>")
+    out.push("${side.word().upper()}  /  Origin at upper left, X right, Y down (mm)</text>\n")
+    draw_row(["Reference", "X", "Y", "Drill", "Hardware"], 6500, mut out)
+    out.push("<path stroke='#14202c' stroke-width='160' d='M0 8000H120000'/>\n")
+    let y: i64 = 12_500
+    for mount in board.mounts {
+        let p = side.seen(board, mount.at)
+        draw_row([mount.part.clone(), mm(p.x), mm(p.y), mm(mount.drill), mm(mount.head)], y, mut out)
+        y += 5200
+    }
+    out.push("</g>\n")
+}
+
+priv fn draw_row(cells: [str; 5], y: i64, mut out: str) {
+    out.push("<g transform='translate(0 $y)'>\n<text x='0'>${cells[0]}</text>\n<g text-anchor='end'>")
+    out.push("<text x='77000'>${cells[1]}</text><text x='90000'>${cells[2]}</text>")
+    out.push("<text x='103000'>${cells[3]}</text><text x='120000'>${cells[4]}</text></g>\n</g>\n")
+}

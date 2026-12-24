@@ -1,0 +1,85 @@
+namespace etch
+
+priv const LISTED_MARKS: u64 = 8
+
+pub struct Difference {
+    pub fields: Vec<str> = []
+    pub matched: u64 = 0
+    pub missing: u64 = 0
+    pub extra: u64 = 0
+    pub details: Vec<str> = []
+}
+
+pub fn Artwork.compare(expected: Artwork, actual: Artwork) -> Difference {
+    let diff = Difference {}
+    diff.compare_field("format", expected.format.name(), actual.format.name())
+    diff.compare_field("function", expected.purpose ?? "", actual.purpose ?? "")
+    diff.compare_field("polarity", polarity_name(expected.polarity), polarity_name(actual.polarity))
+    let missing = unmatched(expected, actual)
+    let extra = unmatched(actual, expected)
+    diff.matched = expected.marks.len() - missing.len()
+    diff.missing = missing.len()
+    diff.extra = extra.len()
+    for i in missing[..std.num.min(missing.len(), LISTED_MARKS)] {
+        diff.details.push("missing layout ${expected.describe(expected.marks[i])}")
+    }
+    for i in extra[..std.num.min(extra.len(), LISTED_MARKS)] {
+        diff.details.push("extra file ${actual.describe(actual.marks[i])}")
+    }
+    diff
+}
+
+priv fn polarity_name(polarity: Option<Polarity>) -> str { if polarity is .Some(p) { p.name() } else { "" } }
+
+priv fn Difference.compare_field(mut diff: Difference, field: str, expected: str, actual: str) {
+    if expected != actual { diff.fields.push("$field expected '$expected', found '$actual'") }
+}
+
+pub fn unmatched(art: Artwork, other: Artwork) -> Vec<u64> {
+    let counts: Map<str, u64> = Map.new()
+    for mark in other.marks {
+        let key = other.identity(mark)
+        let seen = counts.lookup(key) ?? 0
+        counts.insert(key, seen + 1)
+    }
+    let alone: Vec<u64> = []
+    for i in 0..art.marks.len() {
+        let key = art.identity(art.marks[i])
+        let left = counts.lookup(key) ?? 0
+        if left == 0 { alone.push(i) } else { counts.insert(key, left - 1) }
+    }
+    alone
+}
+
+priv fn Artwork.identity(art: Artwork, mark: Mark) -> str {
+    let (a, b) = (mark.start, mark.stop)
+    let (low, high) = if (a.x, a.y) > (b.x, b.y) { (b, a) } else { (a, b) }
+    let tool = art.tools[mark.tool]
+    let place = "${mark.stroke.name()} ${low.x} ${low.y} ${high.x} ${high.y}"
+    let owner = "${mark.net ?? ""}\t${mark.part ?? ""}\t${mark.pin ?? ""}"
+    "$place\t$owner\t${tool.opening.name()} ${tool.width} ${tool.height} ${tool.role ?? ""}"
+}
+
+pub fn Artwork.describe(art: Artwork, mark: Mark) -> str {
+    let tool = art.tools[mark.tool]
+    let out = "line ${mark.line} ${mark.stroke.name()} at ${nano_mm(mark.start.x)},${nano_mm(mark.start.y)}"
+    if mark.stroke is .Draw { out.push(" to ${nano_mm(mark.stop.x)},${nano_mm(mark.stop.y)}") }
+    out.push(" ${tool.opening.name()} ${nano_mm(tool.width)}x${nano_mm(tool.height)}")
+    if tool.role is .Some(role) { out.push(" $role") }
+    if mark.net is .Some(net) { out.push(" net $net") }
+    if mark.part is .Some(part) { out.push(" ref $part") }
+    if mark.pin is .Some(pin) { out.push(".$pin") }
+    out
+}
+
+pub fn Difference.count(diff: Difference) -> u64 { diff.fields.len() + diff.missing + diff.extra }
+
+pub fn Difference.text(diff: Difference, layer: Layer) -> str {
+    let counts = "${diff.matched} matched, ${diff.missing} missing, ${diff.extra} extra"
+    let out = "${layer.name()}   $counts, ${diff.fields.len()} metadata differences"
+    for detail in diff.fields { out.push("\n  $detail") }
+    for detail in diff.details { out.push("\n  $detail") }
+    let hidden = diff.count() - diff.fields.len() - diff.details.len()
+    if hidden > 0 { out.push("\n  $hidden more differences omitted") }
+    out
+}

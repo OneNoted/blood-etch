@@ -1,0 +1,106 @@
+namespace etch
+
+pub struct FieldChange { pub name: str, pub before: Option<str>, pub after: Option<str> }
+
+@derive(Copy)
+pub struct LayerChange { pub layer: Layer, pub kept: u64, pub removed: u64, pub added: u64 }
+
+pub struct Revisions { pub fields: Vec<FieldChange>, pub layers: Vec<LayerChange> }
+
+pub fn compare_boards(base: Board, revision: Board) -> Revisions fails { Fault } {
+    let layers: Vec<LayerChange> = []
+    for layer in Layer.values() {
+        let diff = base.artwork(layer)?.compare(revision.artwork(layer)?)
+        if diff.count() == 0 { continue }
+        layers.push(LayerChange { layer, kept: diff.matched, removed: diff.missing, added: diff.extra })
+    }
+    Revisions { fields: changed_fields(describe_board(base), describe_board(revision)), layers }
+}
+
+pub fn Revisions.is_empty(r: Revisions) -> bool { r.fields.is_empty() && r.layers.is_empty() }
+
+pub fn Board.accept_as(board: Board, role: str, wiring: Option<Wiring>) fails { Fault, Rejected } {
+    try { board.accept(wiring)? } catch {
+        Fault { problem, place } => fail Fault.wrong("$role: ${Fault { problem, place }.text()}"),
+        Rejected { report, .. } => fail Rejected { notes: ["$role failed checks"], report },
+    }
+}
+
+priv fn changed_fields(before: Vec<(str, str)>, after: Vec<(str, str)>) -> Vec<FieldChange> {
+    let changes: Vec<FieldChange> = []
+    for (name, old) in before {
+        let new = value_of(after, name)
+        if new is .Some(same) && same == old { continue }
+        changes.push(FieldChange { name: name.clone(), before: .Some(old.clone()), after: new })
+    }
+    for (name, new) in after {
+        if value_of(before, name) is .None {
+            changes.push(FieldChange { name: name.clone(), before: .None, after: .Some(new.clone()) })
+        }
+    }
+    changes
+}
+
+priv fn value_of(fields: Vec<(str, str)>, name: str) -> Option<str> {
+    for (known, value) in fields { if known == name { return .Some(value.clone()) } }
+    .None
+}
+
+priv fn describe_board(board: Board) -> Vec<(str, str)> {
+    let r = board.rules
+    let fields: Vec<(str, str)> = [
+        ("board", "${board.name} ${mm(board.width)} x ${mm(board.height)}"),
+        ("rules", "gap ${mm(r.gap)} edge ${mm(r.edge)} track ${mm(r.track)} drill ${mm(r.drill)} ring ${mm(r.ring)}"),
+    ]
+    for i in 0..board.nets.len() {
+        let class = board.class_of(i)
+        let via = board.via_of(class)
+        let via_text = "via ${mm(via.width)}/${mm(via.drill)} cost ${mm(via.cost)}"
+        fields.push(("net ${board.nets[i].name}", "${class.name} gap ${mm(class.gap)} track ${mm(class.track)} $via_text"))
+    }
+    for limit in board.limits { fields.push((limit_name(board, limit), mm(limit.maximum))) }
+    for m in board.mounts { fields.push(("mount ${m.part}", "${m.at.text()} drill ${mm(m.drill)} head ${mm(m.head)}")) }
+    for part in board.placements { fields.push(("part ${part.part}", describe_placement(board, part))) }
+    for part in board.components() {
+        if board.placement_named(part.name) is .None {
+            fields.push(("part ${part.name}", "inline origin ${part.pose.at.text()}"))
+        }
+    }
+    for c in board.copper {
+        if c.is_pad() { fields.push(("pin ${c.pin_text()}", describe_pad(board, c))) }
+    }
+    fields
+}
+
+priv fn limit_name(board: Board, limit: LengthLimit) -> str {
+    match limit.of {
+        .Net(net) => "length ${board.nets[net].name}",
+        .Difference { a, b } => {
+            let first = board.nets[a].name
+            let second = board.nets[b].name
+            if first < second { "skew $first $second" } else { "skew $second $first" }
+        },
+    }
+}
+
+priv fn describe_placement(board: Board, part: Placement) -> str {
+    let pose = part.pose
+    let out = "${part.footprint} ${part.value} ${pose.side.letter()} ${pose.at.text()} ${pose.turn.degrees()}deg"
+    if board.placed_body(part) is .Some(body) {
+        let b = body.bounds()
+        out.push(" body ${half_mm(b.left)},${half_mm(b.top)}..${half_mm(b.right)},${half_mm(b.bottom)}")
+        out.push(" margin ${mm(body.margin)}")
+    }
+    out
+}
+
+priv fn describe_pad(board: Board, pad: Copper) -> str {
+    let out = "${board.nets[pad.net].name} ${pad.layers.letters()} ${pad.at().text()}"
+    out.push(" ${pad.form()} ${mm(pad.shape.width())}x${mm(pad.shape.height())}")
+    match pad.role {
+        .Hole { drill, .. } => out.push(" drill ${mm(drill)}"),
+        .Land { paste: .Inset(margin), .. } => out.push(" inset ${mm(margin)}"),
+        _ => out.push(" no paste"),
+    }
+    out
+}

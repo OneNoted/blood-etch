@@ -1,0 +1,45 @@
+namespace etch
+
+pub enum Role {
+    Track
+    Via { drill: i64 }
+    Hole { pin: Pin, drill: i64 }
+    Land { pin: Pin, paste: Paste }
+}
+
+@derive(Copy, Eq)
+pub enum Paste { Off, Inset { margin: i64 } }
+
+pub struct Copper {
+    pub net: u64
+    pub layers: Layers
+    pub shape: Shape
+    pub role: Role
+    pub line: u64
+}
+
+pub fn Copper.at(c: Copper) -> Point { c.shape.start() }
+
+pub fn Copper.is_track(c: Copper) -> bool { c.role is .Track }
+
+pub fn Copper.is_via(c: Copper) -> bool { c.role is .Via { .. } }
+
+pub fn Copper.is_pad(c: Copper) -> bool { c.role is .Hole { .. } | .Land { .. } }
+
+pub fn Copper.kind(c: Copper) -> str {
+    match c.role { .Track => "track", .Via { .. } => "via", _ => "pad" }
+}
+
+pub fn Copper.pin(c: Copper) -> Option<view Pin> {
+    match c.role { .Hole { pin, .. } => .Some(pin), .Land { pin, .. } => .Some(pin), _ => .None }
+}
+
+pub fn Copper.pin_text(c: Copper) -> str { if c.pin() is .Some(pin) { pin.text() } else { "" } }
+
+pub fn Copper.drill(c: Copper) -> Option<i64> {
+    match c.role { .Via { drill } => .Some(drill), .Hole { drill, .. } => .Some(drill), _ => .None }
+}
+
+pub fn Copper.form(c: Copper) -> str {
+    match c.shape { .Land { form: .Rect, .. } => "rect", .Land { form: .Oval, .. } => "oval", _ => "circle" }
+}

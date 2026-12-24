@@ -1,0 +1,355 @@
+namespace etch
+
+priv fn route_text(source: str, from: str, to: str, layers: Layers) -> str {
+    try {
+        let revision = route_one_pair(source, PairRequest { from: "$from", to: "$to", layers, width: 300, pitch: 500 })?
+        std.text.join(revision.added, "\n")
+    } catch {
+        Fault { problem, .. } => problem.text(),
+        Rejected { report, .. } => report.text(),
+    }
+}
+
+test "the grid holds both ends and steps along axes and diagonals" {
+    let board = Board.new("A", 14_000, 9000)
+    let (a, b) = (pt(12_540, 2601), pt(1800, 6350))
+    let grid = Grid.new(board, a, b, 201, 1000)?
+    assert grid.point(grid.index_of(a)?) == a && grid.point(grid.index_of(b)?) == b
+    for i in 0..grid.len() {
+        let from = grid.point(i)
+        let steps = grid.neighbors(i)
+        assert steps.len() >= 2 && steps.len() <= 8
+        for j in steps {
+            let to = grid.point(j)
+            Line { a: from, b: to }.check()?
+            assert from.route_cost(b) <= from.route_cost(to) + to.route_cost(b)
+        }
+    }
+}
+
+test "grid lines are unique and end at the board margin" {
+    let board = Board.new("A", 6000, 6000)
+    let grid = Grid.new(board, pt(1000, 1000), pt(3000, 3000), 1000, 1000)?
+    assert grid.len() == 25 && grid.neighbors(0).len() == 3 && grid.neighbors(grid.index_of(pt(3000, 3000))?).len() == 8
+    let large = Board.new("A", 500_000, 500_000)
+    assert (try Grid.new(large, pt(1000, 1000), pt(3000, 3000), 201, 1)).is_err()
+    assert (try Grid.new(large, pt(1000, 1000), pt(3000, 3000), 201, 1000)).is_err()
+    assert (try Grid.new(large, pt(600, 1000), pt(3000, 3000), 201, 5000)).is_err()
+}
+
+priv fn is_clear(board: Board, copper: Copper) -> bool {
+    board.copper.all { other =>
+        other.net == copper.net || !copper.layers.meet(other.layers) ||
+            copper.shape.distance(other.shape) >= copper.shape.reach(other.shape, board.gap_between(copper.net, other.net))
+    }
+}
+
+test "the obstacle index agrees with a look at all copper" {
+    let board = Board.read("${CHIP}track N F 0.4 3 2 11 10\nvia M 4 5 1 0.4\ntrack M B 0.301 1 1 13 1")?
+    let grid = Grid.new(board, pt(2250, 3250), pt(14_000, 10_400), 301, 1500)?
+    let obstacles = Obstacles.new(board, grid, 301, 0)?
+    let effort = Effort {}
+    let (checks, blocked): (u64, u64) = (0, 0)
+    for i in 0..grid.len() {
+        for j in grid.neighbors(i) {
+            for side in Side.values() {
+                let copper = Trace { net: 0, side, width: 301, line: 1 }.copper(Line { a: grid.point(i), b: grid.point(j) })
+                let is_free = obstacles.admit(board, grid, i, copper, mut effort)?
+                assert is_free == is_clear(board, copper)
+                checks += 1
+                if !is_free { blocked += 1 }
+            }
+        }
+    }
+    assert checks > 1000 && blocked > 50 && effort.probes < checks * board.copper.len()
+}
+
+test "an empty board gives the shortest compact path" {
+    let board = Board.new("A", 20_000, 10_000)
+    let _ = board.import_net("N")?
+    let (a, b) = (pt(2000, 2000), pt(18_000, 7000))
+    let ends = [Node { at: a, net: 0, layers: .Front }, Node { at: b, net: 0, layers: .Front }]
+    let route = board.find_route(ends[0], ends[1], Errand { net: 0, layers: .Front, width: 300, pitch: 500 })?
+    assert route.cost == 18_070_000 && route.copper.len() == 2 && route.effort.expansions == 32
+}
+
+test "a wall forces a detour, and only on its own face" {
+    let wall = "${BUS}net M\ntrack M F 0.4 10 2 10 8"
+    let source = append_statements(wall, [route_text(wall, "A.1", "B.1", .Front)])
+    let board = Board.read(source)?
+    assert board.copper.len() >= 6 && board.check_rules()?.is_clean()
+    let closed = "${BUS}net M\ntrack M F 0.4 10 0.7 10 9.3"
+    assert route_text(closed, "A.1", "B.1", .Front).contains("no path on F at 0.5 mm pitch")
+    assert route_text(closed, "A.1", "B.1", .Back) == "track N B 0.3 2 5 18 5"
+    assert route_text(closed, "A.1", "B.1", .Both) == "track N B 0.3 2 5 18 5"
+    assert route_text("$closed\ntrack M B 0.4 10 0.7 10 9.3", "A.1", "B.1", .Both).contains("no path on F+B")
+}
+
+test "a route is added to the source and nothing else changes" {
+    let source = "board Test 20 10\nnet N\npad A.1 N 2 5 1 0.4\npad B.1 N 18 5 1 0.4"
+    let revision = route_one_pair(source, PairRequest { from: "A.1", to: "B.1", layers: .Front, width: 300, pitch: 500 })?
+    assert revision.added == ["track N F 0.3 2 5 18 5"] && revision.source == "$source\n${revision.added[0]}\n"
+    assert Board.read(revision.source)?.check(.None)?.is_clean()
+}
+
+test "a request that makes no sense is refused" {
+    assert route_text("${BUS}route F 0.3 A.1 B.1", "A.1", "B.1", .Front).contains("already connected")
+    assert route_text(BUS, "A.1", "C.1", .Front).contains("unknown pin")
+    assert route_text("${BUS}net M\npad C.1 M 4 2 1 0.4", "A.1", "C.1", .Front).contains("share a net")
+    assert route_text("${BUS}net M\npad C.1 M 2 5 1 0.4", "A.1", "B.1", .Front).contains("[short]")
+}
+
+priv const RAILS: str = """
+board Test 20 12
+net N
+net M
+class Rail 0.6 0.7 N
+pad A.1 N 2 3 1.6 0.8
+pad A.2 M 2 9 1.6 0.8
+pad B.1 N 18 9 1.6 0.8
+pad B.2 M 18 3 1.6 0.8
+
+"""
+
+test "classes widen tracks and keep their distance" {
+    let thin = autoroute(RAILS, 300, 1000, .Some(.Nets))?.source
+    let wide = autoroute(RAILS, 800, 1000, .Some(.Nets))?.source
+    assert thin.contains("track N F 0.7") && thin.contains("track M B 0.3")
+    assert wide.contains("track N F 0.8") && wide.contains("track M B 0.8")
+    let refusal = route_text(RAILS, "A.1", "B.1", .Front)
+    assert refusal.contains("Rail") && refusal.contains("0.7")
+    let source = "board Test 20 12\nnet A\nnet B\nclass Rail 1.4 0.5 B\npad A.1 A 2 4 1 0.4\npad B.1 A 18 4 1 0.4\npad C.1 B 9.5 6 1 0.4"
+    let detour = route_text(source, "A.1", "B.1", .Front)
+    assert !detour.contains("2 4 18 4") && Board.read(append_statements(source, [detour]))?.check_rules()?.is_clean()
+}
+
+test "hardware is an obstacle on both faces" {
+    for layers in [Layers.Front, Layers.Back, Layers.Both] {
+        let source = "${BUS}mount H1 10 5 2.2 4.5"
+        let board = Board.read(append_statements(source, [route_text(source, "A.1", "B.1", layers)]))?
+        assert board.copper.len() > 3 && board.check(.None)?.is_clean()
+    }
+}
+
+priv const PORT: str = "board Test 20 10\nnet N\nfootprint Port\nland 1 0 0 1 1 rect off\nend\n"
+
+test "lands on opposite faces get one via away from the pads" {
+    let source = "${PORT}router 1 0.6 6\nplace J1 Port Test F 2 5 0 N\nplace J2 Port Test B 18 5 0 N"
+    let board = Board.read(source)?
+    let route = board.route_pair(board.sound_links()?, PairRequest { from: "J1.1", to: "J2.1", width: 300, pitch: 500 })?
+    assert route.cost == 22_000_000 && route.copper.len() == 3 && route.copper[1].is_via()
+    assert route.copper[1].shape.width() == 1000 && route.copper[2].layers is .Back
+    let stacked = "${PORT}place J1 Port Test F 5 5 0 N\nplace J2 Port Test B 5 5 0 N"
+    let result = Board.read(append_statements(stacked, [route_text(stacked, "J1.1", "J2.1", .Both)]))?
+    assert result.copper.len() == 5 && result.copper[3].is_via() && result.copper[3].at() != pt(5000, 5000)
+    assert result.check(.None)?.is_clean()
+}
+
+test "a via keeps its distance from the edge, where a track still fits" {
+    let source = "${PORT}router 1.2 0.6 6\nplace J1 Port Test F 2 1 0 N\nplace J2 Port Test B 18 1 0 N"
+    let board = Board.read(append_statements(source, [route_text(source, "J1.1", "J2.1", .Both)]))?
+    let vias = [c.at().y for c in board.copper if c.is_via()]
+    assert vias.len() == 1 && vias[0] >= 1100 && board.check(.None)?.is_clean()
+}
+
+test "a class chooses its own via" {
+    let head = "${PORT}class Bus 0.25 0.3 N\nrouter Bus 1.1 0.5 10.1\nrouter 1 0.6 6\n"
+    let board = Board.read("${head}place J1 Port Test F 2 5 0 N\nplace J2 Port Test B 18 5 0 N")?
+    let route = board.route_pair(board.sound_links()?, PairRequest { from: "J1.1", to: "J2.1", width: 300, pitch: 500 })?
+    assert route.cost == 26_100_000 && route.copper[1].shape.width() == 1100 && route.copper[1].drill() == .Some(500)
+}
+
+test "the cost of a via decides between crossing a wall and going around it" {
+    for (cost, crosses) in [("0.5", true), ("8", false)] {
+        let source = "${PORT}router 0.8 0.4 $cost\nplace J1 Port Test F 2 5 0 N\nplace J2 Port Test F 18 5 0 N\nnet M\ntrack M F 0.4 10 1.5 10 8.5"
+        assert route_text(source, "J1.1", "J2.1", .Both).contains("via N") == crosses
+    }
+}
+
+priv fn draw_layout(mut t: std.Tape) -> str {
+    let source = "board Maze 12 12\nnet N\nnet M\nrouter 0.8 0.4 ${t.int_span(1, 6)}\nfootprint P\nland 1 0 0 1 1 rect\nend\n"
+    source.push("place A P X F 2 2 0 N\nplace B P X ${if t.bool() { "F" } else { "B" }} 10 10 0 N\n")
+    for _ in 0..t.pick(9) {
+        let (x, y) = (t.int_span(3, 9), t.int_span(3, 9))
+        let (dx, dy): (i64, i64) = if t.bool() { (t.int_span(1, 6), 0) } else { (0, t.int_span(1, 6)) }
+        let side = if t.bool() { "F" } else { "B" }
+        source.push("track M $side 0.4 $x $y ${min(11, x + dx)} ${min(11, y + dy)}\n")
+    }
+    source
+}
+
+priv fn cheapest_by_relaxation(board: Board, start: Node, goal: Node, errand: Errand) -> Option<i64> fails { Fault } {
+    let via = board.via_of(board.default_class())
+    let grid = Grid.new(board, start.at, goal.at, errand.width, errand.pitch)?
+    let far: i64 = 9_000_000_000_000
+    let costs: [Vec<i64>; 2] = [Vec.filled(grid.len(), far), Vec.filled(grid.len(), far)]
+    let (first, last) = (if start.layers is .Front { 0u64 } else { 1 }, if goal.layers is .Front { 0u64 } else { 1 })
+    costs[first][grid.index_of(start.at)?] = 0
+    let changed = true
+    while changed {
+        changed = false
+        for side in 0..2 {
+            for vertex in 0..grid.len() {
+                let so_far = costs[side][vertex]
+                if so_far == far { continue }
+                let at = grid.point(vertex)
+                for next in grid.neighbors(vertex) {
+                    let to = grid.point(next)
+                    let trace = Trace { net: errand.net, side: Side.values()[side], width: errand.width, line: 0 }
+                    let cost = so_far + at.route_cost(to)
+                    if cost >= costs[side][next] || !is_clear(board, trace.copper(Line { a: at, b: to })) { continue }
+                    costs[side][next] = cost
+                    changed = true
+                }
+                let cost = so_far + 1000 * via.cost
+                if cost < costs[1 - side][vertex] && admits_via(board, via.copper(errand.net, at)) {
+                    costs[1 - side][vertex] = cost
+                    changed = true
+                }
+            }
+        }
+    }
+    let best = costs[last][grid.index_of(goal.at)?]
+    if best == far { .None } else { .Some(best) }
+}
+
+priv fn admits_via(board: Board, via: Copper) -> bool {
+    let keeps_margin = via.shape.bounds().margin_within(board.sheet()) >= 2 * board.rules.edge
+    keeps_margin && board.copper.all { other =>
+        (other.is_track() && other.net == via.net) || via.shape.distance(other.shape) >= via.shape.reach(other.shape, board.rules.gap)
+    }
+}
+
+test "A star finds paths as cheap as exhaustive relaxation" {
+    let (solved, vias): (u64, u64) = (0, 0)
+    verify.property(seed: 19, trials: 40) { mut t =>
+        let board = Board.read(draw_layout(mut t)) ?? Board.new("Failed", 1, 1)
+        if board.name == "Failed" { return true }
+        let (start, goal) = (board.anchor("A.1")?, board.anchor("B.1")?)
+        let errand = Errand { net: 0, layers: .Both, width: 300, pitch: 1000 }
+        let expected = cheapest_by_relaxation(board, start, goal, errand)?
+        try {
+            let route = board.find_route(start, goal, errand)?
+            solved += 1
+            vias += route.copper.count { c => c.is_via() }
+            expected == .Some(route.cost)
+        } catch { Fault { .. } => expected is .None }
+    }
+    assert solved > 20 && vias > 5
+}
+
+test "airwires reuse the best link of every island" {
+    let wires = Board.read(FOUR_PADS)?.airwires()?
+    assert wires.len() == 3 && wires[0].to == 2 && wires[1].from == 2 && wires[1].to == 3 && mm(wires[1].length()) == "17.205"
+    let routed = Board.read("${FOUR_PADS}route F 0.3 J1.A diag J1.B\ntrack N F 0.3 2 12 3 12")?.airwires()?
+    assert routed.len() == 2 && Board.read(HOP)?.airwires()?.is_empty()
+}
+
+test "an airwire prefers pads that share a face" {
+    let land = "board Test 20 20\nnet N\nfootprint L\nland 1 0 0 1 1 rect\nend\nplace J1 L Test F 4 4 0 N\n"
+    let stacked = Board.read("${land}place J2 L Test B 4 4 0 N")?.airwires()?
+    assert stacked[0].layers is .None && stacked[0].hint() == "change" && stacked[0].length() == 0
+    let wires = Board.read("${land}place J2 L Test B 4 6 0 N\nplace J3 L Test F 6 4 0 N")?.airwires()?
+    assert wires[0].to == 2 && wires[0].hint() == "F" && wires[1].hint() == "change"
+}
+
+priv fn tree_length_by_kruskal(points: Vec<Point>) -> i64 {
+    let edges: Vec<(i64, u64, u64)> = []
+    for i in 0..points.len() { for j in 0..i { edges.push((points[i].squared_distance(points[j]), i, j)) } }
+    edges.sort()
+    let groups = Groups.new(points.len())
+    let total: i64 = 0
+    for (length, i, j) in edges {
+        if groups.are_joined(i, j) { continue }
+        groups.join(i, j)
+        total += length
+    }
+    total
+}
+
+test "airwires form a shortest spanning tree" {
+    verify.property(seed: 4, trials: 60) { mut t =>
+        let points = t.vec(12) { mut t => pt(5000 * t.int_span(1, 19), 5000 * t.int_span(1, 19)) }
+        let source = "board A 100 100\nnet N\n"
+        let used: Vec<Point> = []
+        for p in points {
+            if used.contains(p) { continue }
+            used.push(p)
+            source.push("pad J.${used.len()} N ${mm(p.x)} ${mm(p.y)} 1 0.4\n")
+        }
+        let total = Board.read(source)?.airwires()?.fold(0) { sum, wire => sum + wire.squared_length }
+        total == tree_length_by_kruskal(used)
+    }
+}
+
+priv const CROSSOVER: str = """
+board Test 20 12
+net N
+net M
+pad A.1 N 2 3 1.6 0.8
+pad A.2 M 2 9 1.6 0.8
+pad B.1 N 18 9 1.6 0.8
+pad B.2 M 18 3 1.6 0.8
+
+"""
+
+test "autoroute crosses two signals on two faces" {
+    let plan = autoroute(CROSSOVER, 300, 1000, .Some(.Nets))?
+    assert plan.paths == 2 && plan.vias == 0 && plan.segments == 4 && plan.skipped == 0
+    assert Board.read(plan.source)?.check(.None)?.is_clean()
+    let partial = "${CROSSOVER}route F 0.3 A.1 diag B.1"
+    let rest = autoroute(partial, 300, 1000, .Some(.Reverse))?
+    assert rest.paths == 1 && rest.source.starts_with(partial) && rest.source.contains("track M B")
+}
+
+test "the best order wins by cost, then vias, then segments" {
+    let best = autoroute(CROSSOVER, 300, 1000, .None)?
+    assert best.attempts == 2 && best.passed == 2 && best.order is .Nets
+    assert best.source == autoroute(CROSSOVER, 300, 1000, .Some(.Nets))?.source
+    let single = autoroute(BUS, 250, 500, .None)?
+    assert single.attempts == 1 && single.cost == 16_000_000
+    let plan = costing(100, 2, 4)
+    assert costing(99, 3, 4).is_cheaper(plan) && costing(100, 1, 10).is_cheaper(plan) && costing(100, 2, 3).is_cheaper(plan)
+    assert !plan.is_cheaper(plan)
+}
+
+priv fn costing(cost: i64, vias: u64, segments: u64) -> Autoroute {
+    Autoroute { source: "", order: .Nets, cost, vias, segments }
+}
+
+priv fn rejection(source: str, order: Option<Order>) -> str {
+    try { autoroute(source, 300, 1000, order)?.source } catch {
+        Fault { problem, .. } => problem.text(),
+        Rejected { notes, report } => Rejected { notes, report }.text(),
+    }
+}
+
+test "a routed board must still pass every check" {
+    assert rejection("${CROSSOVER}length N 5", .Some(.Short)).contains("[length]")
+    let text = rejection("${CROSSOVER}length N 2", .None)
+    assert text.contains("nets failed") && text.contains("reverse failed") && text.contains("[length]")
+    assert rejection("${BUS}route B 0.25 A.1 B.1", .Some(.Nets)).contains("no unconnected")
+}
+
+test "orders are stable for wires of one length" {
+    let wire = Airwire { from: 0, to: 0, squared_length: 25, layers: .None }
+    let wires: Vec<Airwire> = [Airwire { from: 1, ..wire }, Airwire { from: 2, squared_length: 36, ..wire }, Airwire { from: 3, ..wire }]
+    let starts: Vec<str> = []
+    for order in [Order.Short, Order.Long, Order.Reverse, Order.Nets] {
+        starts.push(std.text.join([std.text.show(w.from) for w in order.arrange(wires.clone())], ""))
+    }
+    assert starts == ["132", "213", "321", "123"]
+}
+
+priv const PATCH: str = "board Patch 25 15\r\nnet A\r\nnet B\r\nclass Supply 0.3 0.4 A\r\n\r\npad A.1 A 2 3 2 1\r\npad B.1 A 23 3 2 1\r\npad A.2 B 2 9 2 1\r\npad B.2 B 23 9 2 1\r\n"
+
+test "ripping a net keeps every other byte of the source" {
+    let source = "${PATCH}node a A F 8 3\nnode b B F 6 9\r\nstitch v A 14 3 0.8 0.4\nroute F 0.4 A.1 @a @v\n  route  F 0.3 @b B.2\r\nroute B 0.4 @v B.1\ntrack B F 0.3 2 9 6 9\r\nvia A 19 3 0.8 0.4\ntrack A F 0.4 19 3 23 3\nskew A B 10"
+    let one = rip_nets(source, ["A"])?
+    assert one.source == "${PATCH}node b B F 6 9\r\n  route  F 0.3 @b B.2\r\ntrack B F 0.3 2 9 6 9\r\nskew A B 10" && one.removed == 6
+    let both = rip_nets(source, ["B", "A"])?
+    assert both.source == "${PATCH}skew A B 10" && both.removed == 9
+    assert rip_nets("${PATCH}track B B 0.3 2 9 23 9\n", ["B"])?.source == PATCH
+    for names in ["A B C", "A a", "B B"] { assert (try rip_nets(source, names.split(" "))).is_err() }
+    assert (try rip_nets(PATCH, ["A"])).is_err()
+}

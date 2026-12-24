@@ -1,0 +1,14 @@
+namespace etch
+
+@derive(Copy, Eq)
+pub struct Pose { pub at: Point, pub side: Side = .Front, pub turn: Turn = .None }
+
+pub fn Pose.place(pose: Pose, offset: Point) -> Point {
+    let local = if pose.side is .Back { offset.flipped() } else { offset }
+    pose.at.plus(local.turned(pose.turn))
+}
+
+pub fn Pose.locate(pose: Pose, world: Point) -> Point {
+    let local = world.minus(pose.at).turned(pose.turn.inverse())
+    if pose.side is .Back { local.flipped() } else { local }
+}

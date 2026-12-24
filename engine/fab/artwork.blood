@@ -1,0 +1,87 @@
+namespace etch
+
+priv const MAX_TOOLS: u64 = 512
+priv const MAX_MARKS: u64 = 8192
+
+@derive(Copy, Eq)
+pub struct Nano { pub x: i64 = 0, pub y: i64 = 0 }
+
+@derive(Copy, Eq, std.Enum)
+pub enum Opening { @std.Name(text: "C") Circle, @std.Name(text: "R") Rect, @std.Name(text: "O") Obround }
+
+@derive(Copy, Eq, std.Name)
+pub enum Stroke { Flash, Draw, Hit }
+
+@derive(Copy, Eq, std.Enum)
+pub enum Polarity { @std.Name(text: "Positive") Positive, @std.Name(text: "Negative") Negative }
+
+pub struct Aperture {
+    pub number: u64
+    pub opening: Opening
+    pub width: i64
+    pub height: i64
+    pub role: Option<str> = .None
+}
+
+pub struct Mark {
+    pub stroke: Stroke
+    pub start: Nano
+    pub stop: Nano
+    pub tool: u64
+    pub line: u64
+    pub net: Option<str> = .None
+    pub part: Option<str> = .None
+    pub pin: Option<str> = .None
+}
+
+pub struct Artwork {
+    pub format: FileFormat
+    pub purpose: Option<str> = .None
+    pub polarity: Option<Polarity> = .None
+    pub tools: Vec<Aperture> = []
+    pub marks: Vec<Mark> = []
+}
+
+pub fn Point.plotted(p: Point) -> Nano { Nano { x: 1000 * p.x, y: -1000 * p.y } }
+
+pub fn FileFormat.tool_letter(format: FileFormat) -> str { if format is .Gerber { "D" } else { "T" } }
+
+pub fn FileFormat.name(format: FileFormat) -> str { if format is .Gerber { "Gerber" } else { "Excellon" } }
+
+pub fn Artwork.tool_code(art: Artwork, tool: u64) -> str { "${art.format.tool_letter()}${art.tools[tool].number}" }
+
+pub fn Aperture.is_like(a: Aperture, b: Aperture) -> bool {
+    a.opening == b.opening && a.width == b.width && a.height == b.height && a.role == b.role
+}
+
+pub fn Artwork.declare(mut art: Artwork, move tool: Aperture) fails { Fault } {
+    if art.tools.len() >= MAX_TOOLS { fail Fault.too_many(MAX_TOOLS, "tools") }
+    if art.tools.any({ known => known.number == tool.number }) {
+        fail Fault.repeated("tool", "${art.format.tool_letter()}${tool.number}", .None)
+    }
+    art.tools.push(tool)
+}
+
+pub fn Artwork.tool_for(mut art: Artwork, move wanted: Aperture) -> u64 fails { Fault } {
+    if art.tools.find_index({ known => known.is_like(wanted) }) is .Some(index) { return index }
+    let index = art.tools.len()
+    wanted.number = index + if art.format is .Gerber { 10 } else { 1 }
+    art.declare(wanted)?
+    index
+}
+
+pub fn Artwork.tool_numbered(art: Artwork, number: u64) -> u64 fails { Fault } {
+    let .Some(index) = art.tools.find_index({ tool => tool.number == number }) else {
+        fail Fault.wrong("undefined tool ${art.format.tool_letter()}$number")
+    }
+    index
+}
+
+pub fn Artwork.add(mut art: Artwork, move mark: Mark) fails { Fault } {
+    if art.marks.len() >= MAX_MARKS { fail Fault.too_many(MAX_MARKS, "fabrication objects") }
+    art.marks.push(mark)
+}
+
+pub fn Artwork.uses(art: Artwork, tool: u64) -> u64 { art.marks.count { mark => mark.tool == tool } }
+
+pub fn Artwork.count(art: Artwork, stroke: Stroke) -> u64 { art.marks.count { mark => mark.stroke == stroke } }

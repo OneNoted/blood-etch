@@ -1,0 +1,63 @@
+namespace etch
+
+priv const MAX_INTERVALS: i64 = 2048
+priv const MAX_GRID_POINTS: u64 = 65_536
+
+pub struct Grid { priv xs: Vec<i64>, priv ys: Vec<i64>, priv pitch: i64 }
+
+pub fn Grid.new(board: Board, a: Point, b: Point, width: i64, pitch: i64) -> Grid fails { Fault } {
+    let edge = board.rules.edge + (width + 1) / 2
+    let xs = grid_axis(board.width, edge, pitch, min(a.x, b.x), max(a.x, b.x))?
+    let ys = grid_axis(board.height, edge, pitch, min(a.y, b.y), max(a.y, b.y))?
+    if xs.len() * ys.len() > MAX_GRID_POINTS { fail Fault.wrong("more than $MAX_GRID_POINTS grid points, increase pitch") }
+    Grid { xs, ys, pitch }
+}
+
+priv fn grid_axis(length: i64, edge: i64, pitch: i64, low: i64, high: i64) -> Vec<i64> fails { Fault } {
+    let last = length - edge
+    if low < edge || high > last { fail Fault.wrong("route endpoint too near board edge for this width") }
+    if pitch <= 0 { fail Fault.wrong("grid pitch must be positive") }
+    if (last - edge) / pitch > MAX_INTERVALS { fail Fault.wrong("more than $MAX_INTERVALS grid intervals on one axis") }
+    let steps: Vec<i64> = [edge, low, high, last]
+    let step = (edge / pitch + 1) * pitch
+    while step < last {
+        steps.push(step)
+        step += pitch
+    }
+    steps.sort()
+    steps.dedup()
+    steps
+}
+
+pub fn Grid.len(grid: Grid) -> u64 { grid.xs.len() * grid.ys.len() }
+
+pub fn Grid.index_of(grid: Grid, p: Point) -> u64 fails { Fault } {
+    let x = grid.xs.binary_search(p.x) ?? fail Fault.wrong("point absent from routing grid")
+    let y = grid.ys.binary_search(p.y) ?? fail Fault.wrong("point absent from routing grid")
+    x + y * grid.xs.len()
+}
+
+pub fn Grid.point(grid: Grid, index: u64) -> Point {
+    Point { x: grid.xs[index % grid.xs.len()], y: grid.ys[index / grid.xs.len()] }
+}
+
+pub fn Grid.neighbors(grid: Grid, index: u64) -> Vec<u64> {
+    let columns = grid.xs.len()
+    let (x, y) = (index % columns, index / columns)
+    let found: Vec<u64> = []
+    for row in y.saturating_sub(1)..std.num.min(y + 2, grid.ys.len()) {
+        for column in x.saturating_sub(1)..std.num.min(x + 2, columns) {
+            if row == y && column == x { continue }
+            let dx = (grid.xs[x] - grid.xs[column]).abs()
+            let dy = (grid.ys[y] - grid.ys[row]).abs()
+            if dx == 0 || dy == 0 || dx == dy { found.push(row * columns + column) }
+        }
+    }
+    found
+}
+
+pub fn Point.route_cost(a: Point, b: Point) -> i64 {
+    let dx = (a.x - b.x).abs()
+    let dy = (a.y - b.y).abs()
+    1000 * max(dx, dy) + 414 * min(dx, dy)
+}

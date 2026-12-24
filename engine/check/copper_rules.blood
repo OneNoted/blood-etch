@@ -1,0 +1,72 @@
+namespace etch
+
+priv fn check_sizes(board: Board, mut report: Report) {
+    let rules = board.rules
+    for i in 0..board.copper.len() {
+        let c = board.copper[i]
+        let margin = c.shape.bounds().margin_within(board.sheet())
+        check_least(board, mut report, i, .Edge, margin, rules.edge)
+        match c.role {
+            .Track => check_least(board, mut report, i, .Width, 2 * c.shape.width(), board.class_of(c.net).track),
+            .Land { .. } => {
+                check_least(board, mut report, i, .Land, 2 * min(c.shape.width(), c.shape.height()), rules.track)
+            },
+            _ => (),
+        }
+        if c.drill() is .Some(drill) {
+            check_least(board, mut report, i, .Drill, 2 * drill, rules.drill)
+            check_least(board, mut report, i, .Ring, c.shape.width() - drill, rules.ring)
+        }
+    }
+}
+
+priv fn check_least(board: Board, mut report: Report, i: u64, rule: Rule, half_microns: i64, least: i64) {
+    if half_microns >= 2 * least { return }
+    let why = "${half_mm(half_microns)} mm below minimum of ${mm(least)} mm"
+    report.add(Issue.new(rule, why).on(board, i))
+}
+
+priv fn check_spacing(board: Board, pairs: Vec<Pair>, mut report: Report) {
+    let web = board.rules.gap
+    for pair in pairs {
+        let a = board.copper[pair.a]
+        let b = board.copper[pair.b]
+        if a.drill() is .Some(one) && b.drill() is .Some(two) && pair.distance < Reach.apart(one, two, web) {
+            let why = "less than ${mm(web)} mm between drill edges"
+            report.add(Issue.new(.Web, why).on(board, pair.a).on(board, pair.b))
+        }
+        if a.net == b.net { continue }
+        let gap = board.gap_between(a.net, b.net)
+        match a.shape.spacing(b.shape, pair.distance, gap) {
+            .Clear => (),
+            .Close => {
+                let why = "less than ${mm(gap)} mm between copper edges"
+                report.add(Issue.new(.Clearance, why).on(board, pair.a).on(board, pair.b))
+            },
+            .Touching => {
+                let why = "different nets touch on the same copper layer"
+                report.add(Issue.new(.Short, why).on(board, pair.a).on(board, pair.b))
+            },
+        }
+    }
+}
+
+@derive(Copy, Eq)
+pub enum Spacing { Clear, Close, Touching }
+
+pub fn Shape.spacing(a: Shape, b: Shape, distance: Reach, gap: i64) -> Spacing {
+    if distance <= a.reach(b, 0) { return .Touching }
+    if distance < a.reach(b, gap) { .Close } else { .Clear }
+}
+
+pub fn Board.check_rules(board: Board) -> Report fails { Fault } { physical_report(board, board.pairs_within(0)?)? }
+
+priv fn physical_report(board: Board, pairs: Vec<Pair>) -> Report fails { Fault } {
+    let report = Report { board: board.name.clone() }
+    check_sizes(board, mut report)
+    check_spacing(board, pairs, mut report)
+    check_mounts(board, mut report)
+    check_assembly(board, mut report)
+    check_silk(board, mut report)?
+    report
+}

@@ -1,0 +1,210 @@
+namespace etch
+
+priv fn sites_of(statements: str, side: Side, diameter: i64, tolerance: i64) -> str {
+    try {
+        let board = Board.read("board Test 20 20\nnet N\n$statements")?
+        let (_, access) = board.probe_access(side.layers(), ProbeTip { diameter, tolerance })?[0].clone()
+        match access {
+            .Closed(why) => why.text(),
+            .Open(sites) => std.text.join(["${site.spot.name()} ${site.at.text()}" for site in sites], ", "),
+        }
+    } catch { fault => fault.text() }
+}
+
+test "a probe disk stays between the drill and the rim" {
+    let pad = "pad J.1 N 5 5 1.4 0.8"
+    assert sites_of(pad, .Back, 200, 50) == "N 5,4.45, E 5.55,5, S 5,5.55, W 4.45,5"
+    assert sites_of(pad, .Front, 201, 50) == "ring too narrow"
+    assert sites_of("pad J.1 N 5 5 1.401 0.801", .Front, 200, 50) == "no whole-micron radius"
+    let near_via = "pad J.1 N 4 4 2 0.8\nvia N 5 4 0.8 0.4"
+    assert sites_of(near_via, .Front, 200, 50) == "N 4,3.3, S 4,4.7, W 3.3,4"
+    assert sites_of(near_via, .Back, 200, 0).contains("E ")
+}
+
+test "a land offers its center and its long ends" {
+    let land = "footprint X\nland A 0 0 1.4 0.5 oval off\nend\nplace J X T B 5 6 90 N"
+    assert sites_of(land, .Front, 300, 100) == "opposite face" && sites_of(land, .Back, 300, 101) == "land too small"
+    assert sites_of(land, .Back, 300, 100) == "C 5,6, N 5,5.55, S 5,6.45"
+}
+
+priv fn planned(jig: str) -> Fixture fails { Fault, Rejected, NoFixture } { Board.read(TWO_PARTS)?.plan_fixture(jig, .None)? }
+
+priv fn plan_text(jig: str) -> str {
+    try { std.text.join(["${p.side.letter()}${p.site.spot.name()} ${p.site.at.text()}" for p in planned(jig)?.probes], ", ") }
+    catch {
+        Fault { problem, place } => Fault { problem, place }.text(),
+        NoFixture { reasons } => std.text.join(reasons, "\n"),
+        Rejected { report, .. } => report.text(),
+    }
+}
+
+test "locked contacts and exclusions decide where probes go" {
+    let plan = plan_text("fixture Test both 0.2 0.05 2\ncontact J1.1 B W\nexclude F 9 14 0.1")
+    assert plan.starts_with("BW 5.4,4, FC 9,4, ") && plan.ends_with("FN 9,13.5")
+    let head = "fixture Test F 0.2 0.05 1"
+    assert plan_text("fixture Test B 0.2 0.05 1").contains("J1.2: opposite face")
+    assert plan_text("$head\ncontact J1.1 F C").contains("J1.1") && plan_text("$head\nexclude F 6 4 2").contains("J1.1")
+    assert plan_text("fixture Test F 0.2 0.05 5").contains("pitch")
+}
+
+test "a jig names the line that goes wrong" {
+    let head = "fixture Test F 0.2 0.05 1"
+    for line in ["contact X.2 F C", "exclude F 99 10 3", "contact J1.2 B C", "test J1.2 B C", "contact J1.1 F X"] {
+        assert plan_text("$head\n$line").contains("jig line 2")
+    }
+    assert plan_text("$head\ncontact J1.1 F N\ncontact J1.1 F E").contains("jig line 3")
+    for header in ["fixture Wrong F 0.2 0.05 1", "fixture Test F 0.2 0.05 0.299", "fixture Test F 0.2 0.05"] {
+        assert plan_text(header).contains("jig line 1")
+    }
+}
+
+test "probes on opposite faces may share a place, on one face they keep the pitch" {
+    let pins = "\ncontact J1.1 F E\ncontact J1.2 F C"
+    assert plan_text("fixture Test both 0.2 0.05 2.4$pins").starts_with("FE")
+    assert plan_text("fixture Test both 0.2 0.05 2.401$pins").contains("pitch")
+    assert plan_text("fixture Test both 0.2 0.05 4\ncontact J1.1 B E\ncontact J1.2 F C").starts_with("BE")
+}
+
+priv fn draw_menus(mut t: std.Tape) -> Vec<Menu> {
+    let menus: Vec<Menu> = []
+    for copper in 0..t.uint_span(1, 5) {
+        let choices: Vec<(Side, Site)> = []
+        for _ in 0..t.uint_span(1, 3) {
+            let at = pt(t.int_span(0, 9), t.int_span(0, 9))
+            choices.push((Side.values()[t.pick(2)], Site { spot: .Center, at }))
+        }
+        menus.push(Menu { copper, choices })
+    }
+    menus
+}
+
+priv fn keeps_pitch(menus: Vec<Menu>, chosen: Vec<u64>, pitch: i64) -> bool {
+    for i in 0..chosen.len() {
+        for j in 0..i {
+            let (a, b) = (menus[i].choices[chosen[i]], menus[j].choices[chosen[j]])
+            if a.0 == b.0 && a.1.at.squared_distance(b.1.at) < square(pitch) { return false }
+        }
+    }
+    true
+}
+
+priv fn has_solution(menus: Vec<Menu>, pitch: i64) -> bool {
+    let total = menus.fold(1) { product, menu => product * menu.choices.len() }
+    for code in 0..total {
+        let rest = code
+        let chosen: Vec<u64> = []
+        for menu in menus {
+            chosen.push(rest % menu.choices.len())
+            rest /= menu.choices.len()
+        }
+        if keeps_pitch(menus, chosen, pitch) { return true }
+    }
+    false
+}
+
+test "the solver finds a fixture whenever there is one" {
+    let (solved, failed): (u64, u64) = (0, 0)
+    verify.property(seed: 13, trials: 300) { mut t =>
+        let menus = draw_menus(mut t)
+        let pitch = t.int_span(2, 8)
+        let chosen: Option<Vec<u64>> = try choose_sites(menus, pitch)
+        if chosen is .Some(sites) {
+            solved += 1
+            keeps_pitch(menus, sites, pitch)
+        } else {
+            failed += 1
+            !has_solution(menus, pitch)
+        }
+    }
+    assert solved > 50 && failed > 50
+}
+
+test "a sequence compares each net and then every pair of nets, moving one lead" {
+    let board = Board.read(TWO_PARTS)?
+    let steps = planned("fixture Test both 0.2 0.05 2")?.comparisons(board)
+    assert steps == [
+        Comparison { left: 0, right: 2, is_joined: true }, Comparison { left: 1, right: 3, is_joined: true },
+        Comparison { left: 1, right: 0, is_joined: false },
+    ]
+    let many = "board Many 100 10\n"
+    let pads = ""
+    for i in 0..12 {
+        many.push("net N$i\n")
+        pads.push("pad A$i.1 N$i ${2 + 3 * i} 2 1 0.4\npad A$i.2 N$i ${2 + 3 * i} 6 1 0.4\ntrack N$i F 0.3 ${2 + 3 * i} 2 ${2 + 3 * i} 6\n")
+    }
+    let wide = Board.read("$many$pads")?
+    let apart = [step for step in wide.plan_fixture("fixture Many F 0.1 0.05 1", .None)?.comparisons(wide) if !step.is_joined]
+    let pairs: Set<(u64, u64)> = Set.new()
+    for i in 0..apart.len() {
+        assert pairs.insert(ordered(apart[i].left, apart[i].right))
+        if i > 0 { assert apart[i].left == apart[i - 1].left || apart[i].right == apart[i - 1].right }
+    }
+    assert pairs.len() == 66
+}
+
+priv struct Graded { grade: Grade, pending: u64 }
+
+priv fn graded(lines: str) -> Graded fails { Fault, Rejected, NoFixture } {
+    let board = Board.read(TWO_PARTS)?
+    let fixture = planned("fixture Test both 0.2 0.05 2")?
+    let readings = Readings.read(board, fixture, "observe Test\n$lines")?
+    Graded { grade: readings.grade(board, fixture), pending: readings.pending(board, fixture).len() }
+}
+
+test "any set of readings that proves the partition passes" {
+    let full = graded("apart J2.2 J2.1\njoin J2.1 J1.1\njoin J1.2 J2.2\n")?
+    assert full.grade.confirmed == 6 && full.grade.faults() == 0 && full.grade.unresolved == 0 && full.pending == 0
+    let part = graded("join J2.1 J1.1")?
+    assert part.grade.confirmed == 1 && part.grade.unresolved == 5 && part.pending == 2
+    assert graded("apart J2.2 J2.1")?.pending == 2
+}
+
+test "opens and shorts spread through joined pins" {
+    let bad = graded("join J1.1 J1.2\njoin J1.2 J2.2\napart J1.1 J2.1")?.grade
+    assert bad.opens.len() == 1 && bad.shorts.len() == 2 && bad.unresolved == 0
+    let loose = graded("apart J1.1 J1.2\napart J1.2 J2.1")?.grade
+    assert loose.unresolved == 4 && loose.opens.is_empty()
+}
+
+test "readings that contradict each other or name other pins are refused" {
+    for lines in [
+        "apart J1.1 J2.1\njoin J2.1 J1.2\njoin J1.2 J1.1", "join J2.1 J1.2\njoin J1.2 J1.1\napart J1.1 J2.1", "join X.1 J1.2",
+        "apart J2.1 J2.1", "join J1.1 J2.1\njoin J2.1 J1.1", "close J1.1 J2.1",
+    ] {
+        let result: Option<Graded> = try graded(lines)
+        assert result is .None
+    }
+    let board = Board.read(TWO_PARTS)?
+    assert (try Readings.read(board, planned("fixture Test both 0.2 0.05 2")?, "observe Other")).is_err()
+}
+
+test "the pending plan always completes the readings" {
+    verify.property(seed: 6, trials: 60) { mut t =>
+        let board = Board.read(TWO_PARTS)?
+        let fixture: Option<Fixture> = try planned("fixture Test both 0.2 0.05 2")
+        let .Some(probes) = fixture else { return false }
+        let log = "observe Test\n"
+        let steps = probes.comparisons(board)
+        for step in steps { if t.bool() { log.push(reading_line(board, probes, step)) } }
+        for step in Readings.read(board, probes, log)?.pending(board, probes) { log.push(reading_line(board, probes, step)) }
+        let grade = Readings.read(board, probes, log)?.grade(board, probes)
+        grade.confirmed == 6 && grade.unresolved == 0 && grade.faults() == 0
+    }
+}
+
+priv fn reading_line(board: Board, fixture: Fixture, step: Comparison) -> str {
+    let (a, b) = (board.copper[fixture.probes[step.left].copper].pin_text(), board.copper[fixture.probes[step.right].copper].pin_text())
+    "${if step.is_joined { "join" } else { "apart" }} $a $b\n"
+}
+
+test "the probe map shows what you see from its side" {
+    let board = Board.read(TWO_PARTS)?
+    let fixture = board.plan_fixture("fixture Test both 0.2 0.05 2\ncontact J1.1 B W\nexclude F 4 5 1", .None)?
+    let (back, front) = (fixture.draw_map(board, .Back)?, fixture.draw_map(board, .Front)?)
+    assert has_all(back, ["Back, mirrored", "id='probe-1' transform='translate(24600 4000)'"])
+    assert !back.contains("id='probe-2'") && !back.contains("fill='#d74124'") && !front.contains("id='probe-1'")
+    assert has_all(front, ["id='probe-2'", "fill='#d74124'", "id='gauge'", "scale(6)", "width='200mm'"])
+    assert (try planned_front(board)?.draw_map(board, .Back)).is_err()
+}
+
+priv fn planned_front(board: Board) -> Fixture fails { Fault, Rejected, NoFixture } { board.plan_fixture("fixture Test F 0.2 0.05 1", .None)? }

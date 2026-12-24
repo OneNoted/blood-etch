@@ -1,0 +1,55 @@
+namespace etch
+
+pub struct PlotFile { pub layer: Layer, pub name: str, pub text: str, pub objects: u64 }
+
+pub enum Mismatch { Missing { name: str }, Unexpected { name: str }, Changed { name: str } }
+
+pub fn read_artwork(source: str, format: FileFormat) -> Artwork fails { Fault } {
+    if format is .Gerber { read_gerber(source)? } else { read_excellon(source)? }
+}
+
+pub fn detect_format(source: str) -> FileFormat { if source.trim_start().starts_with("M48") { .Excellon } else { .Gerber } }
+
+pub fn Artwork.to_text(art: Artwork) -> str fails { Fault } {
+    let text = if art.format is .Gerber { art.to_gerber() } else { art.to_excellon() }
+    if art.compare(read_artwork(text, art.format)?).count() != 0 {
+        fail Fault.wrong("serialized ${art.purpose ?? ""} failed its readback check")
+    }
+    text
+}
+
+pub fn Board.plot(board: Board, layer: Layer) -> PlotFile fails { Fault } {
+    let art = board.artwork(layer)?
+    PlotFile { layer, name: "pcb-${board.name}${layer.suffix()}", text: art.to_text()?, objects: art.marks.len() }
+}
+
+pub fn Board.fabrication_files(board: Board, wiring: Option<Wiring>) -> Vec<PlotFile> fails { Fault, Rejected } {
+    board.accept(wiring)?
+    [board.plot(layer)? for layer in board.production_layers()]
+}
+
+pub fn pack_files(files: Vec<PlotFile>) -> Vec<u8> fails { Fault } {
+    let archive = zip.Archive.new()
+    for file in files {
+        archive.put(file.name, file.text, .Stored) catch { _ => fail Fault.wrong("cannot pack ${file.name}") }
+    }
+    archive.to_bytes()
+}
+
+pub fn verify_package(files: Vec<PlotFile>, package: [u8]) -> Vec<Mismatch> fails { Fault } {
+    let archive = zip.Archive.from_bytes(package) catch { _ => fail Fault.wrong("this is not a ZIP archive that can be read") }
+    let found: Vec<Mismatch> = []
+    for file in files {
+        if archive.find(file.name) is .None {
+            found.push(.Missing("${file.name}"))
+            continue
+        }
+        let expected: [u8] = file.text
+        let is_kept = (try archive.bytes(file.name, zip.Options.default())) is .Ok(text) && text.view_of().eq(expected)
+        if !is_kept { found.push(.Changed("${file.name}")) }
+    }
+    for entry in archive.entries() {
+        if !files.any({ file => file.name == entry.path }) { found.push(.Unexpected("${entry.path}")) }
+    }
+    found
+}

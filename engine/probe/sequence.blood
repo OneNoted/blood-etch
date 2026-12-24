@@ -1,0 +1,30 @@
+namespace etch
+
+@derive(Copy, Eq)
+pub struct Comparison { pub left: u64, pub right: u64, pub is_joined: bool }
+
+pub fn Fixture.net_of(fixture: Fixture, board: Board, probe: u64) -> u64 { board.copper[fixture.probes[probe].copper].net }
+
+pub fn Fixture.comparisons(fixture: Fixture, board: Board) -> Vec<Comparison> {
+    let anchors: Vec<u64> = []
+    let steps: Vec<Comparison> = []
+    for net in 0..board.nets.len() {
+        let members = [i for i in 0..fixture.probes.len() if fixture.net_of(board, i) == net]
+        if members.is_empty() { continue }
+        anchors.push(members[0])
+        for i in 1..members.len() { add_comparison(mut steps, members[0], members[i], true) }
+    }
+    for turn in 0..anchors.len() {
+        let last = anchors.len() - 1 - turn
+        for k in 0..last {
+            let other = if turn % 2 == 0 { last - 1 - k } else { k }
+            add_comparison(mut steps, anchors[last], anchors[other], false)
+        }
+    }
+    steps
+}
+
+priv fn add_comparison(mut steps: Vec<Comparison>, a: u64, b: u64, is_joined: bool) {
+    let keeps_lead = if steps.is_empty() { false } else { steps[steps.len() - 1].left == b || steps[steps.len() - 1].right == a }
+    steps.push(if keeps_lead { Comparison { left: b, right: a, is_joined } } else { Comparison { left: a, right: b, is_joined } })
+}

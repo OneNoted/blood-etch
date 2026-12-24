@@ -1,0 +1,45 @@
+namespace etch
+
+@derive(Copy, Eq, std.Variants)
+pub enum Side { Front, Back }
+
+@derive(Copy, Eq)
+pub enum Layers { Front, Back, Both }
+
+pub fn Side.read(text: str) -> Side fails { Fault } {
+    match text { "F" => .Front, "B" => .Back, _ => fail Fault.expected("F or B copper") }
+}
+
+pub fn Side.letter(side: Side) -> str { if side is .Front { "F" } else { "B" } }
+
+pub fn Side.word(side: Side) -> str { if side is .Front { "front" } else { "back" } }
+
+pub fn Side.other(side: Side) -> Side { if side is .Front { .Back } else { .Front } }
+
+pub fn Side.layers(side: Side) -> Layers { if side is .Front { .Front } else { .Back } }
+
+pub fn Side.number(side: Side) -> u8 { side.layers().mask() }
+
+pub fn Layers.include(layers: Layers, side: Side) -> bool { layers.meet(side.layers()) }
+
+pub fn Layers.meet(a: Layers, b: Layers) -> bool { a.shared(b) is .Some(_) }
+
+pub fn Layers.shared(a: Layers, b: Layers) -> Option<Layers> {
+    match (a, b) {
+        (.Both, _) => .Some(b),
+        (_, .Both) => .Some(a),
+        _ => if a == b { .Some(a) } else { .None },
+    }
+}
+
+pub fn Layers.letters(layers: Layers) -> str {
+    match layers { .Front => "F", .Back => "B", .Both => "F+B" }
+}
+
+pub fn Layers.mask(layers: Layers) -> u8 {
+    match layers { .Front => 1, .Back => 2, .Both => 3 }
+}
+
+pub fn Layers.of_mask(mask: u8) -> Option<Layers> {
+    match mask { 1 => .Some(.Front), 2 => .Some(.Back), 3 => .Some(.Both), _ => .None }
+}

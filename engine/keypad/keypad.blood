@@ -1,0 +1,127 @@
+namespace etch
+
+pub struct Key { pub row: u64, pub column: u64, pub label: str }
+
+pub struct Keypad {
+    pub name: str
+    pub is_isolated: bool
+    pub pitch: Point
+    pub matrix: Matrix
+    pub keys: Vec<Key>
+}
+
+priv const HEADER_FORM: str = "matrix NAME plain|isolated PITCH_X PITCH_Y"
+priv const ROW_FORM: str = "row with 2 to 6 key names or - for an empty position"
+
+pub fn Keypad.read(source: str) -> Keypad fails { Fault } {
+    let statements = read_statements(source, .Recipe)?
+    if statements.is_empty() { fail Fault.expected(HEADER_FORM) }
+    let line = statements[0].line
+    try {
+        let keypad = read_keypad_header(statements[0])?
+        let columns = if statements.len() > 1 { statements[1].len() - 1 } else { 0 }
+        for row in 0..statements.len() - 1 {
+            let s = statements[row + 1]
+            line = s.line
+            if row == 6 { fail Fault.too_many(6, "rows") }
+            if s.word() != "row" || s.len() < 3 || s.len() > 7 { fail Fault.expected(ROW_FORM) }
+            if s.len() != columns + 1 { fail Fault.expected("$columns columns") }
+            keypad.read_row(row, s)?
+        }
+        let .Some(matrix) = Matrix.new(statements.len() - 1, columns) else { fail Fault.expected("at least two rows") }
+        if matrix.rows < 2 { fail Fault.expected("at least two rows") }
+        keypad.matrix = matrix
+        for column in 0..matrix.columns {
+            if !keypad.keys.any({ key => key.column == column }) { fail Fault.wrong("empty matrix column ${column + 1}") }
+        }
+        keypad
+    } catch { fault => fail fault.on(.Recipe, line) }
+}
+
+priv fn read_keypad_header(s: Statement) -> Keypad fails { Fault } {
+    if s.word() != "matrix" { fail Fault.expected(HEADER_FORM) }
+    s.expect(HEADER_FORM)?
+    let is_isolated = match s.words[2] { "plain" => false, "isolated" => true, _ => fail Fault.expected(HEADER_FORM) }
+    let pitch = s.point(3)?
+    if min(pitch.x, pitch.y) < 16_000 || max(pitch.x, pitch.y) > 25_000 { fail Fault.wrong("key pitch must be 16 to 25 mm") }
+    Keypad { name: s.name(1)?, is_isolated, pitch, matrix: Matrix { rows: 1, columns: 1 }, keys: [] }
+}
+
+priv fn Keypad.read_row(mut keypad: Keypad, row: u64, s: Statement) fails { Fault } {
+    let before = keypad.keys.len()
+    for column in 0..s.len() - 1 {
+        let label = s.words[column + 1].clone()
+        if label == "-" { continue }
+        check_key_label(label)?
+        if keypad.keys.any({ key => key.label == label }) { fail Fault.repeated("key label", label, .None) }
+        keypad.keys.push(Key { row, column, label })
+    }
+    if keypad.keys.len() == before { fail Fault.wrong("empty matrix row") }
+}
+
+priv fn check_key_label(label: str) fails { Fault } {
+    if label.len() > 4 { fail Fault.wrong("key labels require 1 to 4 characters") }
+    let bytes: [u8] = label
+    for c in bytes {
+        if !std.text.is_ascii_upper(c) && !std.text.is_ascii_digit(c) {
+            fail Fault.wrong("key labels require uppercase letters or digits")
+        }
+    }
+}
+
+pub fn Key.tag(key: Key) -> str { "${key.row + 1}${key.column + 1}" }
+
+pub fn Key.switch(key: Key) -> str { "SW${key.tag()}" }
+
+pub fn Keypad.cell(keypad: Keypad, key: Key) -> u64 { keypad.matrix.cell(key.row, key.column) }
+
+pub fn Keypad.present(keypad: Keypad) -> u64 { keypad.keys.fold(0) { cells, key => cells | keypad.cell(key) } }
+
+pub fn Keypad.label_at(keypad: Keypad, row: u64, column: u64) -> Option<str> {
+    for key in keypad.keys { if key.row == row && key.column == column { return .Some(key.label.clone()) } }
+    .None
+}
+
+pub fn Keypad.key_named(keypad: Keypad, label: str) -> u64 fails { Fault } {
+    keypad.keys.find_index { key => key.label == label } ?? fail Fault.unknown("key", label)
+}
+
+pub fn Keypad.press(keypad: Keypad, labels: Vec<str>) -> u64 fails { Fault } {
+    let pressed: u64 = 0
+    for label in labels {
+        let cell = keypad.cell(keypad.keys[keypad.key_named(label)?])
+        if pressed & cell != 0 { fail Fault.wrong("repeated key $label") }
+        pressed |= cell
+    }
+    pressed
+}
+
+pub fn Keypad.labels(keypad: Keypad, cells: u64) -> Vec<str> {
+    [key.label.clone() for key in keypad.keys if cells & keypad.cell(key) != 0]
+}
+
+pub fn Keypad.read_cells(keypad: Keypad, text: str) -> u64 fails { Fault } {
+    let m = keypad.matrix
+    let rows = text.split("/")
+    if rows.len() != m.rows { fail Fault.expected("${m.rows} slash-separated rows") }
+    let cells: u64 = 0
+    for row in 0..m.rows {
+        if rows[row].len() != m.columns { fail Fault.expected("${m.columns} bits in each row") }
+        for column in 0..m.columns {
+            match rows[row].byte(column) {
+                '1' => { cells |= m.cell(row, column) },
+                '0' => (),
+                _ => fail Fault.wrong("scan results use only 1 (low) and 0 (high)"),
+            }
+        }
+    }
+    cells
+}
+
+pub fn Matrix.text(m: Matrix, cells: u64) -> str { std.text.join([m.row_text(cells, row) for row in 0..m.rows], "/") }
+
+pub fn Matrix.row_text(m: Matrix, cells: u64, row: u64) -> str {
+    let out = ""
+    for column in 0..m.columns { out.push(if cells & m.cell(row, column) != 0 { "1" } else { "0" }) }
+    out
+}

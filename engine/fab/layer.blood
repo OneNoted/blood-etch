@@ -1,0 +1,79 @@
+namespace etch
+
+@derive(Copy, Eq, std.Enum, cli.Value, std.Json)
+pub enum Layer {
+    @std.Name(text: "F.Cu") @cli.Value(name: "F.Cu") FrontCopper
+    @std.Name(text: "B.Cu") @cli.Value(name: "B.Cu") BackCopper
+    @std.Name(text: "F.Mask") @cli.Value(name: "F.Mask") FrontMask
+    @std.Name(text: "B.Mask") @cli.Value(name: "B.Mask") BackMask
+    @std.Name(text: "F.Paste") @cli.Value(name: "F.Paste") FrontPaste
+    @std.Name(text: "B.Paste") @cli.Value(name: "B.Paste") BackPaste
+    @std.Name(text: "Edge.Cuts") @cli.Value(name: "Edge.Cuts") Outline
+    @std.Name(text: "drill") @cli.Value(name: "drill") Drill
+    @std.Name(text: "F.SilkS") @cli.Value(name: "F.SilkS") FrontSilk
+    @std.Name(text: "B.SilkS") @cli.Value(name: "B.SilkS") BackSilk
+}
+
+@derive(Copy, Eq)
+pub enum Film { Copper { side: Side }, Mask { side: Side }, Paste { side: Side }, Silk { side: Side }, Outline, Drill }
+
+@derive(Copy, Eq)
+pub enum FileFormat { Gerber, Excellon }
+
+pub fn Layer.film(layer: Layer) -> Film {
+    match layer {
+        .FrontCopper => .Copper(.Front),
+        .BackCopper => .Copper(.Back),
+        .FrontMask => .Mask(.Front),
+        .BackMask => .Mask(.Back),
+        .FrontPaste => .Paste(.Front),
+        .BackPaste => .Paste(.Back),
+        .FrontSilk => .Silk(.Front),
+        .BackSilk => .Silk(.Back),
+        .Outline => .Outline,
+        .Drill => .Drill,
+    }
+}
+
+pub fn Layer.is_silk(layer: Layer) -> bool { layer is .FrontSilk | .BackSilk }
+
+pub fn Layer.format(layer: Layer) -> FileFormat { if layer is .Drill { .Excellon } else { .Gerber } }
+
+pub fn Layer.suffix(layer: Layer) -> str {
+    match layer {
+        .FrontCopper => "-F_Cu.gtl",
+        .BackCopper => "-B_Cu.gbl",
+        .FrontMask => "-F_Mask.gts",
+        .BackMask => "-B_Mask.gbs",
+        .FrontPaste => "-F_Paste.gtp",
+        .BackPaste => "-B_Paste.gbp",
+        .FrontSilk => "-F_Silkscreen.gto",
+        .BackSilk => "-B_Silkscreen.gbo",
+        .Outline => "-Edge_Cuts.gm1",
+        .Drill => ".drl",
+    }
+}
+
+pub fn Layer.purpose(layer: Layer) -> str {
+    match layer {
+        .FrontCopper => "Copper,L1,Top",
+        .BackCopper => "Copper,L2,Bot",
+        .FrontMask => "Soldermask,Top",
+        .BackMask => "Soldermask,Bot",
+        .FrontPaste => "Paste,Top",
+        .BackPaste => "Paste,Bot",
+        .FrontSilk => "Legend,Top",
+        .BackSilk => "Legend,Bot",
+        .Outline => "Profile,NP",
+        .Drill => "MixedPlating,1,2",
+    }
+}
+
+pub fn Layer.polarity(layer: Layer) -> Option<Polarity> {
+    match layer.film() { .Outline | .Drill => .None, .Mask(_) => .Some(.Negative), _ => .Some(.Positive) }
+}
+
+pub fn Board.production_layers(board: Board) -> Vec<Layer> {
+    let has_ink = board.ink_strokes() > 0
+    [layer for layer in Layer.values() if has_ink || !layer.is_silk()]
+}

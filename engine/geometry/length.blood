@@ -1,0 +1,55 @@
+namespace etch
+
+priv const LONGEST: i64 = 500_000
+
+pub fn microns(text: str) -> i64 fails { Fault } {
+    let digits = text.split(".")
+    if text.is_empty() || text.len() > 8 || digits.len() > 2 { fail Fault.expected("millimeters from 0 to 500") }
+    let whole = decimal_digits(digits[0]) ?? fail Fault.wrong("invalid metric value $text")
+    let value = whole * 1000
+    if digits.len() == 2 {
+        let fraction = digits[1].clone()
+        if fraction.len() > 3 { fail Fault.wrong("more than three decimal places in $text") }
+        while fraction.len() > 0 && fraction.len() < 3 { fraction.push("0") }
+        value += decimal_digits(fraction) ?? fail Fault.wrong("invalid metric value $text")
+    }
+    if value > LONGEST { fail Fault.wrong("dimension exceeds 500 mm") }
+    value
+}
+
+pub fn positive_microns(text: str) -> i64 fails { Fault } {
+    let value = microns(text)?
+    if value == 0 { fail Fault.wrong("dimension must be positive") }
+    value
+}
+
+pub fn signed_microns(text: str) -> i64 fails { Fault } {
+    if text.starts_with("-") { -microns(text[1..])? } else { microns(text)? }
+}
+
+priv fn decimal_digits(text: str) -> Option<i64> {
+    if text.is_empty() { return .None }
+    let digits: [u8] = text
+    let value: i64 = 0
+    for digit in digits {
+        if !std.text.is_ascii_digit(digit) { return .None }
+        value = value * 10 + (digit - '0').to_i64()
+    }
+    .Some(value)
+}
+
+pub fn nano_mm(nanometers: i64) -> str {
+    let size = nanometers.abs()
+    let text = if nanometers < 0 { "-" } else { "" }
+    text.push_i64(size / 1_000_000)
+    let rest = size % 1_000_000
+    if rest == 0 { return text }
+    text.push(".")
+    std.text.push_u64_pad_start(mut text, rest.to_u64(), 6, std.text.Char('0'))
+    let last = text.rskip_bytes(text.len()) { digit => digit == '0' }
+    text[..last].clone()
+}
+
+pub fn mm(microns: i64) -> str { nano_mm(microns * 1000) }
+
+pub fn half_mm(half_microns: i64) -> str { nano_mm(half_microns * 500) }

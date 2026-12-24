@@ -1,0 +1,49 @@
+namespace etch
+
+pub struct Assignment { pub pin: Pin, pub net: str, pub line: u64 }
+
+pub struct Wiring { pub assignments: Vec<Assignment> = [], priv pins: Map<str, u64> }
+
+pub fn Wiring.read(source: str) -> Wiring fails { Fault } {
+    let wiring = Wiring { pins: Map.new() }
+    let nets: Map<str, u64> = Map.new()
+    for s in read_statements(source, .Wiring)? {
+        try { wiring.read_net(mut nets, s)? } catch { fault => fail fault.on(.Wiring, s.line) }
+    }
+    if wiring.assignments.is_empty() { fail Fault.wrong("empty wiring schedule") }
+    wiring
+}
+
+priv fn Wiring.read_net(mut wiring: Wiring, mut nets: Map<str, u64>, s: Statement) fails { Fault } {
+    if s.len() < 3 { fail Fault.expected("NET REF.PIN REF.PIN ...") }
+    let net = s.name(0)?
+    if nets.lookup(net) is .Some(line) { fail Fault.repeated("net", net, .Some(line)) }
+    if nets.len() >= 512 { fail Fault.too_many(512, "nets") }
+    nets.insert(net.clone(), s.line)
+    for i in 1..s.len() {
+        let pin = Pin.read(s.words[i])?
+        let name = pin.text()
+        if wiring.pins.lookup(name) is .Some(line) { fail Fault.wrong("$name already assigned on line $line") }
+        if wiring.assignments.len() >= 4096 { fail Fault.too_many(4096, "terminals") }
+        wiring.pins.insert(name, s.line)
+        wiring.assignments.push(Assignment { pin, net: net.clone(), line: s.line })
+    }
+}
+
+pub fn Wiring.verify(wiring: Wiring, board: Board, mut report: Report) {
+    for wanted in wiring.assignments {
+        let name = wanted.pin.text()
+        let need = "wiring line ${wanted.line} requires $name on ${wanted.net}"
+        let .Some(i) = board.find_pin(name) else {
+            report.add(Issue.new(.Missing, need))
+            continue
+        }
+        let actual = board.nets[board.copper[i].net].name
+        if wanted.net != actual { report.add(Issue.new(.Assignment, "$need, found $actual").on(board, i)) }
+    }
+    for i in 0..board.copper.len() {
+        if board.copper[i].pin() is .Some(pin) && !wiring.pins.contains(pin.text()) {
+            report.add(Issue.new(.Extra, "${pin.text()} has no entry in wiring schedule").on(board, i))
+        }
+    }
+}

@@ -1,0 +1,34 @@
+namespace etch
+
+pub struct PairRequest { pub from: str, pub to: str, pub layers: Layers = .Both, pub width: i64, pub pitch: i64 }
+
+pub struct Revision { pub source: str, pub added: Vec<str>, pub effort: Effort }
+
+pub fn Board.sound_links(board: Board) -> Links fails { Fault, Rejected } {
+    let pairs = board.pairs_within(0)?
+    physical_report(board, pairs)?.accept()?
+    board.links(pairs)
+}
+
+pub fn Board.route_pair(board: Board, links: Links, request: PairRequest) -> Route fails { Fault } {
+    let (first, second) = (board.pin_named(request.from)?, board.pin_named(request.to)?)
+    let start = board.anchor_on(request.from, request.layers)?
+    let goal = board.anchor_on(request.to, request.layers)?
+    if start.net != goal.net { fail Fault.wrong("route endpoints must share a net") }
+    if links.groups.are_joined(first, second) { fail Fault.wrong("terminals are already connected") }
+    let errand = Errand { net: start.net, layers: request.layers, width: request.width, pitch: request.pitch }
+    board.find_route(start, goal, errand)?
+}
+
+pub fn route_one_pair(source: str, request: PairRequest) -> Revision fails { Fault, Rejected } {
+    let board = Board.read(source)?
+    let route = board.route_pair(board.sound_links()?, request)?
+    let added = board.track_statements(route.copper)
+    let updated = append_statements(source, added)
+    let result = Board.read(updated)?
+    let links = result.sound_links()?
+    if !links.groups.are_joined(result.pin_named(request.from)?, result.pin_named(request.to)?) {
+        fail Fault.wrong("path did not connect both terminals")
+    }
+    Revision { source: updated, added, effort: route.effort }
+}

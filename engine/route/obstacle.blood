@@ -1,0 +1,92 @@
+namespace etch
+
+priv const TILE: u64 = 4
+priv const MAX_TILE_ENTRIES: u64 = 131_072
+priv const MAX_PROBES: u64 = 1_500_000
+priv const MAX_DISTANCES: u64 = 100_000
+
+@derive(Copy, Eq)
+pub struct Effort { pub probes: u64 = 0, pub distances: u64 = 0, pub expansions: u64 = 0 }
+
+@derive(Copy)
+priv enum Barrier { Copper { index: u64, gap: i64 }, Mount { index: u64, relief: i64 } }
+
+@derive(Copy)
+priv struct Obstacle { bounds: Bounds, barrier: Barrier }
+
+pub struct Obstacles { priv columns: u64, priv tiles: Vec<Vec<u64>>, priv items: Vec<Obstacle> }
+
+pub fn Obstacles.new(board: Board, grid: Grid, width: i64, net: u64) -> Obstacles fails { Fault } {
+    let columns = (grid.xs.len() + TILE - 1) / TILE
+    let rows = (grid.ys.len() + TILE - 1) / TILE
+    let obstacles = Obstacles { columns, tiles: Vec.filled(columns * rows, []), items: board.barriers(net) }
+    let entries: u64 = 0
+    for i in 0..obstacles.items.len() {
+        let reach = obstacles.items[i].bounds.grown(2 * grid.pitch + width)
+        let (left, right) = (first_tile(grid.xs, reach.left), first_tile(grid.xs, reach.right))
+        let (top, bottom) = (first_tile(grid.ys, reach.top), first_tile(grid.ys, reach.bottom))
+        entries += (right - left + 1) * (bottom - top + 1)
+        if entries > MAX_TILE_ENTRIES { fail Fault.wrong("obstacle index exceeds $MAX_TILE_ENTRIES tile entries") }
+        for y in top..=bottom {
+            for x in left..=right { obstacles.tiles[columns * y + x].push(i) }
+        }
+    }
+    obstacles
+}
+
+priv fn Board.barriers(board: Board, net: u64) -> Vec<Obstacle> {
+    let items: Vec<Obstacle> = []
+    for index in 0..board.copper.len() {
+        let gap = board.gap_between(net, board.copper[index].net)
+        items.push(Obstacle { bounds: board.copper[index].shape.bounds().grown(2 * gap), barrier: .Copper { index, gap } })
+    }
+    for index in 0..board.mounts.len() {
+        let at = board.mounts[index].at
+        let relief = board.relief(board.mounts[index])
+        items.push(Obstacle { bounds: Bounds.around(at, at).grown(relief), barrier: .Mount { index, relief } })
+    }
+    items
+}
+
+priv fn first_tile(steps: Vec<i64>, half_microns: i64) -> u64 {
+    let (low, high): (u64, u64) = (0, steps.len() - 1)
+    while low < high {
+        let middle = (low + high) / 2
+        if 2 * steps[middle] < half_microns { low = middle + 1 } else { high = middle }
+    }
+    low / TILE
+}
+
+pub fn Obstacles.admit(obstacles: Obstacles, board: Board, grid: Grid, vertex: u64, copper: Copper, mut effort: Effort) -> bool fails { Fault } {
+    let columns = grid.xs.len()
+    let tile = obstacles.columns * (vertex / columns / TILE) + vertex % columns / TILE
+    let bounds = copper.shape.bounds()
+    effort.probes += obstacles.tiles[tile].len()
+    if effort.probes > MAX_PROBES { fail Fault.wrong("routing obstacle budget exhausted") }
+    for i in obstacles.tiles[tile] {
+        let item = obstacles.items[i]
+        if bounds.overlaps(item.bounds) && item.barrier.blocks(board, copper, mut effort)? { return false }
+    }
+    true
+}
+
+priv fn Barrier.blocks(barrier: Barrier, board: Board, copper: Copper, mut effort: Effort) -> bool fails { Fault } {
+    match barrier {
+        .Mount { index, relief } => {
+            effort.measure()?
+            board.mounts[index].reaches(relief, copper.shape)
+        },
+        .Copper { index, gap } => {
+            let other = board.copper[index]
+            if !copper.layers.meet(other.layers) { return false }
+            if copper.net == other.net && (!copper.is_via() || other.is_track()) { return false }
+            effort.measure()?
+            copper.shape.distance(other.shape) < copper.shape.reach(other.shape, gap)
+        },
+    }
+}
+
+priv fn Effort.measure(mut effort: Effort) fails { Fault } {
+    effort.distances += 1
+    if effort.distances > MAX_DISTANCES { fail Fault.wrong("routing distance budget exhausted") }
+}

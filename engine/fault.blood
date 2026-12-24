@@ -1,0 +1,68 @@
+namespace etch
+
+pub enum Problem {
+    Expected { what: str }
+    Unknown { what: str, name: str }
+    Repeated { what: str, name: str, first_line: Option<u64> }
+    TooMany { limit: u64, what: str }
+    Wrong { why: str }
+}
+
+@derive(Copy, Eq)
+pub enum Document { Layout, Wiring, Recipe, Script, Jig, Readings, Samples, Capture, Pcb, Gerber, Drill }
+
+@derive(Copy, Eq)
+pub struct Place { pub document: Document, pub line: u64 }
+
+pub struct Fault { pub problem: Problem, pub place: Option<Place> = .None }
+
+pub fn Fault.expected(what: str) -> Fault { Fault { problem: .Expected("$what") } }
+
+pub fn Fault.unknown(what: str, name: str) -> Fault {
+    Fault { problem: .Unknown { what: "$what", name: "$name" } }
+}
+
+pub fn Fault.repeated(what: str, name: str, first_line: Option<u64>) -> Fault {
+    Fault { problem: .Repeated { what: "$what", name: "$name", first_line } }
+}
+
+pub fn Fault.too_many(limit: u64, what: str) -> Fault { Fault { problem: .TooMany { limit, what: "$what" } } }
+
+pub fn Fault.wrong(why: str) -> Fault { Fault { problem: .Wrong("$why") } }
+
+pub fn Fault.on(move fault: Fault, document: Document, line: u64) -> Fault {
+    let Fault { problem, place } = move fault
+    Fault { problem, place: .Some(place ?? Place { document, line }) }
+}
+
+pub fn Document.title(document: Document) -> str {
+    match document {
+        .Layout => "layout",
+        .Wiring => "wiring schedule",
+        .Recipe => "keypad recipe",
+        .Script => "edit script",
+        .Jig => "jig",
+        .Readings => "log of readings",
+        .Samples => "samples",
+        .Capture => "capture",
+        .Pcb => "KiCad board",
+        .Gerber => "Gerber file",
+        .Drill => "drill file",
+    }
+}
+
+pub fn Problem.text(problem: Problem) -> str {
+    match problem {
+        .Expected(what) => "expected $what",
+        .Unknown { what, name } => "unknown $what $name",
+        .Repeated { what, name, first_line: .Some(line) } => "duplicate $what $name, first on line $line",
+        .Repeated { what, name, .. } => "duplicate $what $name",
+        .TooMany { limit, what } => "more than $limit $what",
+        .Wrong(why) => why.clone(),
+    }
+}
+
+pub fn Fault.text(fault: Fault) -> str {
+    let reason = fault.problem.text()
+    if fault.place is .Some(place) { "${place.document.title()} line ${place.line}: $reason" } else { reason }
+}

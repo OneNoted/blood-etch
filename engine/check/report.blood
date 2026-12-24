@@ -1,0 +1,90 @@
+namespace etch
+
+@derive(Copy, Eq, std.Name, std.Json)
+@std.Json(rename_all: "kebab-case")
+pub enum Rule {
+    Edge, Width, Land, Drill, Ring, Web, Short, Clearance
+    @std.Name(text: "mount-drill") MountDrill
+    @std.Name(text: "mount-edge") MountEdge
+    @std.Name(text: "mount-yard") MountYard
+    Mount, Hardware, Overhang, Courtyard
+    @std.Name(text: "silk-width") SilkWidth
+    @std.Name(text: "silk-edge") SilkEdge
+    @std.Name(text: "silk-mask") SilkMask
+    @std.Name(text: "silk-hardware") SilkHardware
+    @std.Name(text: "silk-gap") SilkGap
+    Empty, Open, Terminals, Via, Stub, Length, Skew, Missing, Assignment, Extra
+}
+
+pub struct Issue {
+    pub rule: Rule
+    pub why: str
+    pub copper: Vec<u64> = []
+    pub mounts: Vec<u64> = []
+    pub legends: Vec<u64> = []
+    priv places: Vec<str> = []
+}
+
+pub struct Report { pub board: str, pub violations: u64 = 0, pub issues: Vec<Issue> = [] }
+
+pub struct Rejected { pub notes: Vec<str> = [], pub report: Report }
+
+priv const LISTED_ISSUES: u64 = 64
+
+pub fn Issue.new(rule: Rule, move why: str) -> Issue { Issue { rule, why } }
+
+pub fn Issue.on(move issue: Issue, board: Board, copper: u64) -> Issue {
+    let next = move issue
+    next.copper.push(copper)
+    next.places.push(board.describe(copper))
+    next
+}
+
+pub fn Issue.near(move issue: Issue, mount: u64) -> Issue {
+    let next = move issue
+    next.mounts.push(mount)
+    next
+}
+
+pub fn Issue.over(move issue: Issue, legend: u64) -> Issue {
+    let next = move issue
+    next.legends.push(legend)
+    next
+}
+
+pub fn Report.add(mut report: Report, move issue: Issue) {
+    report.violations += 1
+    if report.issues.len() < LISTED_ISSUES { report.issues.push(issue) }
+}
+
+pub fn Report.is_clean(report: Report) -> bool { report.violations == 0 }
+
+pub fn Report.text(report: Report) -> str {
+    let out = "${report.board}   ${report.violations} violations"
+    for issue in report.issues {
+        out.push("\n[${issue.rule.name()}] ${issue.why}")
+        for place in issue.places { out.push("\n  $place") }
+    }
+    let hidden = report.violations - report.issues.len()
+    if hidden > 0 { out.push("\n$hidden more violations omitted") }
+    out
+}
+
+pub fn Report.accept(move report: Report) fails { Rejected } {
+    if !report.is_clean() { fail Rejected { report } }
+}
+
+priv fn Board.describe(board: Board, i: u64) -> str {
+    let c = board.copper[i]
+    let name = if c.pin() is .Some(pin) { pin.text() } else { c.kind() }
+    let place = c.at().text()
+    if c.is_track() { place.push(" to ${c.shape.end().text()}") }
+    "line ${c.line} $name ${board.nets[c.net].name} ${c.layers.letters()} at $place"
+}
+
+pub fn Rejected.text(rejected: Rejected) -> str {
+    let out = ""
+    for note in rejected.notes { out.push("$note\n") }
+    out.push(rejected.report.text())
+    out
+}

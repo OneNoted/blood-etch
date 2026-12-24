@@ -1,0 +1,262 @@
+namespace etch
+
+priv const TEST_PIN: str = """
+board Test 20 20
+net P
+net G
+footprint TestPin
+hole A -1.5 0 1.5 0.8
+hole B 1 1 1.5 0.8
+end
+
+"""
+
+test "carriage returns, tabs and empty lines are ignored" {
+    let board = Board.read("\r\nboard A 10 5\r\nnet GND\npad\tJ1.1 GND 0 0 2 1\nvia GND 1 1 1 0.3")?
+    let via = board.copper[1]
+    assert via.is_via() && via.line == 5 && via.net == 0 && via.shape.width() == 1000
+    assert board.copper[0].layers is .Both && board.rules.edge == 500 && board.pin_named("J1.1")? == 0
+}
+
+test "a track statement makes one segment for each step" {
+    let board = Board.read("board A 10 5\nnet S\nnet R\ntrack S F 1 0 2 1 2 3 4 4 3\ntrack R B 1 5 1 8 1")?
+    assert board.copper.len() == 4 && board.copper[1].at().x == 1000
+    assert board.copper.count { c => c.layers is .Front } == 3
+}
+
+test "faults name the line and what is wrong" {
+    assert fault_of("board A 2 2\nnet G\n\nnet G") == "layout line 4: duplicate net G"
+    assert fault_of("board A 2 2\nnet G\npad P.1 G 1 1 2 1\npad P.1 G 1 1 2 1") == "layout line 4: duplicate pad P.1"
+    assert fault_of("board A 2 2\nvia S 1 1 2 1") == "layout line 2: unknown net S"
+    assert fault_of("board A 3 4\nrules 1 1 1 1 1\nrules 1 1 1 1 1").contains("line 3: define rules")
+}
+
+test "the board statement comes first and settings come before copper" {
+    assert fault_of("").contains("missing board")
+    assert fault_of("net G").contains("start with board")
+    assert fault_of("board A 3 0").contains("positive")
+    assert fault_of("board A 3 4\nnet A<").contains("ASCII")
+    assert fault_of("board A 3 4\nnet G\nvia G 1 2 2 1\nrules 1 1 1 1 1").contains("before copper")
+}
+
+test "wrong copper statements are refused" {
+    let head = "board Test 10 5\nnet S\n"
+    for (statement, reason) in [
+        ("a", "unknown statement"), ("via S 1 2 1 1", "smaller"), ("pad J1 S 2 2 2 1", "REF.PIN"),
+        ("track S T 1 0 0 1 1", "F or B"), ("track S F 1 0 0 1 1 3", "expected track"),
+        ("track S B 1 1 1 1 1", "zero-length"), ("track S B 1 1 1 3 4", "45 degree"), ("track S F 1 0 0 0 6", "outside"),
+    ] {
+        assert fault_of("$head$statement").contains(reason)
+    }
+}
+
+test "the last allowed line counts without a line end" {
+    let source = "${"\n".repeat(8191)}board Deck 12 15"
+    for ending in ["", "\n", "\r\n"] {
+        assert fault_of("$source$ending") == "Deck was read"
+        assert fault_of("\n$source$ending").contains("8192")
+    }
+}
+
+test "placements bind nets in the order of the pins" {
+    let board = Board.read("${TEST_PIN}place J1 TestPin 2P F 10 5 0 G P\nplace J2 TestPin 2P F 10 15 180 P G")?
+    let c = board.copper
+    assert board.placements.len() == 2 && c.len() == 4 && c[1].pin_text() == "J1.B"
+    assert c[0].at().x == 8500 && c[0].net == 1 && c[2].net == 0 && c[2].at().x == 11_500
+    assert c[3].at().y == 14_000 && c[3].line == 9
+}
+
+test "a part on the back is mirrored before it is turned" {
+    let board = Board.read("${TEST_PIN}place J1 TestPin 2P B 10 5 90 G P\nplace J2 TestPin 2P F 10 15 270 G P")?
+    let c = board.copper
+    assert c[0].at().y == 6500 && c[1].at() == pt(9000, 4000) && c[3].at() == pt(11_000, 14_000)
+}
+
+test "a reference belongs to one part, one group of loose pads or one mount" {
+    let place = "place J1 TestPin 2P F 10 10 0 P G\n"
+    let loose = "pad J1.C P 3 3 2 1\n"
+    assert fault_of("$TEST_PIN$place$loose").contains("belongs to a placement")
+    assert fault_of("$TEST_PIN$loose$place").contains("already in use")
+    assert fault_of("$TEST_PIN$place$place").contains("already in use")
+    let mount = "mount J1 2 2 1 2\n"
+    for other in [place, loose] {
+        assert fault_of("$TEST_PIN$mount$other").contains("J1") && fault_of("$TEST_PIN$other$mount").contains("J1")
+    }
+}
+
+test "footprints are complete, unique and closed" {
+    let head = "board Test 10 10\nfootprint S\n"
+    for (body, reason) in [
+        ("end", "empty footprint"), ("hole 1 0 0 2 1", "missing end"),
+        ("hole A 0 0 2 1\nhole A 2 0 2 1\nend", "duplicate footprint pin"), ("hole A 0 0 2 2", "smaller"),
+        ("net S", "inside footprint"), ("body 1 1 1 2 0", "increasing corners"),
+        ("body 0 0 1 1 0\nbody 0 0 2 2 0", "duplicate footprint body"), ("body 0 0 1 1", "expected body"),
+        ("land 1 0 0 0 1 rect", "positive"), ("land 1 0 0 1 1 tri", "rect or oval"), ("land 1 0 0 1 1", "expected land"),
+        ("land A 0 0 0.5 0.8 oval 0.25", "closes the aperture"),
+    ] {
+        assert fault_of("$head$body").contains(reason)
+    }
+    assert fault_of("${TEST_PIN}footprint TestPin").contains("duplicate footprint")
+}
+
+test "a placement needs all its nets and a quarter turn" {
+    let head = "${TEST_PIN}place J1 TestPin 2P F "
+    assert fault_of("${head}3 3 0 P").contains("needs 2")
+    assert fault_of("${head}3 3 45 P G").contains("clockwise angle")
+    assert fault_of("${head}3 3 0 P Q").contains("unknown net")
+    assert fault_of("${head}1 2 0 P G").contains("outside board")
+    assert fault_of("${head}30 30 0 P G").contains("origin outside")
+}
+
+test "turned lands swap their sides and stay on their face" {
+    let c = Board.read(CHIP)?.copper
+    assert c[0].layers is .Back && c[0].at().y == 7000 && c[0].form() == "rect"
+    assert c[1].at().y == 5000 && c[1].shape.width() == 1200 && c[1].shape.height() == 801 && c[1].form() == "oval"
+}
+
+test "loose pads group by reference in the order they appear" {
+    let source = """
+    board Test 10 10
+    net +3V3
+    net GND
+    pad J1.A +3V3 6 8 2 1
+    via +3V3 4 4 1 0.4
+    pad J10.1 GND 9 2 1 0.4
+    pad J1.B GND 2 3 1.601 0.8
+    pad j1.B GND 2 9 1 0.4
+    """
+    let parts = Board.read(source)?.components()
+    assert parts.len() == 3 && parts[0].name == "J1" && parts[1].name == "J10" && parts[2].name == "j1"
+    assert parts[0].pads.len() == 2 && parts[0].pads[1].copper == 3 && parts[0].pads[1].offset == pt(-4000, -5000)
+    assert half_mm(parts[0].extent.left) == "1.1995" && half_mm(parts[0].extent.top) == "2.1995"
+}
+
+test "bends turn where their name says" {
+    let (a, b) = (pt(5000, 8000), pt(2000, 6000))
+    assert corner(.Xy, a, b) == pt(2000, 8000) && corner(.Yx, a, b) == pt(5000, 6000)
+    assert corner(.Diag, a, b) == pt(3000, 6000) && corner(.Axis, a, b) == pt(4000, 8000)
+    verify.property(seed: 21, trials: 200) { mut t =>
+        let (p, q) = (pt(t.int_span(0, 30), t.int_span(0, 30)), pt(t.int_span(0, 30), t.int_span(0, 30)))
+        corner(.Diag, p, q) == corner(.Axis, q, p)
+    }
+}
+
+test "a bend shapes only the next leg and disappears when it is not needed" {
+    let board = Board.read("${BUS}route F 0.25 A.1 xy 6,3 12,3 axis B.1")?
+    let c = board.copper
+    assert c.len() == 7 && c[2].shape.end() == pt(6000, 5000) && c[5].shape.end() == pt(16_000, 3000)
+    assert board.check(.None)?.is_clean()
+    for bend in ["xy", "yx", "axis", "diag"] { assert Board.read("${BUS}route B 0.3 A.1 $bend B.1")?.copper.len() == 3 }
+    for (route, reason) in [
+        ("A.1 xy A.1", "zero-length"), ("A.1 xy", "missing endpoint"), ("A.1 xy diag B.1", "adjacent bend"),
+        ("A.1 xy 2,5", "named point"),
+    ] {
+        assert fault_of("${BUS}route B 0.3 $route").contains(reason)
+    }
+}
+
+test "routes meet at stitches and nodes" {
+    let stitched = Board.read("${BUS}stitch mid N 10 5 0.8 0.4\nroute F 0.3 A.1 @mid\nroute B 0.3 @mid B.1")?
+    assert stitched.check(.None)?.is_clean() && stitched.copper.len() == 5 && stitched.copper[2].is_via()
+    let tapped = Board.read("${BUS}node tap N F 10 5\npad C.1 N 10 2 1 0.4\nroute F 0.3 A.1 @tap B.1\nroute F 0.3 @tap C.1")?
+    assert tapped.copper.len() == 6 && tapped.check(.None)?.is_clean()
+    assert Board.read("${BUS}route B 0.3 A.1 3,4 17,4 B.1")?.copper.len() == 5
+}
+
+test "routes stay on their net, their face and named ends" {
+    let head = "${BUS}net M\nnode tap N B 10 5\nnode other M B 11 5\n"
+    for (statement, reason) in [
+        ("route F 0.25 A.1 @tap", "unavailable on F"), ("route B 0.25 A.1 @other", "belongs to M"),
+        ("route B 0.25 A.1 @unknown", "unknown route node"), ("route B 0.25 A.2 @tap", "unknown pin"),
+        ("route B 0.25 A.1 2,3", "named point"), ("route B 0.25 A.1 3,7 B.1", "45 degree"),
+        ("stitch tap N 10 5 0.8 0.4", "duplicate route node"), ("node edge N F 2 20", "outside board"),
+    ] {
+        assert fault_of("$head$statement").contains(reason)
+    }
+    assert fault_of("${CHIP}route F 0.3 D1.A D1.K").contains("unavailable on F")
+}
+
+test "net classes raise the minimum of their nets only" {
+    let board = Board.read("${CLASSES}net E\nclass Bus 0.4 0.21 C E")?
+    assert board.class_of(0).name == "Rail" && board.class_of(1).name == "Default" && board.class_of(4).name == "Bus"
+    assert board.gap_between(0, 1) == 500 && board.gap_between(1, 2) == 400 && board.gap_between(0, 0) == 250
+    assert board.widest_gap() == 500
+    for statement in [
+        "class P 0.5 0.6", "class P 0.5 0.6 A", "class P 0.5 0.6 B B", "class P 0.5 0.6 E", "class Q 0.5 0.2 B",
+        "class Q 0.24 0.6 B", "class DEFAULT 0.4 0.6 B", "class rail 0.4 0.6 B", "pad J.A A 2 3 2 1\nclass P 0.5 0.6 B",
+    ] {
+        assert !fault_of("$CLASSES$statement").contains("was read")
+    }
+}
+
+test "via sizes come from the class, then the board, then the rules" {
+    let source = "${CLASSES}class Servo 0.4 0.3 B\nrouter Servo 1.3 0.7 2\nrouter 1 0.4 10"
+    let board = Board.read(source)?
+    let via = board.via_of(board.class_of(1))
+    assert via.width == 1300 && via.drill == 700 && via.cost == 2000
+    assert board.via_of(board.class_of(0)).width == 1000 && board.via_of(board.class_of(2)).cost == 10_000
+    assert Board.read(CLASSES)?.via_of(board.default_class()).width == 800
+    for (statement, reason) in [
+        ("router Unknown 1 0.5 1", "unknown"), ("router Rail 1 0.29 1", "drill"), ("router Rail 0.81 0.52 1", "annular"),
+        ("router Rail 1 0.5 1\nrouter Rail 1 0.5 3", "once"), ("router 0.8 0.4 0", "positive"),
+        ("router 0.8 0.4 5\nrouter 0.8 0.4 2", "once"), ("pad J.A A 1 1 1 0.5\nrouter Rail 1 0.5 1", "before copper"),
+    ] {
+        assert fault_of("$CLASSES$statement").contains(reason)
+    }
+}
+
+test "mounts are not parts and take no copper" {
+    let board = Board.read(HOLES)?
+    assert board.mounts.len() == 2 && board.pin_count() == 0 && board.components().is_empty() && board.copper.is_empty()
+    assert board.relief(board.mounts[0]) == 4500 && board.relief(board.mounts[1]) == 4200
+    for statement in ["H1 1 2 1 2", "M 3 4 2 1", "J.J 1 1 1 1", "H3 1 5 2", "H3 31 5 2 2", "N 4 5 0 2"] {
+        assert !fault_of("${HOLES}mount $statement").contains("was read")
+    }
+}
+
+test "letters are strokes on the grid of their label" {
+    let face = Typeface { center: pt(5000, 7000), side: .Front, turn: .None, step: 200 }
+    let alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-_/.:><="
+    for i in 0..alphabet.len() {
+        for line in letter_strokes(face, alphabet[i..i + 1])? {
+            line.check()?
+            for p in [line.a, line.b] { assert (p.x - 5000).abs() <= 400 && (p.y - 7000).abs() <= 600 }
+        }
+    }
+    let front = letter_strokes(Typeface { turn: .Quarter, ..face }, "LF")?
+    let back = letter_strokes(Typeface { turn: .Quarter, side: .Back, ..face }, "LF")?
+    assert front[0].a == pt(5600, 6000) && back[0].a == pt(4400, 6000) && back[0].b.x == 5600
+    for text in ["Ω", "abc", "A?", "", " ", "A".repeat(65)] { assert (try letter_strokes(face, text)).is_err() }
+}
+
+test "a legend has ink and no copper" {
+    let board = Board.read(TAG)?
+    assert board.legends.len() == 2 && board.legends[0].text == .Some("A + B") && board.legends[1].strokes.len() == 2
+    assert board.ink_strokes() > 10 && board.copper.is_empty() && board.nets.is_empty()
+    for statement in [
+        "silk F 0.1 2 2 2 2", "silk B 0.2 1 1 2 3", "label F 0 1 0 0.2 0.15 ABC", "label B 10 3 90 0.1 0.2 A",
+        "label F 10 3 0 0.2 0.15", "silk X 0.1 2 2 2 3",
+    ] {
+        assert !fault_of("board T 20 10\n$statement").contains("was read")
+    }
+}
+
+priv fn wired(schedule: str) -> str {
+    try {
+        let report = Board.read(HOP)?.check(.Some(Wiring.read(schedule)?))?
+        report.text()
+    } catch { fault => fault.text() }
+}
+
+test "a wiring schedule finds swapped, missing and extra pins" {
+    assert wired("\nS\tJ1.2 J1.1\r\n") == "Hop   0 violations"
+    let swapped = wired("R J1.2 J1.1")
+    assert swapped.contains("2 violations") && swapped.contains("line 4 J1.2")
+    assert swapped.contains("[assignment] wiring line 1 requires J1.2 on R, found S")
+    let other = wired("S J1.1 J1.3")
+    assert other.contains("[missing] wiring line 1 requires J1.3 on S") && other.contains("[extra] J1.2")
+    assert wired("S J1.1 J1.2\n\nT J1.1 J2.2") == "wiring schedule line 3: J1.1 already assigned on line 1"
+    assert wired("S J1.1 J1.2\nS T.1 T.2").contains("duplicate net S, first on line 1")
+    assert wired("S J1.1").contains("expected NET") && wired("S J1.1 J1").contains("REF.PIN")
+    assert wired("  \r\n").contains("empty wiring")
+}

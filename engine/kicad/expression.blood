@@ -1,0 +1,193 @@
+namespace etch
+
+priv const MAX_LISTS: u64 = 24_576
+priv const MAX_ATOMS: u64 = 65_536
+priv const MAX_DEPTH: u64 = 32
+priv const MAX_ATOM_BYTES: u64 = 4096
+
+pub struct Atom { pub text: str, pub is_quoted: bool }
+
+pub struct Expression {
+    pub head: str
+    pub atoms: Vec<Atom> = []
+    pub children: Vec<Expression> = []
+    pub line: u64
+}
+
+priv struct AtomReader { source: str, at: u64 = 0, line: u64 = 1, lists: u64 = 0, atoms: u64 = 0 }
+
+pub fn read_pcb(source: str) -> Expression fails { Fault } {
+    if source.len() > MAX_SOURCE { fail Fault.too_many(MAX_SOURCE, "bytes in one KiCad board") }
+    let reader = AtomReader { source: source.clone() }
+    try {
+        let root = reader.read_root()?
+        if root.head != "kicad_pcb" || !root.atoms.is_empty() { fail Fault.expected("a kicad_pcb root") }
+        root
+    } catch { fault => fail fault.on(.Pcb, reader.line) }
+}
+
+priv fn AtomReader.read_root(mut reader: AtomReader) -> Expression fails { Fault } {
+    let open: Vec<Expression> = []
+    let root: Option<Expression> = .None
+    while reader.skip_space() is .Some(c) {
+        if root is .Some(_) { fail Fault.wrong(if c == '(' { "second root" } else { "text after the root" }) }
+        match c {
+            '(' => open.push(reader.open_list(open.len())?),
+            ')' => {
+                reader.at += 1
+                let done = open.try_pop() ?? fail Fault.wrong("unexpected closing parenthesis")
+                if open.is_empty() { root = .Some(done) } else { open[open.len() - 1].children.push(done) }
+            },
+            _ => {
+                if open.is_empty() { fail Fault.wrong("atom outside root") }
+                let atom = reader.read_atom()?
+                open[open.len() - 1].atoms.push(atom)
+            },
+        }
+    }
+    if open.try_pop() is .Some(list) {
+        reader.line = list.line
+        fail Fault.wrong("unterminated list")
+    }
+    root ?? fail Fault.expected("a kicad_pcb root")
+}
+
+priv fn AtomReader.skip_space(mut reader: AtomReader) -> Option<u8> {
+    while reader.at < reader.source.len() {
+        let c = reader.source.byte(reader.at)
+        if !is_space(c) { return .Some(c) }
+        if c == '\n' { reader.line += 1 }
+        reader.at += 1
+    }
+    .None
+}
+
+priv fn is_space(c: u8) -> bool { c == ' ' || c == '\t' || c == '\n' || c == '\r' }
+
+priv fn is_separator(c: u8) -> bool { is_space(c) || c == '(' || c == ')' }
+
+priv fn AtomReader.open_list(mut reader: AtomReader, depth: u64) -> Expression fails { Fault } {
+    if depth >= MAX_DEPTH { fail Fault.wrong("nesting exceeds $MAX_DEPTH") }
+    reader.lists += 1
+    if reader.lists > MAX_LISTS { fail Fault.too_many(MAX_LISTS, "lists") }
+    reader.at += 1
+    let line = reader.line
+    match reader.skip_space() {
+        .Some(')') => fail Fault.wrong("empty list"),
+        .Some('(') | .None => fail Fault.wrong("missing list name"),
+        .Some('"') => fail Fault.wrong("quoted list name"),
+        _ => (),
+    }
+    Expression { head: reader.read_atom()?.text, line }
+}
+
+priv fn AtomReader.read_atom(mut reader: AtomReader) -> Atom fails { Fault } {
+    reader.atoms += 1
+    if reader.atoms > MAX_ATOMS { fail Fault.too_many(MAX_ATOMS, "atoms") }
+    if reader.source.byte(reader.at) == '"' { return reader.read_string()? }
+    let start = reader.at
+    while reader.at < reader.source.len() && !is_separator(reader.source.byte(reader.at)) {
+        let c = reader.source.byte(reader.at)
+        if c < ' ' || c > '~' || c == '"' || c == '\\' || c == ';' { fail Fault.wrong("unexpected character in atom") }
+        if reader.at - start >= MAX_ATOM_BYTES { fail Fault.wrong("atom exceeds $MAX_ATOM_BYTES bytes") }
+        reader.at += 1
+    }
+    Atom { text: reader.source[start..reader.at].clone(), is_quoted: false }
+}
+
+priv fn AtomReader.read_string(mut reader: AtomReader) -> Atom fails { Fault } {
+    let start = reader.at
+    let text = ""
+    let run = start + 1
+    let at = run
+    while at < reader.source.len() {
+        let c = reader.source.byte(at)
+        if at - start > MAX_ATOM_BYTES { fail Fault.wrong("string exceeds $MAX_ATOM_BYTES bytes") }
+        if c < ' ' { fail Fault.wrong("control character in string") }
+        if c == '"' {
+            text.push(reader.source[run..at])
+            reader.at = at + 1
+            if reader.at < reader.source.len() && !is_separator(reader.source.byte(reader.at)) {
+                fail Fault.expected("separator after string")
+            }
+            return Atom { text, is_quoted: true }
+        }
+        at += 1
+        if c != '\\' { continue }
+        if at == reader.source.len() { fail Fault.wrong("missing escape character") }
+        text.push(reader.source[run..at - 1])
+        text.push(unescape(reader.source.byte(at))?)
+        at += 1
+        run = at
+    }
+    fail Fault.wrong("unterminated quoted string")
+}
+
+priv fn unescape(c: u8) -> str fails { Fault } {
+    match c {
+        '"' => "\"",
+        '\\' => "\\",
+        'n' => "\n",
+        'r' => "\r",
+        't' => "\t",
+        _ => fail Fault.wrong("unsupported string escape"),
+    }
+}
+
+pub fn Expression.count(list: Expression, head: str) -> u64 { list.children.count { child => child.head == head } }
+
+pub fn Expression.find(list: Expression, head: str) -> Option<view Expression> fails { Fault } {
+    if list.count(head) > 1 { fail Fault.wrong("duplicate $head").on(.Pcb, list.line) }
+    let .Some(i) = list.children.find_index({ child => child.head == head }) else { return .None }
+    .Some(list.children[i])
+}
+
+pub fn Expression.child(list: Expression, head: str) -> view Expression fails { Fault } {
+    let .Some(child) = list.find(head)? else { fail Fault.wrong("missing $head").on(.Pcb, list.line) }
+    child
+}
+
+pub fn Expression.need(list: Expression, low: u64, high: u64) fails { Fault } {
+    if list.atoms.len() < low || list.atoms.len() > high {
+        fail Fault.wrong("wrong number of arguments for ${list.head}").on(.Pcb, list.line)
+    }
+}
+
+pub fn Expression.scalar(list: Expression, head: str) -> str fails { Fault } {
+    let field = list.child(head)?
+    field.need(1, 1)?
+    if !field.children.is_empty() { fail Fault.expected("scalar $head").on(.Pcb, field.line) }
+    field.atoms[0].text.clone()
+}
+
+pub fn Expression.is_switched_off(list: Expression, head: str) -> bool fails { Fault } { list.scalar(head)? == "no" }
+
+pub fn Expression.point(list: Expression) -> Point fails { Fault } {
+    list.need(2, 3)?
+    Point { x: read_kicad_microns(list.atoms[0].text)?, y: read_kicad_microns(list.atoms[1].text)? }
+}
+
+pub fn Expression.position(list: Expression, head: str) -> Point fails { Fault } {
+    let field = list.child(head)?
+    field.need(2, 2)?
+    field.point()?
+}
+
+pub fn Expression.dimension(list: Expression, head: str) -> i64 fails { Fault } {
+    let size = read_kicad_microns(list.scalar(head)?)?
+    if size <= 0 { fail Fault.expected("positive $head") }
+    size
+}
+
+pub fn Expression.side(list: Expression) -> Side fails { Fault } { read_copper_side(list.scalar("layer")?)? }
+
+priv fn read_copper_side(name: str) -> Side fails { Fault } {
+    match name { "F.Cu" => .Front, "B.Cu" => .Back, _ => fail Fault.expected("F.Cu or B.Cu") }
+}
+
+priv fn read_kicad_microns(text: str) -> i64 fails { Fault } {
+    let nanometers = read_nanometers(text)?
+    if nanometers % 1000 != 0 { fail Fault.wrong("submicron value $text") }
+    if nanometers.abs() > 500_000_000 { fail Fault.wrong("coordinate exceeds 500 mm") }
+    nanometers / 1000
+}

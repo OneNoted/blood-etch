@@ -1,0 +1,51 @@
+namespace etch
+
+@derive(Copy, Eq)
+pub struct Point { pub x: i64 = 0, pub y: i64 = 0 }
+
+pub fn Point.plus(a: Point, b: Point) -> Point { Point { x: a.x + b.x, y: a.y + b.y } }
+
+pub fn Point.minus(a: Point, b: Point) -> Point { Point { x: a.x - b.x, y: a.y - b.y } }
+
+pub fn Point.doubled(p: Point) -> Point { Point { x: 2 * p.x, y: 2 * p.y } }
+
+pub fn Point.flipped(p: Point) -> Point { Point { x: -p.x, y: p.y } }
+
+pub fn Point.squared_distance(a: Point, b: Point) -> i64 { square(a.x - b.x) + square(a.y - b.y) }
+
+pub fn Point.text(p: Point) -> str { "${mm(p.x)},${mm(p.y)}" }
+
+pub fn square(n: i64) -> i64 { n * n }
+
+@derive(Copy, Eq, std.Variants)
+pub enum Turn { None, Quarter, Half, ThreeQuarters }
+
+pub fn Turn.degrees(turn: Turn) -> i64 {
+    match turn { .None => 0, .Quarter => 90, .Half => 180, .ThreeQuarters => 270 }
+}
+
+pub fn Turn.of_degrees(degrees: i64) -> Option<Turn> {
+    Turn.values().find { turn => turn.degrees() == degrees }
+}
+
+pub fn Turn.read(text: str) -> Turn fails { Fault } {
+    for turn in Turn.values() {
+        if text == "${turn.degrees()}" { return turn }
+    }
+    fail Fault.wrong("clockwise angle must be 0, 90, 180 or 270")
+}
+
+pub fn Turn.inverse(turn: Turn) -> Turn {
+    match turn { .Quarter => .ThreeQuarters, .ThreeQuarters => .Quarter, _ => turn }
+}
+
+pub fn Turn.is_sideways(turn: Turn) -> bool { turn is .Quarter | .ThreeQuarters }
+
+pub fn Point.turned(p: Point, turn: Turn) -> Point {
+    match turn {
+        .None => p,
+        .Quarter => Point { x: -p.y, y: p.x },
+        .Half => Point { x: -p.x, y: -p.y },
+        .ThreeQuarters => Point { x: p.y, y: -p.x },
+    }
+}

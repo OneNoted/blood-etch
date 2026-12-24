@@ -1,0 +1,97 @@
+namespace etch
+
+@derive(Copy)
+pub struct Reconnect { pub width: i64, pub pitch: i64, pub order: Option<Order> }
+
+pub struct EditScript {
+    priv moves: Map<str, Pose>
+    priv values: Map<str, str>
+    priv guards: Set<str>
+    priv cleared: Set<u64>
+    pub reconnect: Option<Reconnect> = .None
+}
+
+pub fn EditScript.read(board: Board, source: str, script: str) -> EditScript fails { Fault } {
+    let statements = read_statements(script, .Script)?
+    if statements.is_empty() { fail Fault.expected("revise NAME WIDTH HEIGHT") }
+    let plan = EditScript { moves: Map.new(), values: Map.new(), guards: Set.new(), cleared: Set.new() }
+    let original = source.split("\n")
+    let line: u64 = 0
+    try {
+        line = statements[0].line
+        check_target(board, statements[0])?
+        for i in 1..statements.len() {
+            line = statements[i].line
+            plan.read_line(board, original, statements[i])?
+        }
+        plan
+    } catch { fault => fail fault.on(.Script, line) }
+}
+
+priv fn check_target(board: Board, s: Statement) fails { Fault } {
+    if s.word() != "revise" || s.len() != 4 { fail Fault.expected("revise NAME WIDTH HEIGHT") }
+    if s.words[1] != board.name || s.microns(2)? != board.width || s.microns(3)? != board.height {
+        fail Fault.expected("revise ${board.name} ${mm(board.width)} ${mm(board.height)}")
+    }
+}
+
+priv fn EditScript.read_line(mut plan: EditScript, board: Board, original: Vec<str>, s: Statement) fails { Fault } {
+    if plan.reconnect is .Some(_) { fail Fault.wrong("connect must be the final instruction") }
+    match s.word() {
+        "connect" => { plan.reconnect = .Some(read_reconnect(s)?) },
+        "rip" => {
+            if s.len() < 2 { fail Fault.expected("rip NET ...") }
+            for i in 1..s.len() {
+                let name = s.words[i]
+                if !plan.cleared.insert(board.net_named(name)?) { fail Fault.repeated("rip target", name, .None) }
+            }
+        },
+        "move" | "value" | "expect" if s.len() >= 2 => {
+            let part = s.words[1]
+            let .Some(placement) = board.placement_named(part) else { fail Fault.wrong("no placement for $part") }
+            plan.read_change(board, placement, original[placement.line - 1], s)?
+        },
+        _ => fail Fault.expected("move, value, expect, rip or connect"),
+    }
+}
+
+priv fn read_reconnect(s: Statement) -> Reconnect fails { Fault } {
+    if s.len() != 3 && s.len() != 4 { fail Fault.expected("connect WIDTH PITCH [ORDER]") }
+    let order: Option<Order> = if s.len() == 3 { .Some(.Nets) } else { read_order(s.words[3])? }
+    Reconnect { width: s.size(1)?, pitch: s.size(2)?, order }
+}
+
+priv fn read_order(word: str) -> Option<Order> fails { Fault } {
+    for order in Order.values() { if word == order.name() { return .Some(order) } }
+    if word != "best" { fail Fault.wrong("routing order must be nets, reverse, short, long or best") }
+    .None
+}
+
+priv fn EditScript.read_change(mut plan: EditScript, board: Board, placement: Placement, original: str, s: Statement) fails { Fault } {
+    let part = placement.part
+    match s.word() {
+        "expect" => {
+            if !plan.guards.insert(part.clone()) { fail Fault.wrong("duplicate guard for $part") }
+            if s.words[1..] != original.split_whitespace()[1..] { fail Fault.wrong("stale placement for $part") }
+        },
+        "value" => {
+            if s.len() != 3 { fail Fault.expected("value REF VALUE") }
+            if plan.values.contains(part) { fail Fault.wrong("duplicate value for $part") }
+            plan.values.insert(part.clone(), s.name(2)?)
+        },
+        _ => {
+            if s.len() != 6 { fail Fault.expected("move REF F|B X Y ANGLE") }
+            if plan.moves.contains(part) { fail Fault.wrong("duplicate move for $part") }
+            let pose = Pose { side: s.side(2)?, at: s.point(3)?, turn: s.turn(5)? }
+            if !board.contains(pose.at) { fail Fault.wrong("placement origin outside board") }
+            plan.moves.insert(part.clone(), pose)
+        },
+    }
+}
+
+pub fn EditScript.apply(plan: EditScript, placement: Placement) -> Placement {
+    let next = placement.clone()
+    next.pose = plan.moves.lookup(placement.part) ?? placement.pose
+    next.value = plan.values.lookup(placement.part) ?? placement.value.clone()
+    next
+}

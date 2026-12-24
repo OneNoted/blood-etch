@@ -1,0 +1,108 @@
+namespace etch
+
+pub const MAX_SOURCE: u64 = 524_288
+
+pub struct Statement { pub line: u64, pub words: Vec<str> }
+
+pub fn read_statements(source: str, document: Document) -> Vec<Statement> fails { Fault } {
+    let (max_lines, max_bytes) = document.limits()
+    if source.len() > MAX_SOURCE { fail Fault.too_many(MAX_SOURCE, "bytes in one ${document.title()}") }
+    let statements: Vec<Statement> = []
+    let line: u64 = 0
+    for text in source.lines() {
+        line += 1
+        if line > max_lines { fail Fault.too_many(max_lines, "lines in one ${document.title()}") }
+        if text.len() > max_bytes { fail Fault.too_many(max_bytes, "bytes on one line").on(document, line) }
+        let words = text.split_whitespace()
+        if !words.is_empty() { statements.push(Statement { line, words }) }
+    }
+    statements
+}
+
+priv fn check_log_header(statements: Vec<Statement>, word: str, name: str, document: Document) fails { Fault } {
+    let wanted = Fault.expected("$word $name")
+    if statements.is_empty() { fail wanted }
+    let words = statements[0].words
+    if words.len() != 2 || words[0] != word || words[1] != name { fail wanted.on(document, statements[0].line) }
+}
+
+priv fn Document.limits(document: Document) -> (u64, u64) {
+    match document {
+        .Layout | .Wiring | .Readings => (8192, 4096),
+        .Script => (2048, 4096),
+        .Jig => (512, 4096),
+        .Samples => (513, 512),
+        .Capture => (1025, 128),
+        .Recipe => (128, 256),
+        .Pcb | .Gerber | .Drill => (32_768, 4096),
+    }
+}
+
+pub fn Statement.word(s: Statement) -> view str { s.words[0] }
+
+pub fn Statement.len(s: Statement) -> u64 { s.words.len() }
+
+pub fn Statement.expect(s: Statement, form: str) fails { Fault } {
+    let words = form.split_whitespace()
+    let count = words.len()
+    let complete = if words[count - 1] == "..." { s.len() >= count - 1 } else { s.len() == count }
+    if !complete { fail Fault.expected("$form") }
+}
+
+pub fn Statement.name(s: Statement, i: u64) -> str fails { Fault } {
+    check_name(s.words[i])?
+    s.words[i].clone()
+}
+
+pub fn Statement.microns(s: Statement, i: u64) -> i64 fails { Fault } { etch.microns(s.words[i])? }
+
+pub fn Statement.size(s: Statement, i: u64) -> i64 fails { Fault } { positive_microns(s.words[i])? }
+
+pub fn Statement.point(s: Statement, i: u64) -> Point fails { Fault } {
+    Point { x: s.microns(i)?, y: s.microns(i + 1)? }
+}
+
+pub fn Statement.offset(s: Statement, i: u64) -> Point fails { Fault } {
+    Point { x: signed_microns(s.words[i])?, y: signed_microns(s.words[i + 1])? }
+}
+
+pub fn Statement.polyline(s: Statement, first: u64) -> Vec<Line> fails { Fault } {
+    let lines: Vec<Line> = []
+    let a = s.point(first)?
+    let i = first + 2
+    while i < s.len() {
+        let line = Line { a, b: s.point(i)? }
+        line.check()?
+        lines.push(line)
+        a = line.b
+        i += 2
+    }
+    lines
+}
+
+pub fn Statement.side(s: Statement, i: u64) -> Side fails { Fault } { Side.read(s.words[i])? }
+
+pub fn Statement.turn(s: Statement, i: u64) -> Turn fails { Fault } { Turn.read(s.words[i])? }
+
+pub fn check_name(text: str) fails { Fault } {
+    if text.is_empty() || text.len() > 40 { fail Fault.expected("1 to 40 name characters") }
+    let bytes: [u8] = text
+    for c in bytes {
+        if !std.text.is_ascii_alnum(c) && c != '_' && c != '+' && c != '-' {
+            fail Fault.wrong("names use ASCII letters, digits, +, - and _")
+        }
+    }
+}
+
+@derive(Eq)
+pub struct Pin { pub part: str, pub number: str }
+
+pub fn Pin.read(text: str) -> Pin fails { Fault } {
+    let halves = text.split_once(".") ?? fail Fault.expected("REF.PIN")
+    if halves.after.contains(".") { fail Fault.expected("REF.PIN") }
+    check_name(halves.before)?
+    check_name(halves.after)?
+    Pin { part: halves.before.clone(), number: halves.after.clone() }
+}
+
+pub fn Pin.text(pin: Pin) -> str { "${pin.part}.${pin.number}" }

@@ -1,0 +1,146 @@
+namespace etch
+
+pub fn Board.match_pads(board: Board, root: Expression, names: NetNames) fails { Fault } {
+    let parts: Set<str> = Set.new()
+    let pins: Set<str> = Set.new()
+    for part in root.children {
+        if part.head != "footprint" { continue }
+        try { board.match_footprint(part, names, mut parts, mut pins)? } catch { fault => fail fault.on(.Pcb, part.line) }
+    }
+    for c in board.copper {
+        if c.is_pad() && !pins.contains(c.pin_text()) { fail Fault.wrong("missing terminal ${c.pin_text()}") }
+    }
+    for mount in board.mounts {
+        if !parts.contains(mount.part) { fail Fault.wrong("missing mounting hole ${mount.part}") }
+    }
+}
+
+priv fn Board.match_footprint(
+    board: Board,
+    part: Expression,
+    names: NetNames,
+    mut parts: Set<str>,
+    mut pins: Set<str>,
+) fails { Fault } {
+    let name = read_reference(part)?
+    let at = part.child("at")?
+    let pose = Pose { at: at.point()?, side: part.side()?, turn: read_turn(at)? }
+    if !parts.insert(name.clone()) { fail Fault.repeated("footprint", name, .None) }
+    let mount: Option<u64> = match board.owner_of(name) {
+        .None => fail Fault.wrong("unexpected footprint $name"),
+        .Some(.Mounted(i)) => {
+            if part.count("pad") != 1 { fail Fault.wrong("$name needs one unplated hole") }
+            .Some(i)
+        },
+        .Some(.Placed(i)) => {
+            if board.placements[i].pose != pose { fail Fault.wrong("$name placement changed") }
+            .None
+        },
+        .Some(.Loose) => .None,
+    }
+    for pad in part.children {
+        if pad.head != "pad" { continue }
+        try {
+            pad.need(3, 3)?
+            check_pad_options(pad)?
+            if mount is .Some(i) { match_mount(pad, board.mounts[i], pose)? } else { board.match_pad(pad, names, name, pose, mut pins)? }
+        } catch { fault => fail fault.on(.Pcb, pad.line) }
+    }
+}
+
+priv fn read_reference(part: Expression) -> str fails { Fault } {
+    let found: Option<str> = .None
+    for field in part.children {
+        if field.head != "property" { continue }
+        field.need(2, 2)?
+        if field.atoms[0].text != "Reference" { continue }
+        if found is .Some(_) { fail Fault.wrong("duplicate Reference property") }
+        check_name(field.atoms[1].text)?
+        found = .Some(field.atoms[1].text.clone())
+    }
+    found ?? fail Fault.wrong("footprint has no Reference property")
+}
+
+priv fn read_turn(at: Expression) -> Turn fails { Fault } {
+    if at.atoms.len() < 3 { return .None }
+    let degrees = read_nanometers(at.atoms[2].text)?
+    if degrees % 90_000_000 != 0 { fail Fault.expected("a quarter turn") }
+    let clockwise = (360 - degrees / 1_000_000 % 360) % 360
+    Turn.of_degrees(clockwise) ?? fail Fault.expected("a quarter turn")
+}
+
+priv fn check_pad_options(pad: Expression) fails { Fault } {
+    for field in pad.children {
+        let is_known = match field.head {
+            "net" | "size" | "at" | "layers" | "drill" | "solder_paste_margin" | "uuid" | "tstamp" => true,
+            "remove_unused_layers" => pad.is_switched_off(field.head)?,
+            _ => false,
+        }
+        if !is_known { fail Fault.wrong("unsupported pad option ${field.head}") }
+    }
+}
+
+priv fn pad_center(pad: Expression, pose: Pose) -> Point fails { Fault } {
+    pose.at.plus(pad.child("at")?.point()?.turned(pose.turn))
+}
+
+priv fn Board.match_pad(
+    board: Board,
+    pad: Expression,
+    names: NetNames,
+    part: str,
+    pose: Pose,
+    mut pins: Set<str>,
+) fails { Fault } {
+    let pin = "$part.${pad.atoms[0].text}"
+    if !pins.insert(pin.clone()) { fail Fault.wrong("duplicate $pin") }
+    let index = board.find_pin(pin) ?? fail Fault.wrong("unexpected terminal $pin")
+    let copper = board.copper[index]
+    let (net, wanted) = (names.of(pad)?, board.nets[copper.net].name.clone())
+    if net != wanted { fail Fault.wrong("$pin on $net, expected $wanted") }
+    if copper.at() != pad_center(pad, pose)? { fail Fault.wrong("$pin moved") }
+    match copper.role {
+        .Land { paste, .. } => check_land(pad, copper, paste)?,
+        _ => check_round_pad(pad, "thru_hole", copper.shape.width(), copper.drill() ?? 0)?,
+    }
+}
+
+priv fn match_mount(pad: Expression, mount: Mount, pose: Pose) fails { Fault } {
+    if pad.atoms[0].text != "" || pad.find("net")? is .Some(_) {
+        fail Fault.wrong("unexpected electrical assignment for mount")
+    }
+    if mount.at != pad_center(pad, pose)? { fail Fault.wrong("mounting hole moved") }
+    check_round_pad(pad, "np_thru_hole", mount.drill, mount.drill)?
+}
+
+priv fn check_round_pad(pad: Expression, kind: str, diameter: i64, drill: i64) fails { Fault } {
+    if pad.atoms[1].text != kind || pad.atoms[2].text != "circle" { fail Fault.expected("$kind circle") }
+    if pad.position("size")? != (Point { x: diameter, y: diameter }) { fail Fault.wrong("changed circular pad diameter") }
+    if pad.dimension("drill")? != drill { fail Fault.wrong("changed drill diameter") }
+    check_layers(pad, ["*.Cu", "*.Mask"])?
+    if pad.find("solder_paste_margin")? is .Some(_) { fail Fault.wrong("unexpected through-hole paste setting") }
+}
+
+priv fn check_land(pad: Expression, land: Copper, paste: Paste) fails { Fault } {
+    if pad.atoms[1].text != "smd" || pad.atoms[2].text != land.form() { fail Fault.wrong("changed surface pad shape") }
+    if pad.find("drill")? is .Some(_) { fail Fault.wrong("surface pad cannot have a drill") }
+    let size = pad.position("size")?
+    let turned = if read_turn(pad.child("at")?)?.is_sideways() { Point { x: size.y, y: size.x } } else { size }
+    if turned != (Point { x: land.shape.width(), y: land.shape.height() }) { fail Fault.wrong("changed land dimensions") }
+    let side = land.layers.letters()
+    let wanted: Vec<str> = ["$side.Cu", "$side.Mask"]
+    if paste is .Inset(_) { wanted.push("$side.Paste") }
+    check_layers(pad, wanted)?
+    let margin = if pad.find("solder_paste_margin")? is .Some(_) {
+        -read_kicad_microns(pad.scalar("solder_paste_margin")?)?
+    } else { 0 }
+    if margin != if paste is .Inset(inset) { inset } else { 0 } { fail Fault.wrong("changed paste inset") }
+}
+
+priv fn check_layers(pad: Expression, wanted: Vec<str>) fails { Fault } {
+    let layers = pad.child("layers")?
+    layers.need(wanted.len(), wanted.len())?
+    for name in wanted {
+        if !layers.atoms.any({ atom => atom.text == name }) { fail Fault.wrong("missing layer $name") }
+    }
+}

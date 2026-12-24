@@ -1,0 +1,144 @@
+namespace etch
+
+@derive(Copy, Eq)
+pub struct Matrix { pub rows: u64, pub columns: u64 }
+
+@derive(Copy, Eq)
+pub struct Edges { pub forward: u64, pub back: u64 }
+
+pub fn Matrix.new(rows: u64, columns: u64) -> Option<Matrix> {
+    if rows < 1 || rows > 6 || columns < 1 || columns > 6 { .None } else { .Some(Matrix { rows, columns }) }
+}
+
+pub fn Matrix.len(m: Matrix) -> u64 { m.rows * m.columns }
+
+pub fn Matrix.fits(m: Matrix, cells: u64) -> bool { cells >> m.len() == 0 }
+
+pub fn Matrix.cell(m: Matrix, row: u64, column: u64) -> u64 { 1 << (row * m.columns + column) }
+
+pub fn Matrix.full_row(m: Matrix) -> u64 { std.u64.mask_below(m.columns) }
+
+pub fn Matrix.row(m: Matrix, cells: u64, row: u64) -> u64 { (cells >> (row * m.columns)) & m.full_row() }
+
+pub fn Matrix.sense(m: Matrix, edges: Edges) -> u64 {
+    let low = edges.forward
+    for bridge in 0..m.rows {
+        let linked = m.row(edges.back, bridge)
+        let reached = m.row(low, bridge)
+        if linked == 0 || reached == 0 { continue }
+        for row in 0..m.rows {
+            if m.row(low, row) & linked != 0 { low |= reached << (row * m.columns) }
+        }
+    }
+    low
+}
+
+pub fn Matrix.path(m: Matrix, edges: Edges, row: u64, column: u64) -> Vec<u64> {
+    let goal = m.rows + column
+    let parents: [Option<u64>; 12] = [.None; 12]
+    let queue: Vec<u64> = [row]
+    parents[row] = .Some(row)
+    let next: u64 = 0
+    while next < queue.len() && parents[goal] is .None {
+        let node = queue[next]
+        next += 1
+        for target in 0..m.rows + m.columns {
+            if parents[target] is .Some(_) || !m.conducts(edges, node, target) { continue }
+            parents[target] = .Some(node)
+            queue.push(target)
+        }
+    }
+    let path: Vec<u64> = []
+    let at = goal
+    while parents[at] is .Some(parent) {
+        path.push(at)
+        if at == row { break }
+        at = parent
+    }
+    path.reverse()
+    path
+}
+
+priv fn Matrix.conducts(m: Matrix, edges: Edges, from: u64, to: u64) -> bool {
+    if (from < m.rows) == (to < m.rows) { return false }
+    if from < m.rows {
+        edges.forward & m.cell(from, to - m.rows) != 0
+    } else {
+        edges.back & m.cell(to, from - m.rows) != 0
+    }
+}
+
+pub fn Matrix.certain(m: Matrix, present: u64, low: u64, is_isolated: bool) -> Option<u64> {
+    let candidates = present & low
+    if is_isolated { return if candidates == low { .Some(low) } else { .None } }
+    if m.sense(Edges { forward: candidates, back: candidates }) != low { return .None }
+    let required: u64 = 0
+    for i in 0..m.len() {
+        let cell: u64 = 1 << i
+        if candidates & cell != 0 && !m.explains(candidates - cell, low) { required |= cell }
+    }
+    .Some(required)
+}
+
+pub fn Matrix.explains(m: Matrix, pressed: u64, low: u64) -> bool {
+    m.sense(Edges { forward: pressed, back: pressed }) == low
+}
+
+pub fn Matrix.fewest(m: Matrix, candidates: u64, low: u64, is_isolated: bool) -> u64 {
+    if is_isolated { return candidates }
+    let chord = candidates
+    for i in 0..m.len() {
+        let cell: u64 = 1 << i
+        if chord & cell != 0 && m.explains(chord - cell, low) { chord -= cell }
+    }
+    chord
+}
+
+pub fn Matrix.count_chords(m: Matrix, possible: u64, low: u64, is_isolated: bool) -> u64 {
+    if is_isolated { return 1 }
+    let (count, seen): (u64, u64) = (1, 0)
+    for row in 0..m.rows {
+        let columns = m.row(low, row)
+        if columns == 0 || seen & columns != 0 { continue }
+        count *= count_connected(m.component(possible, low, columns))
+        seen |= columns
+    }
+    count
+}
+
+priv fn Matrix.component(m: Matrix, possible: u64, low: u64, columns: u64) -> Vec<u64> {
+    let neighbors: Vec<u64> = Vec.filled(columns.popcount(), 0)
+    for row in 0..m.rows {
+        if m.row(low, row) != columns { continue }
+        let (rank, edges): (u64, u64) = (0, 0)
+        for column in 0..m.columns {
+            if !columns.bit(column) { continue }
+            if possible & m.cell(row, column) != 0 { edges |= 1 << rank }
+            rank += 1
+        }
+        neighbors.push(edges)
+    }
+    neighbors
+}
+
+@derive(Copy)
+priv struct Subsets { all: u64, connected: u64 }
+
+priv fn count_connected(neighbors: Vec<u64>) -> u64 {
+    let ways: Vec<Subsets> = [Subsets { all: 1, connected: 0 }]
+    for i in 0..neighbors.len() {
+        let added: u64 = 1 << i
+        for others in 0..added {
+            let group = added | others
+            let all = ways[others].all << (others & neighbors[i]).popcount()
+            let connected = all
+            let outside = others
+            while outside != 0 {
+                connected -= ways[group - outside].connected * ways[outside].all
+                outside = (outside - 1) & others
+            }
+            ways.push(Subsets { all, connected })
+        }
+    }
+    ways[ways.len() - 1].connected
+}

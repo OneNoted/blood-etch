@@ -1,0 +1,60 @@
+namespace etch
+
+pub struct Pad { pub number: str, pub copper: u64, pub offset: Point }
+
+pub struct Component {
+    pub name: str
+    pub pose: Pose
+    pub footprint: str
+    pub value: str
+    pub body: Option<Body> = .None
+    pub pads: Vec<Pad> = []
+    pub extent: Bounds
+}
+
+pub fn Board.components(board: Board) -> Vec<Component> {
+    let parts: Vec<Component> = []
+    let known: Map<str, u64> = Map.new()
+    for i in 0..board.copper.len() {
+        let c = board.copper[i]
+        let .Some(pin) = c.pin() else { continue }
+        let index = known.lookup(pin.part) ?? parts.len()
+        if index == parts.len() {
+            known.insert(pin.part.clone(), index)
+            parts.push(board.component(pin.part, c))
+        }
+        let offset = c.at().minus(parts[index].pose.at)
+        parts[index].pads.push(Pad { number: pin.number.clone(), copper: i, offset })
+        parts[index].extent = parts[index].extent.union(c.shape.bounds())
+    }
+    parts
+}
+
+priv fn Board.component(board: Board, name: str, first: Copper) -> Component {
+    let extent = first.shape.bounds()
+    let .Some(placement) = board.placement_named(name) else {
+        let inline = "Inline_$name"
+        return Component { name: "$name", pose: Pose { at: first.at() }, footprint: inline.clone(), value: inline, extent }
+    }
+    Component {
+        name: "$name", pose: placement.pose, footprint: placement.footprint.clone(), value: placement.value.clone(),
+        body: board.placed_body(placement), extent,
+    }
+}
+
+pub fn Board.placed_body(board: Board, placement: Placement) -> Option<Body> {
+    let .Some(footprint) = board.footprints.get_view(placement.footprint) else { return .None }
+    if footprint.body is .Some(body) { .Some(body.placed(placement.pose)) } else { .None }
+}
+
+pub fn Component.outline(part: Component) -> Bounds {
+    if part.body is .Some(body) { part.extent.union(body.bounds()).outward() } else { part.extent.outward() }
+}
+
+pub fn Component.courtyard(part: Component) -> Option<Bounds> {
+    if part.body is .Some(body) { .Some(part.outline().grown(2 * body.margin)) } else { .None }
+}
+
+pub fn Component.is_through_hole(part: Component, board: Board) -> bool {
+    part.pads.any { pad => board.copper[pad.copper].drill() is .Some(_) }
+}

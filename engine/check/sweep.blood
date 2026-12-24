@@ -1,0 +1,81 @@
+namespace etch
+
+priv const MAX_SCANS: u64 = 524_288
+priv const MAX_CANDIDATES: u64 = 32_768
+
+@derive(Copy)
+pub struct Solid { pub shape: Shape, pub layers: Layers }
+
+@derive(Copy)
+pub struct Pair { pub a: u64, pub b: u64, pub distance: Reach }
+
+@derive(Copy)
+priv struct Span { start: i64, stop: i64, low: i64, high: i64, index: u64 }
+
+pub fn nearby_pairs(
+    solids: Vec<Solid>,
+    sheet: Bounds,
+    reach: i64,
+    gap: (u64, u64) -> i64,
+) -> Vec<Pair> fails { Fault } {
+    let spans = sorted_spans(solids, sheet)
+    let pairs: Vec<Pair> = []
+    let (scans, candidates): (u64, u64) = (0, 0)
+    for i in 0..spans.len() {
+        let one = spans[i]
+        for j in (i + 1)..spans.len() {
+            let two = spans[j]
+            if two.start > one.stop + 2 * reach { break }
+            scans += 1
+            if scans > MAX_SCANS { fail Fault.wrong("layout too dense for pair sweep") }
+            if one.is_beyond(two, reach) || !solids[one.index].layers.meet(solids[two.index].layers) { continue }
+            let target = gap(one.index, two.index)
+            if one.is_beyond(two, target) { continue }
+            candidates += 1
+            if candidates > MAX_CANDIDATES { fail Fault.too_many(MAX_CANDIDATES, "nearby copper pairs") }
+            let (a, b) = (solids[one.index].shape, solids[two.index].shape)
+            let distance = a.distance(b)
+            if distance <= a.reach(b, target) { pairs.push(Pair { a: one.index, b: two.index, distance }) }
+        }
+    }
+    pairs
+}
+
+priv fn Span.is_beyond(one: Span, two: Span, gap: i64) -> bool {
+    two.start > one.stop + 2 * gap || two.low > one.high + 2 * gap || one.low > two.high + 2 * gap
+}
+
+priv fn sorted_spans(solids: Vec<Solid>, sheet: Bounds) -> Vec<Span> {
+    let boxes = [solid.shape.bounds() for solid in solids]
+    let (across, down): (i64, i64) = (0, 0)
+    for b in boxes {
+        across += b.width()
+        down += b.height()
+    }
+    let is_horizontal = across * sheet.height() <= down * sheet.width()
+    let spans: Vec<Span> = []
+    for index in 0..boxes.len() {
+        let b = boxes[index]
+        spans.push(if is_horizontal {
+            Span { start: b.left, stop: b.right, low: b.top, high: b.bottom, index }
+        } else {
+            Span { start: b.top, stop: b.bottom, low: b.left, high: b.right, index }
+        })
+    }
+    spans.sort_by { a, b => a.start.cmp(b.start) }
+    spans
+}
+
+pub fn Copper.solid(c: Copper) -> Solid { Solid { shape: c.shape, layers: c.layers } }
+
+pub fn Board.solids(board: Board) -> Vec<Solid> { [c.solid() for c in board.copper] }
+
+pub fn Board.pairs_within(board: Board, window: i64) -> Vec<Pair> fails { Fault } {
+    nearby_pairs(board.solids(), board.sheet(), window + board.widest_gap()) { a, b =>
+        window + board.gap_between(board.copper[a].net, board.copper[b].net)
+    }?
+}
+
+pub fn Board.touching_pairs(board: Board) -> Vec<Pair> fails { Fault } {
+    nearby_pairs(board.solids(), board.sheet(), 0) { _, _ => 0 }?
+}

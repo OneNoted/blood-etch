@@ -1,0 +1,89 @@
+namespace etch
+
+pub fn Board.draw_paste(board: Board, side: Side) -> str fails { Fault } {
+    let out = open_board_svg(board, "${side.word()} paste")
+    open_mirror(board, side, mut out)
+    let openings: u64 = 0
+    for c in board.copper {
+        let .Land { paste: .Inset(margin), .. } = c.role else { continue }
+        let .Land { center, width, height, form } = c.shape else { continue }
+        if c.layers != side.layers() { continue }
+        let shape: Shape = .Land { center, width: width - 2 * margin, height: height - 2 * margin, form }
+        let opening = Copper { shape, ..c.clone() }
+        draw_shape(shape, "black", copper_title(board, opening), mut out)
+        openings += 1
+    }
+    if openings == 0 { fail Fault.wrong("no paste openings on the ${side.word()} face") }
+    close_mirror(side, mut out)
+    out.push("</svg>\n")
+    out
+}
+
+pub fn Board.draw_silk(board: Board, side: Side) -> str {
+    let out = open_board_svg(board, "${side.word()} legend")
+    open_mirror(board, side, mut out)
+    out.push("<g stroke-linecap='round' stroke='#101820'>\n")
+    for legend in board.legends {
+        if legend.side != side { continue }
+        out.push("<g stroke-width='${2 * legend.width}'><title>Legend line ${legend.line}</title>\n")
+        for line in legend.strokes {
+            let (a, b) = (line.a.doubled(), line.b.doubled())
+            out.push("<path d='M${a.x} ${a.y}L${b.x} ${b.y}'/>\n")
+        }
+        out.push("</g>\n")
+    }
+    out.push("</g>\n")
+    close_mirror(side, mut out)
+    out.push("</svg>\n")
+    out
+}
+
+pub fn Board.draw_assembly(board: Board, side: Side) -> str {
+    let parts = [part.clone() for part in board.components() if part.pose.side == side]
+    let out = open_board_svg(board, "${side.word()} assembly")
+    out.push("<rect width='${2 * board.width}' height='${2 * board.height}' fill='white' stroke='#102939' stroke-width='360'/>\n")
+    open_mirror(board, side, mut out)
+    draw_mounts(board, side, MountInk { line: "#102939", fill: "white" }, mut out)
+    for c in board.copper {
+        if c.is_track() || !c.layers.include(side) { continue }
+        draw_shape(c.shape, "#bec9ce", copper_title(board, c), mut out)
+        if c.drill() is .Some(drill) { draw_bore(c.at(), drill, " fill='white'", mut out) }
+    }
+    for part in parts { draw_part(board, part, mut out) }
+    out.push("<g text-anchor='middle' dominant-baseline='central' font-family='sans-serif' font-weight='700' ")
+    out.push("fill='#102939' stroke='white' paint-order='stroke' stroke-linejoin='round'>\n")
+    for part in parts { draw_reference(part, mut out) }
+    out.push("</g>\n")
+    close_mirror(side, mut out)
+    out.push("</svg>\n")
+    out
+}
+
+priv fn draw_part(board: Board, part: Component, mut out: str) {
+    let first = board.copper[part.pads[0].copper]
+    out.push("<g><title>${part.name} / ${part.value} / ${part.footprint} / ${first.pin_text()}</title>\n")
+    if part.body is .Some(body) && part.courtyard() is .Some(yard) {
+        out.push(rect_of(yard))
+        out.push(" stroke='#448b89' stroke-width='130' stroke-dasharray='420 280' fill='none'/>\n")
+        out.push(rect_of(body.bounds()))
+        out.push(" stroke='#102939' stroke-width='220' fill='#b9e8e4' fill-opacity='0.35'/>\n")
+    }
+    match first.shape {
+        .Land { form, .. } => {
+            out.push(rect_of(first.shape.bounds()))
+            if form is .Oval { out.push(" rx='${first.shape.thickness()}'") }
+        },
+        _ => out.push("<circle cx='${2 * first.at().x}' cy='${2 * first.at().y}' r='${first.shape.width() + 140}'"),
+    }
+    out.push(" stroke-width='230' fill='none' stroke='#bf3822'/>\n</g>\n")
+}
+
+priv fn draw_reference(part: Component, mut out: str) {
+    let b = if part.body is .Some(body) { body.bounds() } else { part.extent }
+    let (x, y) = ((b.left + b.right) / 2, (b.top + b.bottom) / 2)
+    let widest = b.width() * 5 / 4 / part.name.len().to_i64()
+    let size = max(1, min(3200, min(widest, b.height() * 3 / 5)))
+    out.push("<text x='$x' y='$y' font-size='$size' stroke-width='${size / 3}'")
+    if part.pose.side is .Back { out.push(" transform='translate(${2 * x} 0) scale(-1 1)'") }
+    out.push(">${part.name}</text>\n")
+}

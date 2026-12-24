@@ -1,0 +1,59 @@
+namespace etch
+
+@derive(Copy, Eq)
+pub struct Bounds { pub left: i64, pub top: i64, pub right: i64, pub bottom: i64 }
+
+pub fn Bounds.around(a: Point, b: Point) -> Bounds {
+    let (p, q) = (a.doubled(), b.doubled())
+    Bounds { left: min(p.x, q.x), top: min(p.y, q.y), right: max(p.x, q.x), bottom: max(p.y, q.y) }
+}
+
+pub fn Bounds.of_sheet(width: i64, height: i64) -> Bounds {
+    Bounds { left: 0, top: 0, right: 2 * width, bottom: 2 * height }
+}
+
+pub fn Bounds.width(b: Bounds) -> i64 { b.right - b.left }
+
+pub fn Bounds.height(b: Bounds) -> i64 { b.bottom - b.top }
+
+pub fn Bounds.union(a: Bounds, b: Bounds) -> Bounds {
+    Bounds {
+        left: min(a.left, b.left), top: min(a.top, b.top),
+        right: max(a.right, b.right), bottom: max(a.bottom, b.bottom),
+    }
+}
+
+pub fn Bounds.grown(b: Bounds, half_microns: i64) -> Bounds {
+    Bounds {
+        left: b.left - half_microns, top: b.top - half_microns,
+        right: b.right + half_microns, bottom: b.bottom + half_microns,
+    }
+}
+
+pub fn Bounds.outward(b: Bounds) -> Bounds {
+    Bounds {
+        left: -round_up(-b.left), top: -round_up(-b.top),
+        right: round_up(b.right), bottom: round_up(b.bottom),
+    }
+}
+
+priv fn round_up(half_microns: i64) -> i64 { half_microns + (half_microns % 2).abs() }
+
+pub fn Bounds.overlaps(a: Bounds, b: Bounds) -> bool {
+    a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+}
+
+pub fn Bounds.contains(outer: Bounds, inner: Bounds) -> bool {
+    inner.left >= outer.left && inner.top >= outer.top && inner.right <= outer.right && inner.bottom <= outer.bottom
+}
+
+pub fn Bounds.margin_within(inner: Bounds, outer: Bounds) -> i64 {
+    min(
+        min(inner.left - outer.left, outer.right - inner.right),
+        min(inner.top - outer.top, outer.bottom - inner.bottom),
+    )
+}
+
+pub fn min(a: i64, b: i64) -> i64 { std.num.min(a, b) }
+
+pub fn max(a: i64, b: i64) -> i64 { std.num.max(a, b) }

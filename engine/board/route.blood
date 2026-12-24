@@ -1,0 +1,140 @@
+namespace etch
+
+@derive(Copy, Eq)
+pub struct Node { pub at: Point, pub net: u64, pub layers: Layers }
+
+@derive(Copy)
+pub struct Trace { pub net: u64, pub side: Side, pub width: i64, pub line: u64 }
+
+@derive(Copy)
+priv enum Bend { Xy, Yx, Diag, Axis }
+
+pub fn Trace.copper(trace: Trace, line: Line) -> Copper {
+    Copper {
+        net: trace.net, layers: trace.side.layers(), shape: .Stroke { line, width: trace.width },
+        role: .Track, line: trace.line,
+    }
+}
+
+pub fn Board.draw(mut board: Board, trace: Trace, line: Line) fails { Fault } {
+    line.check()?
+    board.add(trace.copper(line))?
+}
+
+priv fn Board.read_drilled(mut board: Board, s: Statement, net: u64, first: u64, move pin: Option<Pin>) -> Point fails { Fault } {
+    let center = s.point(first)?
+    let (diameter, drill) = (s.size(first + 2)?, s.size(first + 3)?)
+    if drill >= diameter { fail Fault.wrong("drill must be smaller than copper diameter") }
+    let role: Role = match move pin { .Some(name) => .Hole { pin: name, drill }, .None => .Via(drill) }
+    board.add(Copper { net, layers: .Both, shape: .Disk { center, diameter }, role, line: s.line })?
+    center
+}
+
+priv fn read_pad(mut board: Board, s: Statement) fails { Fault } {
+    s.expect("pad REF.PIN NET X Y DIAMETER DRILL")?
+    let pin = Pin.read(s.words[1])?
+    let _ = board.read_drilled(s, board.net_named(s.words[2])?, 3, .Some(pin))?
+}
+
+priv fn read_via(mut board: Board, s: Statement) fails { Fault } {
+    s.expect("via NET X Y DIAMETER DRILL")?
+    let _ = board.read_drilled(s, board.net_named(s.words[1])?, 2, .None)?
+}
+
+priv fn read_track(mut board: Board, s: Statement) fails { Fault } {
+    if s.len() < 8 || s.len() % 2 != 0 { fail Fault.expected("track NET F|B WIDTH X Y X Y ...") }
+    let trace = Trace { net: board.net_named(s.words[1])?, side: s.side(2)?, width: s.size(3)?, line: s.line }
+    for line in s.polyline(4)? { board.draw(trace, line)? }
+}
+
+priv fn read_node(mut board: Board, s: Statement) fails { Fault } {
+    s.expect("node NAME NET F|B X Y")?
+    let name = board.new_node_name(s)?
+    let node = Node { net: board.net_named(s.words[2])?, layers: s.side(3)?.layers(), at: s.point(4)? }
+    if !board.contains(node.at) { fail Fault.wrong("node outside board") }
+    board.nodes.insert(name, node)
+}
+
+priv fn read_stitch(mut board: Board, s: Statement) fails { Fault } {
+    s.expect("stitch NAME NET X Y DIAMETER DRILL")?
+    let name = board.new_node_name(s)?
+    let net = board.net_named(s.words[2])?
+    let at = board.read_drilled(s, net, 3, .None)?
+    board.nodes.insert(name, Node { net, layers: .Both, at })
+}
+
+priv fn Board.new_node_name(board: Board, s: Statement) -> str fails { Fault } {
+    let name = s.name(1)?
+    if board.nodes.contains(name) { fail Fault.repeated("route node", name, .None) }
+    if board.nodes.len() >= 2048 { fail Fault.too_many(2048, "route nodes") }
+    name
+}
+
+pub fn Board.anchor(board: Board, name: str) -> Node fails { Fault } {
+    if name.starts_with("@") { return board.nodes.get(name[1..]) ?? fail Fault.unknown("route node", name) }
+    let pad = board.copper[board.pin_named(name)?]
+    Node { at: pad.at(), net: pad.net, layers: pad.layers }
+}
+
+pub fn Board.anchor_on(board: Board, name: str, layers: Layers) -> Node fails { Fault } {
+    let node = board.anchor(name)?
+    if !node.layers.meet(layers) { fail Fault.wrong("$name is unavailable on ${layers.letters()}") }
+    node
+}
+
+priv fn Board.waypoint(board: Board, word: str, trace: Trace, is_last: bool) -> Point fails { Fault } {
+    if word.contains(",") {
+        if is_last { fail Fault.wrong("route must end at a named point") }
+        let halves = word.split(",")
+        if halves.len() != 2 { fail Fault.expected("an X,Y waypoint") }
+        return Point { x: microns(halves[0])?, y: microns(halves[1])? }
+    }
+    let node = board.anchor_on(word, trace.side.layers())?
+    if node.net != trace.net {
+        fail Fault.wrong("$word belongs to ${board.nets[node.net].name}, expected ${board.nets[trace.net].name}")
+    }
+    node.at
+}
+
+priv fn read_route(mut board: Board, s: Statement) fails { Fault } {
+    s.expect("route F|B WIDTH START END ...")?
+    let side = s.side(1)?
+    let start = board.anchor_on(s.words[3], side.layers())?
+    let trace = Trace { net: start.net, side, width: s.size(2)?, line: s.line }
+    let a = start.at
+    let bend: Option<Bend> = .None
+    for i in 4..s.len() {
+        if Bend.read(s.words[i]) is .Some(next) {
+            if bend is .Some(_) { fail Fault.wrong("adjacent bend instructions") }
+            bend = .Some(next)
+            continue
+        }
+        let b = board.waypoint(s.words[i], trace, i + 1 == s.len())?
+        for line in Bend.legs(bend, a, b) { board.draw(trace, line)? }
+        bend = .None
+        a = b
+    }
+    if bend is .Some(_) { fail Fault.wrong("missing endpoint after ${s.words[s.len() - 1]}") }
+}
+
+priv fn Bend.read(word: str) -> Option<Bend> {
+    match word { "xy" => .Some(.Xy), "yx" => .Some(.Yx), "diag" => .Some(.Diag), "axis" => .Some(.Axis), _ => .None }
+}
+
+priv fn Bend.legs(bend: Option<Bend>, a: Point, b: Point) -> Vec<Line> {
+    let .Some(style) = bend else { return [Line { a, b }] }
+    let middle = corner(style, a, b)
+    if middle == a || middle == b { [Line { a, b }] } else { [Line { a, b: middle }, Line { a: middle, b }] }
+}
+
+priv fn corner(bend: Bend, a: Point, b: Point) -> Point {
+    let d = b.minus(a)
+    let step = min(d.x.abs(), d.y.abs())
+    let diagonal = Point { x: if d.x < 0 { -step } else { step }, y: if d.y < 0 { -step } else { step } }
+    match bend {
+        .Xy => Point { x: b.x, y: a.y },
+        .Yx => Point { x: a.x, y: b.y },
+        .Diag => a.plus(diagonal),
+        .Axis => b.minus(diagonal),
+    }
+}
