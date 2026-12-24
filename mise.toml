@@ -51,3 +51,8 @@ run = "node tests/library.mjs"
 description = "Use the generated pages in headless Chromium and the decoder module in Node (CHROMIUM names the browser)"
 depends = ["build"]
 run = "node --test tests/decoder.mjs tests/pages.mjs"
+
+[tasks.oracle]
+description = "Compare boards, plots and findings with KiCad (needs Python and kicad-cli)"
+depends = ["build"]
+run = "python3 tests/oracle/kicad.py"
