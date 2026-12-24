@@ -56,3 +56,8 @@ run = "node --test tests/decoder.mjs tests/pages.mjs"
 description = "Compare boards, plots and findings with KiCad (needs Python and kicad-cli)"
 depends = ["build"]
 run = "python3 tests/oracle/kicad.py"
+
+[tasks.guides]
+description = "Run every command of the README and the guides on a copy of the examples"
+depends = ["build"]
+run = "tests/guides.sh"
