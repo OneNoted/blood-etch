@@ -46,3 +46,8 @@ run = "tests/golden/update.sh build/etch"
 description = "Compare the library for browsers with the program (needs Node)"
 depends = ["build", "wasm"]
 run = "node tests/library.mjs"
+
+[tasks.test-pages]
+description = "Use the generated pages in headless Chromium and the decoder module in Node (CHROMIUM names the browser)"
+depends = ["build"]
+run = "node --test tests/decoder.mjs tests/pages.mjs"
