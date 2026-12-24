@@ -18,12 +18,13 @@ awk -F '"' '/^pub const KERNEL/ { print $2 }' cli/pages.blood | base64 -d > "$ou
 
 (
     cd "$work"
-    cp ../../examples/dice.etch .
     run() {
         printf '<b>$ etch %s</b>\n' "$*"
         "$etch" "$@" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' | expand -t 12,21,29,39
     }
     {
+        run example dice.etch -o dice.etch
+        printf '\n'
         run autoroute dice.etch --width 0.4 --pitch 0.635 -o routed.etch
         printf '\n'
         run check routed.etch
