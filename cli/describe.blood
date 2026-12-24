@@ -1,22 +1,26 @@
 namespace etch.cli
 
 pub fn describe_autoroute(plan: etch.Autoroute) -> str {
-    let effort = "${plan.skipped} links already reached, ${plan.effort.expansions} search expansions"
-    "$effort\nSelected ${plan.order.name()} with cost ${plan.cost}, ${plan.passed} of ${plan.attempts} orders passed"
+    let effort = "${etch.counted(plan.skipped, "link")} already reached, ${plan.effort.expansions} search steps"
+    "$effort\nOrder ${plan.order.name()}, cost ${plan.cost}, ${plan.passed} of ${etch.counted(plan.attempts, "order")} passed"
 }
 
-pub fn edit_kind(edited: etch.Edited) -> str { if edited.is_checked { "checked layout" } else { "draft" } }
+pub fn added_copper(paths: u64, segments: u64, vias: u64) -> str {
+    "${etch.counted(paths, "path")}, ${etch.counted(segments, "segment")} and ${etch.counted(vias, "via")}"
+}
+
+pub fn edit_kind(edited: etch.Edited) -> str { if edited.is_checked { "the checked layout" } else { "an unchecked draft" } }
 
 pub fn describe_edit(edited: etch.Edited) -> str {
     let out = ""
     for (line, statement) in edited.placements { out.push("$line: $statement\n") }
-    if !edited.cleared.is_empty() { out.push("Clear routing: ${std.text.join(edited.cleared, " ")}\n") }
-    out.push("Changed placements ${edited.placements.len()}, removed routing statements ${edited.removed}")
-    out.push(", airwires ${edited.airwires}")
+    if !edited.cleared.is_empty() { out.push("Cleared the routes of ${std.text.join(edited.cleared, " ")}\n") }
+    out.push("${etch.counted(edited.placements.len(), "placement")} changed, ")
+    out.push("${etch.counted(edited.removed, "routing statement")} removed, ${etch.counted(edited.airwires, "airwire")}")
     if edited.repair is .Some(r) {
-        out.push("\n${r.order.name()} routing added paths ${r.paths}, segments ${r.segments}, vias ${r.vias}")
+        out.push("\nRouted ${added_copper(r.paths, r.segments, r.vias)}, order ${r.order.name()}")
     }
-    if edited.is_checked { out.push("\nFull layout check passed") }
+    if edited.is_checked { out.push("\nAll checks passed") }
     if edited.impact.is_empty() { return out }
     let table = Rows.new("net action before_mm after_mm delta_mm before_vias after_vias")
     for row in edited.impact {
@@ -33,7 +37,7 @@ pub fn describe_edit(edited: etch.Edited) -> str {
 priv const LISTED_FIELDS: u64 = 64
 
 pub fn describe_changes(changes: etch.Revisions) -> str {
-    let out = "${changes.fields.len()} changed fields, ${changes.layers.len()} changed layers"
+    let out = "${etch.counted(changes.fields.len(), "changed field")}, ${etch.counted(changes.layers.len(), "changed layer")}"
     if !changes.fields.is_empty() {
         let table = Rows.new("field before_mm after_mm")
         for field in changes.fields[..std.num.min(changes.fields.len(), LISTED_FIELDS)] {

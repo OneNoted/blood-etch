@@ -53,9 +53,9 @@ pub fn describe_board(board: etch.Board) -> str {
     for c in board.copper { all.add(c) }
     let r = board.rules
     let out = "${board.name}   ${etch.mm(board.width)} x ${etch.mm(board.height)} mm   two copper layers"
-    out.push("\n${board.nets.len()} nets, ${all.pads} pads, ${all.vias} vias")
+    out.push("\n${etch.counted(board.nets.len(), "net")}, ${etch.counted(all.pads, "pad")}, ${etch.counted(all.vias, "via")}")
     out.push("\nTrack segments   ${all.front} front, ${all.back} back")
-    if !board.mounts.is_empty() { out.push("\n${board.mounts.len()} mounting holes") }
+    if !board.mounts.is_empty() { out.push("\n${etch.counted(board.mounts.len(), "mounting hole")}") }
     out.push("\nMinimums (mm)    gap ${etch.mm(r.gap)}  edge ${etch.mm(r.edge)}  track ${etch.mm(r.track)}")
     out.push("  drill ${etch.mm(r.drill)}  ring ${etch.mm(r.ring)}")
     out

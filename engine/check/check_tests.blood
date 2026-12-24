@@ -21,7 +21,7 @@ test "undersized copper is reported with its measured size" {
 test "a long report keeps counting after 64 findings" {
     let report = Report { board: "A" }
     for i in 0..66 { report.add(Issue.new(.Short, "example $i")) }
-    assert report.violations == 66 && report.issues.len() == 64 && report.text().contains("2 more violations omitted")
+    assert report.violations == 66 && report.issues.len() == 64 && report.text().contains("2 more omitted")
 }
 
 test "plated copper sees tracks on both faces" {
@@ -101,8 +101,8 @@ test "classes change tracks of their nets and nothing else" {
 
 test "lands meet copper on their own face and plated holes" {
     assert rules_of("${CHIP}track M F 0.3 2 7 14 7").contains("0 violations")
-    assert rules_of("${CHIP}track M B 0.3 2 7 14 7").contains("1 violations")
-    assert rules_of("${CHIP}via M 8 7 0.8 0.4").contains("1 violations")
+    assert rules_of("${CHIP}track M B 0.3 2 7 14 7").contains("1 violation\n")
+    assert rules_of("${CHIP}via M 8 7 0.8 0.4").contains("1 violation\n")
 }
 
 test "courtyards may touch and may overlap from different faces" {
@@ -157,7 +157,7 @@ test "silk keeps clear of open copper and ignores covered copper" {
     assert with_silk("track A F 0.3 2 5 8 5\nvia A 5 5 1 0.4\nsilk F 0.2 3 5 10 5").contains("0 violations")
     let land = "footprint Socket\nland 1 0 0 1 1 rect off\nend\nplace J Socket Port B 5 5 0 A\n"
     assert with_silk("${land}label F 5 5 0 0.2 0.15 A").contains("0 violations")
-    assert with_silk("${land}label B 5 5 0 0.2 0.15 A").contains("1 violations")
+    assert with_silk("${land}label B 5 5 0 0.2 0.15 A").contains("1 violation\n")
 }
 
 test "a pad beside another pad does not hide what the silk touches" {
@@ -169,7 +169,7 @@ test "strokes of one legend may cross, two legends may not" {
     let zigzag = "silk F 0.2 2 2 8 8 8 2 2 8\n"
     assert with_silk(zigzag).contains("0 violations") && with_silk("${zigzag}silk B 0.2 2 5 8 5").contains("0 violations")
     let conflict = with_silk("${zigzag}silk F 0.2 2 5 8 5")
-    assert conflict.contains("1 violations") && conflict.contains("lines 3 and 4")
+    assert conflict.contains("1 violation\n") && conflict.contains("lines 3 and 4")
 }
 
 test "silk needs a pen, an edge margin and room for screws" {

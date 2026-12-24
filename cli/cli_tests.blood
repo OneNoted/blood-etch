@@ -50,7 +50,7 @@ test "a routed board can be checked, packed and verified" {
     provide { std.sys.MemFs, std.sys.Stdio.Capture } {
         write_examples()?
         let routed = show("autoroute loom.etch -o woven.etch")
-        assert routed.status == 0 && routed.out.contains("Wrote 8 paths") && routed.out.contains("orders passed")
+        assert routed.status == 0 && routed.out.contains("Wrote 8 paths") && routed.out.contains("8 vias")
         assert show("check woven.etch").status == 0
         let packed = show("fab pack woven.etch -o woven.zip")
         assert packed.out.contains("F.Cu\t") && packed.out.contains("pcb-Loom.drl")

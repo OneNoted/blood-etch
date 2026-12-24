@@ -59,14 +59,16 @@ pub fn Report.add(mut report: Report, move issue: Issue) {
 
 pub fn Report.is_clean(report: Report) -> bool { report.violations == 0 }
 
+pub fn counted(count: u64, noun: str) -> str { if count == 1 { "1 $noun" } else { "$count ${noun}s" } }
+
 pub fn Report.text(report: Report) -> str {
-    let out = "${report.board}   ${report.violations} violations"
+    let out = "${report.board}   ${counted(report.violations, "violation")}"
     for issue in report.issues {
         out.push("\n[${issue.rule.name()}] ${issue.why}")
         for place in issue.places { out.push("\n  $place") }
     }
     let hidden = report.violations - report.issues.len()
-    if hidden > 0 { out.push("\n$hidden more violations omitted") }
+    if hidden > 0 { out.push("\n$hidden more omitted") }
     out
 }
 

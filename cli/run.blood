@@ -51,6 +51,10 @@ priv fn saved(output: Output, text: [u8], what: str) -> Answer needs { std.sys.F
     Answer { text: if output.save(text)? is .Some(path) { "Wrote $what to $path" } else { "" } }
 }
 
+priv fn Answer.explained(move answer: Answer, details: str) -> Answer {
+    if answer.text.is_empty() { answer } else { Answer { text: "${answer.text}\n$details", is_clean: answer.is_clean } }
+}
+
 priv fn execute(command: Command) -> Answer
     needs { std.sys.Fs, std.sys.Stdio }
     fails { etch.Fault, etch.Rejected, etch.NoFixture, std.sys.IoError, Unreadable }
@@ -86,25 +90,23 @@ priv fn execute(command: Command) -> Answer
                 from: from.clone(), to: to.clone(), layers: side.layers(), width: track.width.microns, pitch: track.pitch.microns,
             }
             let revision = etch.route_one_pair(read_file(board.layout)?, request)?
-            if output.output is .None { return Answer { text: std.text.join(revision.added, "\n") } }
-            saved(output, revision.source, "${request.from} to ${request.to} after ${revision.effort.expansions} expansions")?
+            let done = saved(output, revision.source, "the route from ${request.from} to ${request.to}")?
+            done.explained(std.text.join(revision.added, "\n"))
         },
         .Autoroute { board, track, order, output } => {
             let plan = etch.autoroute(read_file(board.layout)?, track.width.microns, track.pitch.microns, order.order())?
-            let done = saved(output, plan.source, "${plan.paths} paths, ${plan.segments} segments and ${plan.vias} vias")?
-            if !done.text.is_empty() { done.text.push("\n${describe_autoroute(plan)}") }
-            done
+            let done = saved(output, plan.source, added_copper(plan.paths, plan.segments, plan.vias))?
+            done.explained(describe_autoroute(plan))
         },
         .Rip { board, nets, output } => {
             let stripped = etch.rip_nets(read_file(board.layout)?, nets)?
-            saved(output, stripped.source, "a draft without ${stripped.removed} routing statements")?
+            saved(output, stripped.source, "a draft without ${etch.counted(stripped.removed, "routing statement")}")?
         },
         .Edit { board, script, wires, preview, output } => {
             let edited = etch.edit_layout(read_file(board.layout)?, read_file(script)?, wires.read()?)?
             let summary = describe_edit(edited)
             if preview { return Answer { text: "Preview of ${edit_kind(edited)}\n$summary" } }
-            let done = saved(output, edited.source, edit_kind(edited))?
-            if done.text.is_empty() { done } else { Answer { text: "$summary\n${done.text}" } }
+            saved(output, edited.source, edit_kind(edited))?.explained(summary)
         },
         .Diff { revisions, wires } => compare(revisions, wires.read()?)?,
         .Redline { revisions, layer, view, output } => {
