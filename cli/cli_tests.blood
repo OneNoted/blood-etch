@@ -1,5 +1,7 @@
 namespace etch.cli
 
+priv const VERSION: str = "0.26.0"
+
 priv struct Shown { status: u8, out: str, err: str }
 
 priv fn show(command: str) -> Shown needs { std.sys.Fs, std.sys.Stdio, std.sys.Stdio.CaptureControl } {

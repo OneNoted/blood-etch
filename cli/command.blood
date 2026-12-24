@@ -1,7 +1,5 @@
 namespace etch.cli
 
-pub const VERSION: str = "0.26.0"
-
 @derive(cli.Command)
 @cli.Command(
     name: "etch",
