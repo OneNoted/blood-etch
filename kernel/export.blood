@@ -47,9 +47,6 @@ pub fn c_filter_frame(
     tick: u64,
     low: u64,
 ) -> i32 {
-    let .Some(matrix) = sound_matrix(rows, columns, present | low) else { return BAD_FRAME }
-    if words.len() != WORDS || settle < 1 || settle > 60_000 || max_gap < 1 || max_gap > 60_000 || tick >= etch.TICKS {
-        return BAD_FRAME
-    }
-    filter_frame(mut words, etch.FrameReader { matrix, present, is_isolated, settle, max_gap }, tick, low)
+    let .Some(reader) = frame_reader(rows, columns, present, is_isolated, settle, max_gap) else { return BAD_FRAME }
+    filter_frame(mut words, reader, tick, low)
 }

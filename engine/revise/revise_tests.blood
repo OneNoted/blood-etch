@@ -45,7 +45,7 @@ test "a wrong script names its line" {
     for tail in ["connect 0.3", "connect 0 0.5", "connect 0.3 0.5 random", "connect 1 1 best more"] {
         assert edit_text("value J1 Test\n$tail", "").contains("edit script line 3")
     }
-    for script in ["revise Other 30 18", "revise Test 31 18", "value J1 Test", "", "revise Test 30 18\nmove J1 F 6 4 0"] {
+    for script in ["revise Other 30 18", "revise Test 31 18", "revise Test 30 19", "value J1 Test", "", "revise Test 30 18\nmove J1 F 6 4 0"] {
         let result: Option<Edited> = try edit_layout(TWO_PARTS, script, .None)
         assert result is .None
     }

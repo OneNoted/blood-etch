@@ -148,6 +148,7 @@ test "the order and direction of strokes do not matter, their place does" {
     let one = read_gerber("${PLOT_HEAD}X1Y2D02*X3Y4D01*X5Y6D03*M02*")?
     let other = read_gerber("%MOMM*%%FSLAX46Y46*%%ADD24C,0.250001*%G01*D24*X5Y6D03*X3Y4D02*X1Y2D01*M02*")?
     assert one.compare(other).count() == 0 && one.compare(other).matched == 2
+    assert one.compare(read_gerber("${PLOT_HEAD}X1Y2D02*X4Y4D01*X5Y6D03*M02*")?).missing == 1
     let hit = read_excellon("${DRILL_HEAD}T1\nX2.0Y3.0\nM30")?
     let diff = hit.compare(read_excellon("${DRILL_HEAD}T1\n\nX2.0Y3.000001\nM30")?)
     assert diff.matched == 0 && diff.missing == 1 && diff.extra == 1

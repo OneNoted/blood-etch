@@ -34,7 +34,7 @@ test "copper is checked for gaps, contact and drill webs at once" {
 test "silk is checked against pads of its own face" {
     let pad: [i32; 12] = [3000, 3000, 3000, 3000, 1000, 1400, 1, 1, 1, 1, 0, 500]
     let stroke: [i32; 12] = [2000, 4000, 6000, 4000, 200, 0, 0, 2, 1, 0, 0, 0]
-    assert pair(stroke, pad, 200) == 0 && pair(pad, stroke, 201) == SILK_ON_PAD
+    assert pair(stroke, pad, 200) == 0 && pair(pad, stroke, 201) == SILK_ON_PAD && pair(stroke, pad, 201) == SILK_ON_PAD
     let below: [i32; 12] = [2000, 4000, 6000, 4000, 200, 0, 0, 2, 2, 0, 0, 0]
     let track: [i32; 12] = [2000, 4000, 6000, 4000, 400, 0, 0, 0, 2, 0, 0, 500]
     assert pair(pad, below, 201) == 0 && pair(track, below, 200) == 0
@@ -63,6 +63,67 @@ test "keepouts and the board edge" {
     assert pair(pad, screw, 200) == MALFORMED
 }
 
+priv fn refuses(row: [i32; 12], changes: Vec<(u64, i32)>) -> bool {
+    changes.all { change =>
+        let bad = row
+        bad[change.0] = change.1
+        edge(bad, 20_000, 20_000, 200) == MALFORMED
+    }
+}
+
+test "every field of a record has its limits" {
+    let pad = pad_at(5000, 0)
+    assert refuses(pad, [
+        (0, 5001), (4, 0), (4, 800), (5, -1), (6, 1), (7, -1), (7, 5), (8, 0), (8, 1), (8, 4), (9, -1), (9, 512), (10, -1),
+        (10, 0), (10, 1300), (11, -1), (11, 500_001),
+    ])
+    pad[9] = 511
+    pad[11] = 500_000
+    assert edge(pad, 20_000, 20_000, 200) == 0 && edge(pad, 500_000, 500_000, 500_000) == BOARD_EDGE
+    let stroke: [i32; 12] = [2000, 4000, 6000, 4000, 200, 0, 0, 2, 1, 0, 0, 0]
+    assert !refuses(stroke, [(8, 2)]) && refuses(stroke, [(3, 4001), (5, 200), (8, 3), (10, 1), (7, 3)])
+    let screw: [i32; 12] = [5000, 3000, 5000, 3000, 2000, 0, 0, 3, 3, 0, 3000, 0]
+    assert !refuses(screw, [(10, 2000)]) && !refuses(screw, [(10, 2_000_000)])
+    assert refuses(screw, [(2, 5001), (8, 1), (10, 1999), (10, 2_000_001)])
+    let yard: [i32; 12] = [1000, 1500, 4000, 3000, 0, 0, 0, 4, 1, 0, 0, 0]
+    assert refuses(yard, [
+        (0, 4000), (1, 3000), (8, 3), (0, -2_000_001), (1, -2_000_001), (2, 2_000_001), (3, 2_000_001),
+    ])
+    assert !refuses(yard, [(0, -2_000_000)]) && !refuses(yard, [(3, 2_000_000)])
+    let sheets: Vec<(i32, i32, i32)> = [
+        (0, 9000, 200), (500_001, 9000, 200), (9000, 0, 200), (9000, 500_001, 200), (9000, 9000, -1), (9000, 9000, 500_001),
+    ]
+    for (width, height, margin) in sheets {
+        assert edge(pad, width, height, margin) == MALFORMED
+    }
+    assert pair(pad, pad, -1) == MALFORMED && pair(pad, pad, 500_001) == MALFORMED && pair(pad, pad, 0) == DRILL_WEB
+}
+
+priv fn draw_word(mut t: std.Tape) -> i32 {
+    match t.pick(4) {
+        0 => t.draw<i32>(),
+        1 => [std.i32.MIN, -2_000_001, -500_001, -1, 500_000, 500_001, 1_000_001, 2_000_001, std.i32.MAX][t.pick(9)],
+        2 => t.int_span(0, 5).to_i32(),
+        _ => t.int_span(-3000, 9000).to_i32(),
+    }
+}
+
+test "no words from outside can stop the kernel" {
+    verify.property(seed: 23, trials: 3000) { mut t =>
+        let (first, second): ([i32; 12], [i32; 12]) = ([0; 12], [0; 12])
+        for i in 0..12 {
+            first[i] = draw_word(mut t)
+            second[i] = draw_word(mut t)
+        }
+        let output: [i32; 10] = [0; 10]
+        let codes = [
+            pair(first, second, draw_word(mut t)), spacing(first[..7], second[..7], draw_word(mut t)),
+            edge(first, draw_word(mut t), draw_word(mut t), draw_word(mut t)), place(first[..8], second[..10], mut output),
+        ]
+        codes.all { code => code >= MALFORMED && code < 512 }
+    }
+}
+
 test "a part that changes sides takes pads and corners with it" {
     let frame: [i32; 8] = [4000, 5000, 2, 90, 1000, 2000, 1, 180]
     let output: [i32; 15] = [0; 15]
@@ -77,8 +138,20 @@ test "a frame with a bad record leaves the output alone" {
     assert place(frame, [0, 2000, 100, 100, 1, 900, 1100, 101, 200, 2], mut output) == MALFORMED
     let short: [i32; 9] = [7; 9]
     assert place(frame, good, mut short) == MALFORMED && place(frame[..7], good, mut output) == MALFORMED
-    frame[7] = 225
-    assert place(frame, good, mut output) == MALFORMED && output == [7; 10]
+    let changes: Vec<(u64, i32)> = [(0, -1), (1, 500_001), (2, 0), (2, 3), (3, 45), (4, -1), (6, 3), (7, 225)]
+    for (field, value) in changes {
+        let bad = frame
+        bad[field] = value
+        assert place(bad, good, mut output) == MALFORMED
+    }
+    let rows: Vec<[i32; 5]> = [
+        [-500_001, 0, 100, 100, 1], [0, 1_000_001, 100, 100, 1], [0, 0, 0, 100, 1], [0, 0, 500_001, 100, 1], [0, 0, 100, 500_001, 1],
+        [0, 0, 100, 0, 1], [0, 0, 100, 100, 3], [0, 0, 100, 0, 0], [0, 0, 100, 100, 4],
+    ]
+    for row in rows {
+        assert place(frame, row, mut output) == MALFORMED
+    }
+    assert output == [7; 10] && place(frame, good, mut output) == 2
 }
 
 test "scans, paths and certain keys refuse masks outside the matrix" {
@@ -100,6 +173,20 @@ priv fn Stream.push(mut stream: Stream, tick: u64, low: u64) -> i32 {
         matrix, present: stream.present, is_isolated: stream.is_isolated, settle: 5, max_gap: stream.gap,
     }
     filter_frame(mut stream.words, reader, tick, low)
+}
+
+test "a stream takes sensible intervals and its own state only" {
+    let wrong: Vec<(u64, u64)> = [(0, 9), (60_001, 9), (9, 0), (9, 60_001)]
+    for (settle, gap) in wrong { assert frame_reader(2, 2, 15, false, settle, gap) is .None }
+    assert frame_reader(2, 2, 16, false, 9, 9) is .None && frame_reader(7, 2, 1, false, 9, 9) is .None
+    let reader = etch.FrameReader { matrix: etch.Matrix { rows: 2, columns: 2 }, present: 15, is_isolated: false, settle: 60_000, max_gap: 60_000 }
+    assert frame_reader(2, 2, 15, false, 60_000, 60_000) == .Some(reader)
+    let words: [u64; 48] = [0; 48]
+    assert filter_frame(mut words, reader, etch.TICKS, 0) == BAD_FRAME && filter_frame(mut words, reader, 0, 16) == BAD_FRAME
+    assert filter_frame(mut words[..47], reader, 0, 0) == BAD_FRAME && words == [0; 48]
+    assert filter_frame(mut words, reader, etch.TICKS - 1, 0) == 0
+    words[0] = etch.TICKS + 1
+    assert filter_frame(mut words, reader, 5, 0) == BAD_FRAME
 }
 
 test "each key settles on its own and reports one edge" {

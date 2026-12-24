@@ -81,6 +81,8 @@ test "a redline puts what is gone left and what is new right" {
     assert has_all(draw_redline(drilled, base, .Drill, .Back)?, [
         "1 removed", "0 added", "NonPlated", "translate(30000 0) scale(-1 1)", "cx='20000000' cy='-9000000'",
     ])
+    let wide = Board.read(TWO_PARTS.replace("board Test 30 18", "board Test 40 18"))?
+    assert draw_redline(base, wide, .Outline, .Front)? != draw_redline(base, base, .Outline, .Front)?
     let one = base.artwork(.FrontPaste)?
     let two = one.clone()
     two.marks.push(one.marks[0].clone())

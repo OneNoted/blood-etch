@@ -18,6 +18,7 @@ test "a recipe with gaps, repeats or a wrong size is refused with its line" {
     for size in ["?", "plain 15.999 16", "plain 16 25.001", "reversed 16 16"] {
         assert recipe_fault("matrix Keys $size\nrow 1 2\nrow 3 4").contains("keypad recipe line 1")
     }
+    assert recipe_fault("matrix Keys plain 16 16") == "keypad recipe line 1: expected at least two rows"
     assert recipe_fault("matrix Keys isolated 16 25\r\nrow F1 F2\r\nrow PREV NEXT") == "Keys was read"
     let last = "${"\n".repeat(125)}matrix Duo plain 16 17\nrow A B\nrow - C"
     assert recipe_fault("$last\n") == "Duo was read" && recipe_fault("\n$last").contains("128 lines")
@@ -246,6 +247,7 @@ test "a key changes state after it was steady for the settling time, also when t
     let frames = replayed("capture Slate 5 5\n4294967294 100/000\n0 000/000\n1 100/000\n6 100/000\n7 000/000\n12 000/000")?
     assert frames[3].state.down == 1 && frames[3].state.stable == 1 && frames[5].state.up == 1 && frames[5].state.stable == 0
     assert frames.all { frame => frame.status.text() == "ok" }
+    assert replayed("capture Slate 1 60000\n0 100/000\n1 100/000")?[1].state.down == 1
 }
 
 test "uncertain keys keep their state and gaps restart the timers" {

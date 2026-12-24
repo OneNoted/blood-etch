@@ -36,6 +36,7 @@ test "the board statement comes first and settings come before copper" {
     assert fault_of("net G").contains("start with board")
     assert fault_of("board A 3 0").contains("positive")
     assert fault_of("board A 3 4\nnet A<").contains("ASCII")
+    assert fault_of("board A 3 4\nnet ${"N".repeat(40)}") == "A was read" && fault_of("board A 3 4\nnet ${"N".repeat(41)}").contains("1 to 40")
     assert fault_of("board A 3 4\nnet G\nvia G 1 2 2 1\nrules 1 1 1 1 1").contains("before copper")
 }
 
@@ -161,6 +162,7 @@ test "routes meet at stitches and nodes" {
     let tapped = Board.read("${BUS}node tap N F 10 5\npad C.1 N 10 2 1 0.4\nroute F 0.3 A.1 @tap B.1\nroute F 0.3 @tap C.1")?
     assert tapped.copper.len() == 6 && tapped.check(.None)?.is_clean()
     assert Board.read("${BUS}route B 0.3 A.1 3,4 17,4 B.1")?.copper.len() == 5
+    assert Board.read("${BUS}node right N F 20 5\nnode bottom N F 5 10")?.name == "Bus"
 }
 
 test "routes stay on their net, their face and named ends" {
@@ -183,7 +185,7 @@ test "net classes raise the minimum of their nets only" {
     assert board.widest_gap() == 500
     for statement in [
         "class P 0.5 0.6", "class P 0.5 0.6 A", "class P 0.5 0.6 B B", "class P 0.5 0.6 E", "class Q 0.5 0.2 B",
-        "class Q 0.24 0.6 B", "class DEFAULT 0.4 0.6 B", "class rail 0.4 0.6 B", "pad J.A A 2 3 2 1\nclass P 0.5 0.6 B",
+        "class Q 0.24 0.6 B", "class Q 0.5 0.199 B", "class DEFAULT 0.4 0.6 B", "class rail 0.4 0.6 B", "pad J.A A 2 3 2 1\nclass P 0.5 0.6 B",
     ] {
         assert !fault_of("$CLASSES$statement").contains("was read")
     }
@@ -196,6 +198,7 @@ test "via sizes come from the class, then the board, then the rules" {
     assert via.width == 1300 && via.drill == 700 && via.cost == 2000
     assert board.via_of(board.class_of(0)).width == 1000 && board.via_of(board.class_of(2)).cost == 10_000
     assert Board.read(CLASSES)?.via_of(board.default_class()).width == 800
+    assert fault_of("${CLASSES}router Rail 1 0.3 1") == "Test was read"
     for (statement, reason) in [
         ("router Unknown 1 0.5 1", "unknown"), ("router Rail 1 0.29 1", "drill"), ("router Rail 0.81 0.52 1", "annular"),
         ("router Rail 1 0.5 1\nrouter Rail 1 0.5 3", "once"), ("router 0.8 0.4 0", "positive"),
@@ -255,6 +258,8 @@ test "a wiring schedule finds swapped, missing and extra pins" {
     assert swapped.contains("[assignment] wiring line 1 requires J1.2 on R, found S")
     let other = wired("S J1.1 J1.3")
     assert other.contains("[missing] wiring line 1 requires J1.3 on S") && other.contains("[extra] J1.2")
+    assert wired("S J1.1 J1.3 J1.2").contains("1 violation\n") && wired("S J1.1 J1.3\nR J1.2").contains("wiring schedule line 2")
+    assert wired("S J1.1 J1.3 J1.4\nR J1.2 J1.5").contains("requires J1.2 on R, found S")
     assert wired("S J1.1 J1.2\n\nT J1.1 J2.2") == "wiring schedule line 3: J1.1 already assigned on line 1"
     assert wired("S J1.1 J1.2\nS T.1 T.2").contains("duplicate net S, first on line 1")
     assert wired("S J1.1").contains("expected NET") && wired("S J1.1 J1").contains("REF.PIN")

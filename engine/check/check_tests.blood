@@ -41,7 +41,8 @@ test "tracks of two nets cross only on different faces" {
 test "round track ends may be exactly the gap apart" {
     let track = "track N F 0.201 1 1 5 1\n"
     assert on_small_board("${track}track M F 0.203 5.402 1 6 1") == "A   0 violations"
-    assert on_small_board("${track}track M F 0.203 5.401 1 6 1").contains("[clearance]")
+    let close = on_small_board("${track}track M F 0.203 5.401 1 6 1")
+    assert close.contains("[clearance]") && close.contains("line 4 track N F") && close.contains("line 5 track M F")
     assert on_small_board("${track}track M F 0.203 5.202 1 6 1").contains("[short]")
 }
 
@@ -49,7 +50,7 @@ test "drills of one net still need a web between them" {
     let via = "via N 2 2 1 0.6\n"
     assert on_small_board("${via}via N 2.8 2 1 0.6") == "A   0 violations"
     let close = on_small_board("${via}via N 2.799 2 1 0.6")
-    assert close.contains("[web]") && !close.contains("[short]")
+    assert close.contains("[web]") && !close.contains("[short]") && close.contains("line 4 via") && close.contains("line 5 via")
     let stacked = on_small_board("${via}pad J.1 M 2 2 1 0.6")
     assert stacked.contains("[web]") && stacked.contains("[short]")
 }
@@ -208,6 +209,8 @@ test "a short does not join two nets" {
     let board = Board.read("board X 20 10\nnet N\nnet M\n${PORTS}track M F 0.2 2 5 18 5")?
     let Inspection { report, islands } = board.inspect()?
     assert islands.len() == 3 && report.text().contains("[open]") && report.text().contains("[short]")
+    let both = check_of("board X 20 10\nnet N\nnet M\n${PORTS}track M F 0.2 2 5 18 5\ntrack N F 0.2 2 5 18 5")
+    assert both.contains("[short]") && !both.contains("[open]")
 }
 
 priv const MEASURED: str = """

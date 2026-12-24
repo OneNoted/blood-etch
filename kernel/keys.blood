@@ -2,6 +2,7 @@ namespace etch.kernel
 
 pub const INVALID: u64 = 4_611_686_018_427_387_904
 priv const WORDS: u64 = 48
+priv const LONGEST_INTERVAL: u64 = 60_000
 priv const BAD_FRAME: i32 = -1
 priv const BAD_CLOCK: i32 = -2
 
@@ -29,7 +30,21 @@ pub fn certain_keys(rows: u64, columns: u64, present: u64, low: u64, is_isolated
     matrix.certain(present, low, is_isolated) ?? INVALID
 }
 
+pub fn frame_reader(
+    rows: u64,
+    columns: u64,
+    present: u64,
+    is_isolated: bool,
+    settle: u64,
+    max_gap: u64,
+) -> Option<etch.FrameReader> {
+    let matrix = sound_matrix(rows, columns, present)?
+    if settle < 1 || settle > LONGEST_INTERVAL || max_gap < 1 || max_gap > LONGEST_INTERVAL { return .None }
+    .Some(etch.FrameReader { matrix, present, is_isolated, settle, max_gap })
+}
+
 pub fn filter_frame(mut words: [u64], reader: etch.FrameReader, tick: u64, low: u64) -> i32 {
+    if words.len() != WORDS || tick >= etch.TICKS || !reader.matrix.fits(low) { return BAD_FRAME }
     let setup: [u64; 6] = [
         reader.matrix.rows, reader.matrix.columns, reader.present, if reader.is_isolated { 1 } else { 0 },
         reader.settle, reader.max_gap,
