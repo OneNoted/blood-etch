@@ -29,7 +29,7 @@ Change tracks and vias in KiCad and leave everything else alone.
 
 - `match` tells whether parts, pads and holes still agree with the text file.
 - `tracks` prints the copper of the KiCad board as statements.
-- `adopt` replaces the tracks of your file with those from KiCad, checks the result and writes it. If the outline, a part, a pad or a rule was changed, or the board has findings, it writes nothing.
+- `adopt` replaces the tracks of your file with those from KiCad, checks the result and writes it. If the outline, a part, a pad or the lettering was changed, or the board breaks a rule of your file, it writes nothing.
 
 Etch reads boards that it exported itself, also after KiCad 10 has saved them, up to 512 KiB. Points have to lie on whole microns, and tracks have to be straight, at 0, 45 or 90 degrees. Arcs, zones, groups, locked tracks and buried vias are refused.
 

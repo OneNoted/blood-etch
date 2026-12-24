@@ -97,7 +97,7 @@ function showPart(ref) {
     if (number) goTo(number, false)
 }
 
-function write(text, keep = true) {
+function write(text, { keep = true, isOwn = true } = {}) {
     if (keep && source.value && source.value !== text) {
         past.push(source.value)
         if (past.length > 100) past.shift()
@@ -105,13 +105,17 @@ function write(text, keep = true) {
     source.value = text
     before = text
     $("undo").disabled = !past.length
-    changed()
+    if (isOwn) keepDraft()
+    inspect(text)
 }
 
-function changed() {
+function keepDraft() {
     try { localStorage.setItem(DRAFT, source.value) } catch {}
+    forgetLink()
+}
+
+function forgetLink() {
     if (location.hash) history.replaceState(null, "", location.pathname)
-    inspect(source.value)
 }
 
 async function commit(ref, pose) {
@@ -131,7 +135,7 @@ async function commit(ref, pose) {
     if (!reply.value) reply = await ask({ ask: "edit", board, script: script.slice(0, 2).join("\n") })
     if (!reply.value) {
         const nets = new Set(shown.refs.find(({ name }) => name === ref).pads.map(i => shown.nets[shown.copper[i].net]))
-        const bare = await ask({ ask: "edit", board, script: [script[0], `rip ${[...nets].join(" ")}`].join("\n") })
+        const bare = await ask({ ask: "edit", board, script: [script[0], ...[...nets].map(net => `rip ${net}`)].join("\n") })
         reply = { value: { board: place(bare.value?.board ?? board, ref, pose) } }
     }
     isDropping = false
@@ -150,7 +154,7 @@ async function run(request, done) {
 
 const strip = () => {
     const nets = shown?.nets ?? []
-    const script = [`revise ${shown.board} ${millimeters(shown.width)} ${millimeters(shown.height)}`, `rip ${nets.join(" ")}`].join("\n")
+    const script = [`revise ${shown.board} ${millimeters(shown.width)} ${millimeters(shown.height)}`, ...nets.map(net => `rip ${net}`)].join("\n")
     return run({ ask: "edit", script }, ({ board }) => write(board))
 }
 
@@ -163,7 +167,7 @@ $("router").onsubmit = event => {
 }
 $("rip").onclick = strip
 $("undo").onclick = () => {
-    write(past.pop(), false)
+    write(past.pop(), { keep: false })
     $("undo").disabled = !past.length
 }
 $("turn").onclick = () => mover.turn()
@@ -208,7 +212,11 @@ for (const kind of ["dragover", "dragleave", "drop"]) addEventListener(kind, eve
     if (kind === "drop") openFile(event.dataTransfer.files[0])
 })
 
-const openExample = async key => write(await (await fetch(new URL(`../examples/${key}.etch`, import.meta.url))).text())
+async function openExample(key) {
+    const layout = await (await fetch(new URL(`../examples/${key}.etch`, import.meta.url))).text()
+    forgetLink()
+    write(layout, { isOwn: false })
+}
 $("example").onchange = async () => {
     if ($("example").value) await openExample($("example").value)
     $("example").value = ""
@@ -218,7 +226,8 @@ source.oninput = () => {
     if (before !== null) past.push(before)
     before = null
     $("undo").disabled = !past.length
-    changed()
+    keepDraft()
+    inspect(source.value)
 }
 source.onscroll = () => { $("lines").scrollTop = source.scrollTop }
 document.addEventListener("selectionchange", () => {
@@ -236,20 +245,24 @@ async function openLink() {
     const code = /^#layout=([\w-]+)$/.exec(location.hash)?.[1]
     if (!code) return false
     try {
-        write(await unpackLink(code))
+        write(await unpackLink(code), { isOwn: false })
         return true
-    } catch (problem) {
-        tell(`This link holds no layout that can be read: ${problem.message}`, true)
+    } catch {
+        news = "The link holds no layout that can be read. "
+        forgetLink()
         return false
     }
 }
 
-function openDraft() {
-    let draft = null
-    try { draft = localStorage.getItem(DRAFT) } catch {}
-    if (draft) write(draft)
-    return Boolean(draft)
+function readDraft() {
+    try { return localStorage.getItem(DRAFT) ?? "" } catch { return "" }
 }
 
-addEventListener("hashchange", openLink)
-if (!await openLink() && !openDraft()) await openExample(FIRST)
+addEventListener("hashchange", async () => {
+    if (!await openLink()) inspect(source.value)
+})
+source.value = readDraft()
+if (!await openLink()) {
+    if (source.value) write(source.value, { isOwn: false })
+    else await openExample(FIRST)
+}

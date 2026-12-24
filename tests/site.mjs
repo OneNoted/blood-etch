@@ -148,6 +148,21 @@ test("the editor routes, moves, undoes and shares", async () => {
     assert.equal(await run("source.value"), layout)
 })
 
+test("a link leaves the draft of the visitor alone", async () => {
+    await openEditor()
+    await run("source.value += '\\nnet MINE', source.oninput(), 1")
+    const link = `${home}editor/?shared#layout=${await pack(readFileSync(example("bridge.etch"), "utf8"))}`
+    await browser.call("Page.navigate", { url: link })
+    await until(() => run("typeof source !== 'undefined' && source.value.startsWith('board Bridge')"), "the shared board")
+    assert.equal(await run("location.hash !== ''"), true)
+    await until(() => run("!undo.disabled"), "undo")
+    await browser.click("#undo")
+    assert.match(await run("source.value"), /^board Dice[^]*net MINE$/)
+    await browser.call("Page.navigate", { url: `${home}editor/?again#layout=AAAA` })
+    await shows("result", /^The link holds no layout/)
+    assert.match(await run("source.value"), /net MINE$/)
+})
+
 test("text from links and files stays text", async () => {
     const hostile = [`board ${ATTACK} 20 20\n`, `board X 20 20\nnet ${ATTACK}\n`, ATTACK]
     for (const layout of hostile) {

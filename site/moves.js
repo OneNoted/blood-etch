@@ -94,8 +94,8 @@ export class Mover {
                 const [dx, dy] = this.isTurned() ? [step[1], -step[0]] : step
                 const reach = this.snap * (event.shiftKey ? 5 : 1)
                 this.#move([this.pose.anchor[0] + dx * reach, this.pose.anchor[1] + dy * reach], true)
-            } else if (event.key === "r") this.turn()
-            else if (event.key === "b") this.flip()
+            } else if (event.key.toLowerCase() === "r") this.turn()
+            else if (event.key.toLowerCase() === "b") this.flip()
             else return
             event.preventDefault()
         })

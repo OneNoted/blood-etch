@@ -98,7 +98,7 @@ function drawKey(key, index) {
         const step = steps[event.key]
         if (step) focusKey(keys.find(({ row, column }) => row === key.row + step[0] && column === key.column + step[1]))
         else if (event.key === " " || event.key === "Enter") toggle(pressed, key.label)
-        else if (event.key === "d" && model.isolated) toggle(turned, key.label)
+        else if (event.key.toLowerCase() === "d" && model.isolated) toggle(turned, key.label)
         else return
         event.preventDefault()
     }

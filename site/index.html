@@ -86,7 +86,7 @@
 <dl>
 <div><dt>Board</dt><dd>Electronic die</dd></div>
 <div><dt>Size</dt><dd id="size">76.2 × 35.56 mm</dd></div>
-<div><dt>Links</dt><dd id="links">28 of 28</dd></div>
+<div><dt>Connected</dt><dd id="links">28 of 28</dd></div>
 <div><dt>Vias</dt><dd id="vias">@@VIAS@@</dd></div>
 <div><dt>Tracks</dt><dd id="copper">@@LENGTH@@ mm</dd></div>
 <div><dt>Routed in</dt><dd id="spent">–</dd></div>
@@ -165,13 +165,13 @@ row - 0 DEL GO</textarea>
 <h2>What the factory gets</h2>
 <p class="intro">These films are not drawings of the board above. The page reads them back from the Gerber and drill files that Etch has just written for it. Click one to save the file.</p>
 <div id="films"></div>
-<p class="intro">The test suite lets KiCad plot 14 boards as well, this one included, and compares the copper, the holes and the positions of the parts.</p>
+<p class="intro">One of the tests lets KiCad plot 14 boards as well, this one included, and compares the copper, the holes and the positions of the parts.</p>
 </section>
 
 <section id="more">
 <h2>More than routing</h2>
 <dl class="jobs">
-<div><dt>Work with KiCad</dt><dd><p>Export a board with its design rules, draw tracks there, and bring them back. Etch takes them only if parts, pads and rules still match your file.</p><code>etch kicad adopt board.etch routed.kicad_pcb</code></dd></div>
+<div><dt>Work with KiCad</dt><dd><p>Export a board with its design rules, draw tracks there, and bring them back. Etch takes them only if the parts and pads still match your file and the board passes its checks.</p><code>etch kicad adopt board.etch routed.kicad_pcb</code></dd></div>
 <div><dt>Review a change</dt><dd><p>Compare two revisions by part, net and layer, or draw what one layer lost and gained.</p><code>etch redline old.etch new.etch F.Cu -o change.svg</code></dd></div>
 <div><dt>Script a move</dt><dd><p>A short edit script moves parts, removes the routes they break and repairs only those.</p><code>etch edit board.etch move.edit -o new.etch</code></dd></div>
 <div><dt>Test the bare board</dt><dd><p>Plan where probes touch, in which order to measure, and grade the readings against the nets.</p><code>etch probe plan board.etch board.jig</code></dd></div>
@@ -206,14 +206,14 @@ blood build -o build/etch</code></pre>
 <section id="inside">
 <h2>How it finds a way</h2>
 <div class="columns">
-<p>The router works on one connection after the other. For each it lays a grid over the board and searches both sides at once with A*, where a change of side costs as much as a detour. Every step is measured against the real outlines of the copper around it, as whole microns and exact fractions. Then the finished text is read again from the start and has to pass the same check as a file you wrote. Etch tries four orders and keeps the shortest result.</p>
+<p>The router works on one connection after the other. For each it lays a grid over the board and searches both sides at once with A*, where a change of side costs as much as a detour of some millimeters. You choose how many. Every step is measured against the real outlines of the copper around it, in whole microns and without rounding. Then the finished text is read again from the start and has to pass the same check as a file you wrote. Etch tries the connections in up to four orders and keeps the cheapest result.</p>
 <p>All of it is written in Blood, a young systems language. The engine is one package without a single function that touches files, clock or network, which is why the command line, the tests and this page can share it. <a href="https://github.com/OneNoted/blood-etch#how-it-works">The source starts here.</a></p>
 </div>
 <h3>What it does not do</h3>
 <ul class="limits">
 <li>Two copper layers, a rectangular outline up to 500 mm, tracks at 0, 45 and 90 degrees. No copper areas, no curves.</li>
 <li>There is no schematic. You write the nets, or check them against a separate list of pins.</li>
-<li>The router never moves a track it has laid. On a crowded board it can give up where a person would not.</li>
+<li>The router never moves a track it has laid. On a crowded board it can give up where a person would not. One run takes up to 128 missing connections.</li>
 <li>It checks geometry, not electronics. No example has been manufactured yet, so compare the files with the rules of your factory.</li>
 </ul>
 </section>

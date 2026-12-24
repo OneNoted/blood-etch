@@ -17,7 +17,7 @@ Start with [your first board](first-board.md). It goes from a text file to a ZIP
 
 The commands use the files in [examples](../examples), so run them in a clone of the repository with `etch` on your `PATH`. After a build from source, `export PATH="$PWD/build:$PATH"` puts it there.
 
-`etch --help` lists the commands and `etch COMMAND --help` their arguments. Results go to standard output unless `-o FILE` names a file, and an existing file is only replaced with `--force`. `-` as a file name reads standard input. Lengths are millimeters.
+`etch --help` lists the commands and `etch COMMAND --help` their arguments. Results and findings go to standard output, or to a file with `-o FILE`. An existing file is only replaced with `--force`, and a layout, recipe or script only by another one. `-` as a file name is standard input, and with `-o` standard output. Lengths are millimeters.
 
 | Status | Meaning |
 | --- | --- |

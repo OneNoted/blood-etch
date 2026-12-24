@@ -47,7 +47,7 @@ html { scroll-behavior: smooth; -webkit-text-size-adjust: 100% }
 body { margin: 0; background: var(--table); color: var(--ink); font: 400 1.0625rem/1.55 Chakra, system-ui, sans-serif }
 h1, h2, h3, p, dl, dd, ul, figure, pre { margin: 0 }
 h1, h2, h3 { font-weight: 600; line-height: 1.06; text-wrap: balance }
-h1 { font-size: clamp(2.3rem, 4.6vw, 4.2rem); letter-spacing: -.02em }
+h1 { font-size: clamp(2.3rem, 3.7vw, 3.6rem); letter-spacing: -.02em }
 h2 { font-size: clamp(1.8rem, 3.2vw, 2.9rem); letter-spacing: -.012em }
 h3 { font-size: 1.45rem }
 p { max-width: 68ch; text-wrap: pretty }
@@ -75,7 +75,7 @@ nav a:hover { text-decoration-color: var(--front) }
 main { display: grid; gap: clamp(72px, 10vw, 136px) }
 section { scroll-margin-top: 28px; padding-inline: var(--gutter); max-width: 1680px; width: 100%; margin-inline: auto }
 
-.hero { display: grid; grid-template-columns: minmax(0, calc(60svh * 76.2 / 35.56)) minmax(248px, 1fr); grid-template-areas: "film block" "strip block" "words words"; gap: 0 22px }
+.hero { display: grid; grid-template-columns: minmax(0, calc(60svh * 76.2 / 35.56)) minmax(248px, 1fr); grid-template-areas: "title title" "film block" "strip block" "lead lead"; gap: 0 22px }
 .film { position: relative; background: var(--film); outline: 1.5px solid var(--ink) }
 .board .film { outline: none }
 .board .film rect { fill: none }
@@ -128,7 +128,7 @@ section { scroll-margin-top: 28px; padding-inline: var(--gutter); max-width: 168
 
 .block { grid-area: block; display: flex; flex-direction: column; gap: 10px; align-self: start }
 .block dl { border: 1.5px solid var(--ink); background: var(--film) }
-.block dl div { display: grid; grid-template-columns: 5.9rem 1fr; border-top: 1px solid var(--rule) }
+.block dl div { display: grid; grid-template-columns: 6.7rem 1fr; border-top: 1px solid var(--rule) }
 .block dl div:first-child { border-top: 0 }
 .block dt { padding: 7px 0 7px 12px; color: var(--soft) }
 .block dd { padding: 7px 8px 7px 0; font-weight: 600; font-variant-numeric: tabular-nums }
@@ -137,9 +137,11 @@ section { scroll-margin-top: 28px; padding-inline: var(--gutter); max-width: 168
 .block a { padding: 4px 0; font-weight: 500 }
 .block > button { width: 100% }
 
-.words { grid-area: words; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 18px 56px; padding-top: 34px }
+.words { display: contents }
+.words h1 { grid-area: title; padding: 2px 0 14px }
+.words div { grid-area: lead; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 14px 40px; padding-top: 24px }
 .lead { font-size: 1.16rem }
-.colors { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 4px 22px; font-weight: 600 }
+.colors { display: flex; flex-wrap: wrap; gap: 4px 22px; font-weight: 600 }
 .colors span::before { content: ""; display: inline-block; width: 30px; height: 9px; border-radius: 5px; margin-right: 8px; vertical-align: 1px; background: var(--front) }
 .colors .back::before { background: var(--back) }
 .colors .plated::before { width: 15px; height: 15px; border-radius: 50%; background: none; border: 4.5px solid var(--plated); vertical-align: -2px }
@@ -231,7 +233,7 @@ footer p { max-width: none }
 footer p:last-child { display: flex; flex-wrap: wrap; gap: 6px 24px }
 
 @media (max-width: 1080px) {
-    .hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "film" "strip" "words" "block" }
+    .hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "film" "strip" "lead" "block" }
     .block { margin-top: 26px; width: 100% }
     .block dl { display: grid; grid-template-columns: 1fr 1fr }
     .block dl div:nth-child(2) { border-top: 0 }
@@ -241,7 +243,7 @@ footer p:last-child { display: flex; flex-wrap: wrap; gap: 6px 24px }
 }
 
 @media (max-width: 860px) {
-    .words, .columns, .columns.wide, .jobs { grid-template-columns: minmax(0, 1fr) }
+    .columns, .columns.wide, .jobs { grid-template-columns: minmax(0, 1fr) }
     #keypad { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "film" "side"; grid-template-rows: none }
     #films { grid-template-columns: repeat(3, minmax(0, 1fr)) }
     #keypad .film { position: relative; top: 0 }
@@ -251,10 +253,7 @@ footer p:last-child { display: flex; flex-wrap: wrap; gap: 6px 24px }
 @media (max-width: 700px) {
     .top { flex-wrap: wrap; padding-block: 12px }
     nav { gap: 2px 16px }
-    .hero { grid-template-areas: "title" "film" "strip" "lead" "block" }
-    .words { display: contents }
-    .words h1 { grid-area: title; padding: 4px 0 18px }
-    .words div { grid-area: lead; padding-top: 24px }
+    .words h1 { padding: 4px 0 18px }
     .hero .film { aspect-ratio: 35.56 / 76.2; width: min(100%, calc(74svh * 35.56 / 76.2)); margin-inline: auto }
     .hero .film .board { position: absolute; left: 0; top: 0; width: 100cqh; height: 100cqw; transform-origin: 0 0; transform: translateX(100cqw) rotate(90deg) }
     .hero .label { transform-box: fill-box; transform-origin: center; rotate: -90deg }

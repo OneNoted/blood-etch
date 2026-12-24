@@ -87,7 +87,7 @@ If you want to read Blood, start with [engine/route/search.blood](engine/route/s
 ## Limits
 
 - Two copper layers, a rectangular outline up to 500 mm, tracks at 0, 45 and 90 degrees. No copper areas, no arcs, no schematic.
-- The router never moves a track it has laid. On a crowded board it can give up where a person would find a way.
+- The router never moves a track it has laid. On a crowded board it can give up where a person would find a way. One run takes up to 128 missing connections.
 - Etch checks geometry, not electronics. The footprints in the examples are idealized, and none of these boards has been manufactured. Compare the files with the rules of your factory.
 - Blood is pre-alpha. A build from source can break with a new version of it.
 
