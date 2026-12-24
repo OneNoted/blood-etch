@@ -3,6 +3,90 @@ namespace etch.cli
 pub struct Example { pub name: str, pub about: str, pub text: str }
 
 pub const EXAMPLES: Vec<Example> = [
+    Example { name: "dice.etch", about: "An electronic die with seven LEDs, not routed yet", text: r###"board Dice 76.2 35.56
+rules 0.2 0.5 0.2 0.3 0.15
+router 1 0.5 1
+
+mount H1 3.81 3.81 2.2 4.4
+mount H2 72.39 3.81 2.2 4.4
+mount H3 3.81 31.75 2.2 4.4
+mount H4 72.39 31.75 2.2 4.4
+
+net VCC
+net GND
+net MID
+net DIA
+net ANTI
+net ROW
+net ROLL
+net L1
+net L2
+net L3
+net L4
+net L5
+net L6
+net L7
+class Power 0.2 0.6 VCC GND
+
+footprint Cell
+body -2 -3.5 2 3.5 0.25
+hole 1 0 -1.905 2.2 1.2
+hole 2 0 1.905 2.2 1.2
+end
+
+footprint Push
+body -3 -3 3 3 0.25
+hole 1 -3.175 -2.54 1.8 1
+hole 2 3.175 2.54 1.8 1
+end
+
+footprint Dip8
+body -3.2 -4.9 3.2 4.9 0.25
+hole 1 -3.81 -3.81 1.7 0.8
+hole 2 -3.81 -1.27 1.7 0.8
+hole 3 -3.81 1.27 1.7 0.8
+hole 4 -3.81 3.81 1.7 0.8
+hole 5 3.81 3.81 1.7 0.8
+hole 6 3.81 1.27 1.7 0.8
+hole 7 3.81 -1.27 1.7 0.8
+hole 8 3.81 -3.81 1.7 0.8
+end
+
+footprint Chip
+body -1.6 -0.8 1.6 0.8 0.25
+land 1 -1.905 0 1.4 1.8 rect 0.05
+land 2 1.905 0 1.4 1.8 rect 0.05
+end
+
+footprint Lamp
+body -1.6 -0.8 1.6 0.8 0.25
+land K -1.905 0 1.4 1.8 rect 0.05
+land A 1.905 0 1.4 1.8 oval 0.05
+end
+
+place J1 Cell 3V F 7.62 17.78 0 VCC GND
+place C1 Chip 100n F 15.24 8.89 90 VCC GND
+place SW1 Push Roll F 15.24 27.94 0 ROLL GND
+place U1 Dip8 ATtiny85 F 23.495 17.78 0 VCC ROW ROLL GND MID DIA ANTI VCC
+
+place R1 Chip 1k F 36.83 6.35 0 DIA L1
+place R5 Chip 1k F 36.83 10.16 0 ANTI L5
+place R2 Chip 1k F 36.83 13.97 0 ROW L2
+place R4 Chip 1k F 36.83 17.78 0 MID L4
+place R6 Chip 1k F 36.83 21.59 0 ROW L6
+place R3 Chip 1k F 36.83 25.4 0 ANTI L3
+place R7 Chip 1k F 36.83 29.21 0 DIA L7
+
+place D1 Lamp Red F 48.26 8.89 180 GND L1
+place D2 Lamp Red F 48.26 17.78 180 GND L2
+place D3 Lamp Red F 48.26 26.67 180 GND L3
+place D4 Lamp Red F 57.15 17.78 180 GND L4
+place D5 Lamp Red F 66.04 8.89 180 GND L5
+place D6 Lamp Red F 66.04 17.78 180 GND L6
+place D7 Lamp Red F 66.04 26.67 180 GND L7
+
+label F 57.15 32.0 0 0.4 0.25 DICE
+"### }
     Example { name: "bridge.etch", about: "Two headers, four nets, no parts: the smallest board", text: r###"board Bridge 34 18
 rules 0.2 0.5 0.2 0.3 0.15
 

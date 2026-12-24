@@ -13,6 +13,7 @@ tally-template.svg draw examples/tally.etch --style template --view back
 beacon-silk.svg draw examples/beacon.etch --style silk --view back
 loom-open.txt check examples/loom.etch
 loom.etch autoroute examples/loom.etch
+dice.etch autoroute examples/dice.etch --width 0.4 --pitch 0.635
 detour.etch route examples/slalom.etch J1.1 J2.1 --side front
 underside.etch edit examples/beacon.etch examples/underside.edit --wires examples/beacon.wires
 underside.diff diff examples/beacon.etch tests/golden/underside.etch
