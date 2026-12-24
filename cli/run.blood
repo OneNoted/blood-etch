@@ -1,0 +1,161 @@
+namespace etch.cli
+
+priv struct Answer { text: str, is_clean: bool = true }
+
+pub fn run(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    try {
+        let words: Vec<str> = if args.is_empty() { ["--help"] } else { args.clone() }
+        let answer = execute(cli.parse<Command>(words)?)?
+        if !answer.is_clean { return refuse(answer.text) }
+        print_answer(answer.text)?
+        0
+    } catch {
+        etch.Rejected { notes, report } => refuse(etch.Rejected { notes, report }.text()),
+        etch.NoFixture { reasons } => refuse(etch.NoFixture { reasons }.text()),
+        etch.Fault { problem, place } => complain(etch.Fault { problem, place }.text(), 2),
+        Unreadable { path, why } => complain("$path: $why", 3),
+        std.sys.IoError { kind: .BrokenPipe, .. } => 0,
+        std.sys.IoError { kind, path } => complain("$path: $kind", 3),
+        usage => cli.report(usage),
+    }
+}
+
+priv fn refuse(findings: str) -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln(findings)
+    1
+}
+
+priv fn complain(text: str, status: u8) -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("etch: $text")
+    status
+}
+
+priv fn print_answer(text: str) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    if text.is_empty() { return }
+    let is_table = text.contains("\t") && std.sys.Stdio.is_tty(1)
+    let out = if is_table { align_columns(text) } else { text.clone() }
+    std.sys.Stdio.write_out(out)?
+    if !out.ends_with("\n") { std.sys.Stdio.write_out("\n")? }
+}
+
+pub fn Layout.read(layout: Layout) -> etch.Board needs { std.sys.Fs, std.sys.Stdio } fails { etch.Fault, std.sys.IoError, Unreadable } {
+    etch.Board.read(read_file(layout.layout)?)?
+}
+
+pub fn Wires.read(wires: Wires) -> Option<etch.Wiring> needs { std.sys.Fs, std.sys.Stdio } fails { etch.Fault, std.sys.IoError, Unreadable } {
+    let .Some(path) = wires.wires else { return .None }
+    .Some(etch.Wiring.read(read_file(path)?)?)
+}
+
+priv fn saved(output: Output, text: [u8], what: str) -> Answer needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, Unreadable } {
+    Answer { text: if output.save(text)? is .Some(path) { "Wrote $what to $path" } else { "" } }
+}
+
+priv fn execute(command: Command) -> Answer
+    needs { std.sys.Fs, std.sys.Stdio }
+    fails { etch.Fault, etch.Rejected, etch.NoFixture, std.sys.IoError, Unreadable }
+{
+    match command {
+        .Example { name, output } => show_example(name, output)?,
+        .Check { board, wires, rules_only } => {
+            let layout = board.read()?
+            let report = if rules_only { layout.check_rules()? } else { layout.check(wires.read()?)? }
+            Answer { text: report.text(), is_clean: report.is_clean() }
+        },
+        .Info { board } => Answer { text: describe_board(board.read()?) },
+        .List { table, board } => Answer { text: print_table(board.read()?, table)? },
+        .Margins { board, window } => Answer { text: margins(board.read()?, window.microns)? },
+        .Draw { board, style, view, airwires, output } => {
+            let layout = board.read()?
+            saved(output, draw(layout, style, view, airwires)?, "a drawing of ${layout.name}")?
+        },
+        .View { board, wires, output } => {
+            let scene = etch.Scene.read(read_file(board.layout)?, wires.read()?)?
+            saved(output, fill_page(VIEWER, scene.to_json()), "a page about ${scene.board.board}")?
+        },
+        .Studio { board, wires, output } => {
+            let scene = etch.Scene.read(read_file(board.layout)?, wires.read()?)?
+            saved(output, fill_page(STUDIO, with_kernel(scene.to_json())), "a placement studio for ${scene.board.board}")?
+        },
+        .Scene { board, wires, output } => {
+            let scene = etch.Scene.read(read_file(board.layout)?, wires.read()?)?
+            saved(output, "${scene.to_json()}\n", "the scene of ${scene.board.board}")?
+        },
+        .Route { board, from, to, side, track, output } => {
+            let request = etch.PairRequest {
+                from: from.clone(), to: to.clone(), layers: side.layers(), width: track.width.microns, pitch: track.pitch.microns,
+            }
+            let revision = etch.route_one_pair(read_file(board.layout)?, request)?
+            if output.output is .None { return Answer { text: std.text.join(revision.added, "\n") } }
+            saved(output, revision.source, "${request.from} to ${request.to} after ${revision.effort.expansions} expansions")?
+        },
+        .Autoroute { board, track, order, output } => {
+            let plan = etch.autoroute(read_file(board.layout)?, track.width.microns, track.pitch.microns, order.order())?
+            let done = saved(output, plan.source, "${plan.paths} paths, ${plan.segments} segments and ${plan.vias} vias")?
+            if !done.text.is_empty() { done.text.push("\n${describe_autoroute(plan)}") }
+            done
+        },
+        .Rip { board, nets, output } => {
+            let stripped = etch.rip_nets(read_file(board.layout)?, nets)?
+            saved(output, stripped.source, "a draft without ${stripped.removed} routing statements")?
+        },
+        .Edit { board, script, wires, preview, output } => {
+            let edited = etch.edit_layout(read_file(board.layout)?, read_file(script)?, wires.read()?)?
+            let summary = describe_edit(edited)
+            if preview { return Answer { text: "Preview of ${edit_kind(edited)}\n$summary" } }
+            let done = saved(output, edited.source, edit_kind(edited))?
+            if done.text.is_empty() { done } else { Answer { text: "$summary\n${done.text}" } }
+        },
+        .Diff { revisions, wires } => compare(revisions, wires.read()?)?,
+        .Redline { revisions, layer, view, output } => {
+            let base = etch.Board.read(read_file(revisions.base)?)?
+            let revision = etch.Board.read(read_file(revisions.revision)?)?
+            let drawing = etch.draw_redline(base, revision, layer, view.side())?
+            saved(output, drawing, "the changes of ${layer.name()}")?
+        },
+        .Fab { command: fab } => fabricate(fab)?,
+        .Kicad { command: kicad } => exchange(kicad)?,
+        .Probe { command: probe } => measure(probe)?,
+        .Keypad { command: keypad } => operate(keypad)?,
+    }
+}
+
+priv fn draw(board: etch.Board, style: Style, view: Option<View>, has_airwires: bool) -> str fails { etch.Fault, etch.Rejected } {
+    if style is .Copper { return board.draw_copper((view ?? .Both).layers(), has_airwires)? }
+    let side: etch.Side = match view {
+        .None | .Some(.Front) => .Front,
+        .Some(.Back) => .Back,
+        .Some(.Both) => fail etch.Fault.expected("--view front or back for this style"),
+    }
+    match style {
+        .Silk => board.draw_silk(side),
+        .Assembly => board.draw_assembly(side),
+        .Paste => board.draw_paste(side)?,
+        _ => board.draw_drill_template(side)?,
+    }
+}
+
+priv fn compare(revisions: Revisions, wiring: Option<etch.Wiring>) -> Answer
+    needs { std.sys.Fs, std.sys.Stdio }
+    fails { etch.Fault, etch.Rejected, std.sys.IoError, Unreadable }
+{
+    let base = etch.Board.read(read_file(revisions.base)?)?
+    let revision = etch.Board.read(read_file(revisions.revision)?)?
+    base.accept_as("base", wiring)?
+    revision.accept_as("revision", wiring)?
+    let changes = etch.compare_boards(base, revision)?
+    if changes.is_empty() { return Answer { text: "No changes in the design or its plots" } }
+    Answer { text: "${base.name} -> ${revision.name}   ${describe_changes(changes)}", is_clean: false }
+}
+
+priv fn show_example(name: Option<str>, output: Output) -> Answer needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, Unreadable, etch.Fault } {
+    let .Some(wanted) = name else {
+        let table = Rows.new("example about")
+        for example in EXAMPLES { table.add([example.name.clone(), example.about.clone()]) }
+        return Answer { text: table.text() }
+    }
+    for example in EXAMPLES {
+        if example.name == wanted { return saved(output, example.text, "the example $wanted")? }
+    }
+    fail etch.Fault.unknown("example", wanted)
+}

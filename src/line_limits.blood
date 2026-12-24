@@ -1,7 +1,0 @@
-namespace etch
-
-fn physical_lines(lines: Vec<str>) -> u64 {
-    let count = lines.len()
-    if count > 0 && lines[count - 1] == "" { return count - 1 }
-    count
-}

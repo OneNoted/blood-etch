@@ -1,0 +1,58 @@
+namespace etch.cli
+
+@derive(Copy)
+pub struct Millimeters { pub microns: i64 }
+
+impl cli.Value for Millimeters {
+    fn kind() -> cli.Kind { .One }
+    fn read(move texts: Vec<str>) -> Self fails { cli.ValueError } {
+        let text = texts[texts.len() - 1].clone()
+        let microns = etch.microns(text) ?? fail cli.ValueError { text, expected: "millimeters from 0 to 500, such as 0.25" }
+        Millimeters { microns }
+    }
+    fn choices() -> Vec<str> { [] }
+}
+
+@derive(Copy)
+pub struct Interval { pub ms: u64 }
+
+impl cli.Value for Interval {
+    fn kind() -> cli.Kind { .One }
+    fn read(move texts: Vec<str>) -> Self fails { cli.ValueError } {
+        let text = texts[texts.len() - 1].clone()
+        let ms = etch.read_interval(text) ?? fail cli.ValueError { text, expected: "1 to 60000 milliseconds" }
+        Interval { ms }
+    }
+    fn choices() -> Vec<str> { [] }
+}
+
+@derive(Copy, Eq, cli.Value)
+pub enum View { Both, Front, Back }
+
+@derive(Copy, Eq, cli.Value)
+pub enum Side { Front, Back }
+
+@derive(Copy, Eq, cli.Value)
+pub enum Style { Copper, Silk, Assembly, Paste, Template }
+
+@derive(Copy, Eq, cli.Value)
+pub enum Routing { Best, Nets, Reverse, Short, Long }
+
+@derive(Copy, Eq, cli.Value)
+pub enum Table { Nets, Pins, Parts, Bodies, Mounts, Bom, Islands, Airwires, Classes, Lengths }
+
+pub fn View.layers(view: View) -> etch.Layers {
+    match view { .Both => .Both, .Front => .Front, .Back => .Back }
+}
+
+pub fn Side.side(side: Side) -> etch.Side { if side is .Front { .Front } else { .Back } }
+
+pub fn Routing.order(routing: Routing) -> Option<etch.Order> {
+    match routing {
+        .Best => .None,
+        .Nets => .Some(.Nets),
+        .Reverse => .Some(.Reverse),
+        .Short => .Some(.Short),
+        .Long => .Some(.Long),
+    }
+}

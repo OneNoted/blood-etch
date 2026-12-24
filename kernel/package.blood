@@ -1,0 +1,12 @@
+Package {
+    name: "etch.kernel"
+    version: "0.26.0"
+    caps: []
+    deps: [Dep { name: "etch" }]
+    ffi: Ffi {
+        symbols: [
+            "spacing", "place", "edge", "pair", "scan", "scan_path", "forward_edges", "reverse_edges", "certain_keys",
+            "filter_frame",
+        ]
+    }
+}

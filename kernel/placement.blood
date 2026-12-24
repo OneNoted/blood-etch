@@ -1,0 +1,112 @@
+namespace etch.kernel
+
+priv const CLEARANCE: i32 = 1
+priv const SHORT: i32 = 2
+priv const DRILL_WEB: i32 = 4
+priv const SILK_ON_PAD: i32 = 8
+priv const MOUNT_KEEPOUT: i32 = 16
+priv const COURTYARDS: i32 = 32
+priv const HARDWARE_IN_YARD: i32 = 64
+priv const BOARD_EDGE: i32 = 128
+priv const OVERHANG: i32 = 256
+priv const MALFORMED: i32 = -1
+
+pub fn spacing(first: [i32], second: [i32], gap: i32) -> i32 {
+    let .Some(a) = read_shape(first) else { return MALFORMED }
+    let .Some(b) = read_shape(second) else { return MALFORMED }
+    if gap < 0 || gap > LONGEST { return MALFORMED }
+    spacing_code(a, b, a.distance(b), gap.to_i64())
+}
+
+priv fn spacing_code(a: etch.Shape, b: etch.Shape, distance: etch.Reach, gap: i64) -> i32 {
+    match a.spacing(b, distance, gap) { .Clear => 0, .Close => CLEARANCE, .Touching => SHORT }
+}
+
+pub fn edge(row: [i32], width: i32, height: i32, margin: i32) -> i32 {
+    let .Some(item) = read_item(row) else { return MALFORMED }
+    if margin < 0 || margin > LONGEST || width <= 0 || width > LONGEST || height <= 0 || height > LONGEST { return MALFORMED }
+    let slack = item.bounds().margin_within(etch.Bounds.of_sheet(width.to_i64(), height.to_i64()))
+    if item is .Yard { .. } { return if slack < 0 { OVERHANG } else { 0 } }
+    if slack < 2 * margin.to_i64() { BOARD_EDGE } else { 0 }
+}
+
+pub fn pair(first: [i32], second: [i32], web: i32) -> i32 {
+    let .Some(a) = read_item(first) else { return MALFORMED }
+    let .Some(b) = read_item(second) else { return MALFORMED }
+    if web < 0 || web > LONGEST { return MALFORMED }
+    if !a.layers().meet(b.layers()) { return 0 }
+    match (a, b) {
+        (.Yard { bounds, .. }, _) => yard_conflict(bounds, b),
+        (_, .Yard { bounds, .. }) => yard_conflict(bounds, a),
+        (.Head { at, relief, .. }, _) => mount_conflict(at, relief, b),
+        (_, .Head { at, relief, .. }) => mount_conflict(at, relief, a),
+        (.Copper { .. }, .Copper { .. }) => copper_conflict(a, b, web.to_i64()),
+        (.Ink { shape, .. }, .Copper { shape: pad, is_pad: true, .. }) => silk_conflict(shape, pad, web.to_i64()),
+        (.Copper { shape: pad, is_pad: true, .. }, .Ink { shape, .. }) => silk_conflict(shape, pad, web.to_i64()),
+        _ => 0,
+    }
+}
+
+priv fn yard_conflict(yard: etch.Bounds, other: Item) -> i32 {
+    match other {
+        .Yard { bounds, .. } if yard.overlaps(bounds) => COURTYARDS,
+        .Head { at, diameter, .. } if yard.distance_to_point(at) < etch.Reach.apart(diameter, 0, 0) => HARDWARE_IN_YARD,
+        _ => 0,
+    }
+}
+
+priv fn mount_conflict(at: etch.Point, relief: i64, other: Item) -> i32 {
+    match other {
+        .Copper { shape, .. } if shape.distance_to_point(at) < etch.Reach.apart(relief, shape.thickness(), 0) => MOUNT_KEEPOUT,
+        _ => 0,
+    }
+}
+
+priv fn silk_conflict(ink: etch.Shape, pad: etch.Shape, gap: i64) -> i32 {
+    if ink.spacing(pad, ink.distance(pad), gap) is .Clear { 0 } else { SILK_ON_PAD }
+}
+
+priv fn copper_conflict(first: Item, second: Item, web: i64) -> i32 {
+    let .Copper { shape: a, net: one, drill: bore, gap, .. } = first else { return 0 }
+    let .Copper { shape: b, net: two, drill: other_bore, gap: other_gap, .. } = second else { return 0 }
+    let distance = a.distance(b)
+    let is_thin_web = bore > 0 && other_bore > 0 && distance < etch.Reach.apart(bore, other_bore, web)
+    let conflict = if is_thin_web { DRILL_WEB } else { 0 }
+    if one == two { conflict } else { conflict + spacing_code(a, b, distance, std.num.max(gap, other_gap)) }
+}
+
+pub fn place(frame: [i32], input: [i32], mut output: [i32]) -> i32 {
+    if frame.len() != 8 || input.len() > 650 || input.len() % 5 != 0 || output.len() < input.len() { return MALFORMED }
+    let .Some(old) = read_pose(frame[..4]) else { return MALFORMED }
+    let .Some(next) = read_pose(frame[4..]) else { return MALFORMED }
+    let count = input.len() / 5
+    for i in 0..count { if !is_sound_pad(input[5 * i..5 * i + 5], frame[2]) { return MALFORMED } }
+    let is_quarter_turned = old.turn.is_sideways() != next.turn.is_sideways()
+    for i in 0..count {
+        let row = 5 * i
+        let at = next.place(old.locate(etch.Point { x: input[row].to_i64(), y: input[row + 1].to_i64() }))
+        let (width, height, layers) = (input[row + 2], input[row + 3], input[row + 4])
+        let is_surface = layers == 1 || layers == 2
+        output[row] = at.x.to_i32()
+        output[row + 1] = at.y.to_i32()
+        output[row + 2] = if is_surface && is_quarter_turned { height } else { width }
+        output[row + 3] = if is_surface && is_quarter_turned { width } else { height }
+        output[row + 4] = if is_surface { next.side.number().to_i32() } else { layers }
+    }
+    count.to_i32()
+}
+
+priv fn read_pose(raw: [i32]) -> Option<etch.Pose> {
+    if raw[..2].any({ n => n < 0 || n > LONGEST }) || (raw[2] != 1 && raw[2] != 2) { return .None }
+    let turn = etch.Turn.of_degrees(raw[3].to_i64())?
+    let at = etch.Point { x: raw[0].to_i64(), y: raw[1].to_i64() }
+    .Some(etch.Pose { at, side: if raw[2] == 2 { .Back } else { .Front }, turn })
+}
+
+priv fn is_sound_pad(row: [i32], side: i32) -> bool {
+    if row[..2].any({ n => n < -LONGEST || n > 2 * LONGEST }) { return false }
+    let (width, height, layers) = (row[2], row[3], row[4])
+    if layers == 0 { return width == 0 && height == 0 }
+    if width <= 0 || width > LONGEST || height > LONGEST { return false }
+    if layers == 3 { height == 0 } else { layers == side && height > 0 }
+}

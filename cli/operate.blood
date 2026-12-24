@@ -1,0 +1,185 @@
+namespace etch.cli
+
+priv fn Recipe.read(recipe: Recipe) -> etch.Keypad needs { std.sys.Fs, std.sys.Stdio } fails { etch.Fault, std.sys.IoError, Unreadable } {
+    etch.Keypad.read(read_file(recipe.recipe)?)?
+}
+
+priv fn verified(board: Layout, recipe: Recipe) -> etch.Keypad
+    needs { std.sys.Fs, std.sys.Stdio }
+    fails { etch.Fault, etch.Rejected, std.sys.IoError, Unreadable }
+{
+    let keypad = recipe.read()?
+    keypad.verify(board.read()?)?
+    keypad
+}
+
+priv fn operate(command: KeypadCommand) -> Answer
+    needs { std.sys.Fs, std.sys.Stdio }
+    fails { etch.Fault, etch.Rejected, std.sys.IoError, Unreadable }
+{
+    match command {
+        .Board { recipe, output } => {
+            let keypad = recipe.read()?
+            saved(output, keypad.to_layout()?, "the ${keypad.name} board with ${keypad.keys.len()} switches")?
+        },
+        .Wires { recipe, output } => {
+            let keypad = recipe.read()?
+            saved(output, keypad.to_wiring(), "the wiring of ${keypad.keys.len()} switches")?
+        },
+        .Map { board, recipe } => Answer { text: key_table(recipe.read()?.buttons(board.read()?)?) },
+        .Overlay { board, recipe, output } => {
+            let layout = board.read()?
+            let buttons = recipe.read()?.buttons(layout)?
+            saved(output, etch.draw_key_overlay(layout, buttons)?, "guides for ${buttons.len()} keys")?
+        },
+        .Lab { board, recipe, output } => {
+            let lab = recipe.read()?.to_lab(board.read()?)?
+            let page = fill_page(LAB, with_kernel(std.json.encode(lab)))
+            saved(output, page, "a scan lab for ${lab.board.board}")?
+        },
+        .Scan { board, recipe, keys, fault, paths } => {
+            let keypad = verified(board, recipe)?
+            let broken: etch.ScanFault = if fault is .Some(text) { keypad.fault_named(text.replace(":", " "))? } else { .Healthy }
+            let scan = keypad.scan(keypad.press(keys)?, broken)
+            let text = if paths { path_table(scan) } else { scan_table(keypad, scan) }
+            Answer { text, is_clean: scan.low == scan.pressed }
+        },
+        .Ghosts { board, recipe } => ghosts(verified(board, recipe)?),
+        .Trials { board, recipe } => Answer { text: trial_table(verified(board, recipe)?) },
+        .Diagnose { board, recipe, samples } => {
+            let keypad = verified(board, recipe)?
+            describe_diagnosis(keypad, keypad.diagnose(keypad.read_samples(read_file(samples)?)?))
+        },
+        .Decode { board, recipe, rows } => {
+            let keypad = verified(board, recipe)?
+            describe_decoded(keypad, keypad.decode(keypad.read_cells(rows)?))
+        },
+        .Replay { board, recipe, capture } => {
+            let keypad = verified(board, recipe)?
+            replay_table(keypad, keypad.replay(read_file(capture)?)?)
+        },
+        .Decoder { board, recipe, settle, gap, output } => {
+            let model = recipe.read()?.to_decoder(board.read()?, settle.ms, gap.ms)?
+            let timing = "${settle.ms} ms settle, ${gap.ms} ms gap"
+            saved(output, decoder_module(std.json.encode(model)), "a decoder for ${model.name} ($timing)")?
+        },
+    }
+}
+
+priv fn key_table(buttons: Vec<etch.Button>) -> str {
+    let table = Rows.new("key ref row column row_pin column_pin x_mm y_mm")
+    for b in buttons {
+        let (row, column) = (b.key.row + 1, b.key.column + 1)
+        table.add([
+            b.key.label.clone(), b.key.switch(), "$row", "$column", "J1.$row", "J2.$column", etch.mm(b.at.x), etch.mm(b.at.y),
+        ])
+    }
+    table.text()
+}
+
+priv fn describe_cell(cell: etch.CellReading) -> str {
+    let label = cell.label.clone() ?? ""
+    match cell.outcome {
+        .Active => label,
+        .Missed => "miss $label",
+        .Stuck => "stuck $label",
+        .Ghost => "ghost $label",
+        .Hole => "hole R${cell.row + 1} C${cell.column + 1}",
+    }
+}
+
+priv fn scan_table(keypad: etch.Keypad, scan: etch.Scan) -> str {
+    let table = Rows.new("row low keys")
+    for row in 0..keypad.matrix.rows {
+        let keys = [describe_cell(cell) for cell in scan.cells if cell.row == row]
+        table.add([
+            "R${row + 1}", keypad.matrix.row_text(scan.low, row), if keys.is_empty() { "-" } else { std.text.join(keys, ", ") },
+        ])
+    }
+    table.text()
+}
+
+priv fn path_table(scan: etch.Scan) -> str {
+    let table = Rows.new("cell result low_path")
+    for cell in scan.cells {
+        table.add(["R${cell.row + 1} C${cell.column + 1}", if cell.outcome is .Hole { "hole" } else { describe_cell(cell) }, cell.path.clone()])
+    }
+    table.text()
+}
+
+priv fn ghosts(keypad: etch.Keypad) -> Answer {
+    if keypad.is_isolated { return Answer { text: "No return paths with ideal series diodes" } }
+    let table = Rows.new("chord return row column false_key")
+    let (keys, holes): (u64, u64) = (0, 0)
+    for pivot in keypad.keys {
+        for chord in keypad.return_paths(pivot) {
+            let label = keypad.label_at(chord.row, chord.column)
+            if label is .Some(_) { keys += 1 } else { holes += 1 }
+            table.add([
+                std.text.join(chord.keys, " "), chord.pivot.clone(), "R${chord.row + 1}", "C${chord.column + 1}", label ?? "-",
+            ])
+        }
+    }
+    if keys + holes == 0 { return Answer { text: "No three-contact return paths" } }
+    let summary = "${keys + holes} paths, $keys ghost keys, $holes asserted holes"
+    Answer { text: "$summary\n${table.text()}", is_clean: false }
+}
+
+priv fn trial_table(keypad: etch.Keypad) -> str {
+    let table = Rows.new("keys expected_low")
+    for trial in keypad.trials() {
+        table.add([trial.keys.clone(), keypad.matrix.text(keypad.sense(trial.pressed, .Healthy))])
+    }
+    table.text()
+}
+
+priv fn describe_diagnosis(keypad: etch.Keypad, diagnosis: etch.Diagnosis) -> Answer {
+    match diagnosis {
+        .NoMatch => Answer { text: "No match for a healthy board or one fault. Check sample order and wiring.", is_clean: false },
+        .Unique(fault) => Answer { text: "Unique match: ${keypad.fault_title(fault)}", is_clean: fault is .Healthy },
+        .Several { faults, next: .None } => {
+            let titles = [keypad.fault_title(fault) for fault in faults]
+            Answer { text: "${faults.len()} matches, no trial tells them apart\n${std.text.join(titles, "\n")}", is_clean: false }
+        },
+        .Several { faults, next: .Some(trial) } => {
+            let table = Rows.new("expect_low model")
+            for fault in faults {
+                table.add([keypad.matrix.text(keypad.sense(trial.pressed, fault)), keypad.fault_title(fault)])
+            }
+            Answer { text: "${faults.len()} matches\nNext: ${trial.keys}\n${table.text()}", is_clean: false }
+        },
+    }
+}
+
+priv fn label_text(keypad: etch.Keypad, cells: u64) -> str {
+    let labels = keypad.labels(cells)
+    if labels.is_empty() { "-" } else { std.text.join(labels, " ") }
+}
+
+priv fn describe_decoded(keypad: etch.Keypad, decoded: etch.Decoded) -> Answer {
+    match decoded {
+        .Impossible => Answer { text: "Impossible under the healthy matrix model", is_clean: false },
+        .Unique(pressed) => Answer { text: "Unique chord: ${label_text(keypad, pressed)}" },
+        .Ambiguous { chords, required, possible, fewest } => {
+            let out = "Ambiguous scan, $chords compatible chords\nRequired: ${label_text(keypad, required)}"
+            out.push("\nUncertain: ${label_text(keypad, possible - required)}")
+            out.push("\nMinimum ${fewest.popcount()}: ${label_text(keypad, fewest)}")
+            out.push("\nMaximum ${possible.popcount()}: ${label_text(keypad, possible)}")
+            Answer { text: out, is_clean: false }
+        },
+    }
+}
+
+priv fn replay_table(keypad: etch.Keypad, frames: Vec<etch.Frame>) -> Answer {
+    let table = Rows.new("ms status stable down up pending uncertain")
+    let is_clean = true
+    for frame in frames {
+        let (status, s) = (frame.status.text(), frame.state)
+        if status != "ok" { is_clean = false }
+        table.add([
+            "${frame.tick}", status, label_text(keypad, s.stable), label_text(keypad, s.down), label_text(keypad, s.up),
+            label_text(keypad, s.pending), label_text(keypad, s.uncertain),
+        ])
+    }
+    Answer { text: table.text(), is_clean }
+}

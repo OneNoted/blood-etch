@@ -1,0 +1,49 @@
+:root{color:#172d32;background:#f2f3ec;font:16px/1.45 system-ui,sans-serif}
+*{box-sizing:border-box}
+body,h1,p,figure{margin:0}
+main{width:min(100%,1040px);margin:auto;padding:20px}
+header,.meter,.review,.tools,.leads,article,#maps{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:2rem;line-height:1.2;overflow-wrap:anywhere}
+small,figcaption,.meter{font:600 .8rem ui-monospace,monospace;letter-spacing:.045em}
+.tools{flex-wrap:wrap;justify-content:flex-end;gap:6px}
+button{color:inherit;font:inherit;font-weight:600;background:white;cursor:pointer;border:1px solid #bac8c5;border-radius:8px;padding:10px 15px;min-height:44px}
+button:disabled{opacity:.42;cursor:default}
+button:hover:enabled,button:focus-visible{outline:2px solid #118d83;outline-offset:1px}
+#save{background:#193c3f;color:white}
+#status{color:#a63617;font-weight:600;overflow-wrap:anywhere}
+.meter{margin:20px 0 12px}
+progress{accent-color:#147d79;flex:1;min-width:0;height:12px}
+article{flex:1;padding:13px 18px;border-radius:10px;background:#a4ecdb;min-width:0}
+article+article{background:#ffbf91}
+article b{font:700 2.5rem ui-monospace,monospace}
+article span{text-align:right;font-size:1.1rem;font-weight:600;overflow-wrap:anywhere}
+article small{display:block;font-size:.8rem;margin-top:3px}
+#maps{background:#142e34;border-radius:10px;padding:16px;margin:12px 0}
+figure{flex:1;min-width:0}
+figcaption{color:white;text-align:center;margin-bottom:8px}
+svg{display:block;width:100%;height:min(38vh,450px)}
+.controls{display:grid;grid-template-columns:1fr 2fr 2fr 1fr;gap:10px}
+#join,#apart{font-size:1.25rem}
+kbd{font-size:.85rem;padding:2px 6px;border:1px solid #aeb9af;border-radius:4px}
+.review{margin:10px 0;padding-bottom:10px;border-bottom:1px solid #c8d1c9}
+.review button{border:0;background:transparent}
+#outcome{font-weight:bold;text-align:center}
+footer{color:#45585b;font-size:.9rem}
+#info{font-weight:600;margin-bottom:6px}
+@media(max-width:680px){
+ main{padding:10px}
+ button,.review button{padding:6px 8px;font-size:.85rem}
+ kbd{display:none}
+ h1{font-size:1.45rem}
+ article{padding:10px;display:block}
+ article b{font-size:1.6rem}
+ article span{text-align:left;display:block;font-size:.94rem}
+ article small{font-size:.68rem}
+ .controls{gap:4px;grid-template-columns:1fr 1.4fr 1.4fr 1fr}
+ #join,#apart{font-size:1rem}
+ #maps{flex-direction:column;padding:10px}
+ figure{width:100%}
+ svg{height:25vh}
+ #maps:has(figure+figure) svg{height:17vh}
+ .meter{font-size:.72rem}
+}

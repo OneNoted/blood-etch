@@ -1,0 +1,129 @@
+namespace etch.cli
+
+priv struct Shown { status: u8, out: str, err: str }
+
+priv fn show(command: str) -> Shown needs { std.sys.Fs, std.sys.Stdio, std.sys.Stdio.CaptureControl } {
+    std.sys.Stdio.Capture.clear_stdout()
+    std.sys.Stdio.Capture.clear_stderr()
+    let status = run(command.split_whitespace())
+    Shown { status, out: std.sys.Stdio.Capture.stdout_text() ?? "", err: std.sys.Stdio.Capture.stderr_text() ?? "" }
+}
+
+priv fn example(name: str) -> str {
+    for e in EXAMPLES { if e.name == name { return e.text.clone() } }
+    ""
+}
+
+priv fn write_examples() needs { std.sys.Fs } fails { std.sys.IoError } {
+    for e in EXAMPLES { std.sys.Fs.write(e.name, std.bytes.of_str(e.text))? }
+}
+
+test "a check prints what is wrong and says so in its status" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        write_examples()?
+        let good = show("check lantern.etch --wires lantern.wires")
+        assert good.status == 0 && good.out == "Lantern   0 violations\n" && good.err == ""
+        let open = show("check loom.etch")
+        assert open.status == 1 && open.out == "" && open.err.contains("[open] A splits into separate islands")
+        assert show("check loom.etch --rules-only").status == 0
+        std.sys.Fs.write("bad.etch", std.bytes.of_str("board A 10 10\nnet N\nvia M 1 1 1 0.5"))?
+        let bad = show("check bad.etch")
+        assert bad.status == 2 && bad.err == "etch: layout line 3: unknown net M\n"
+        let gone = show("check gone.etch")
+        assert gone.status == 3 && gone.err == "etch: gone.etch: No such file or directory\n"
+    }
+}
+
+test "files are written once, unless force says otherwise" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        write_examples()?
+        assert show("draw bridge.etch -o bridge.svg").out == "Wrote a drawing of Bridge to bridge.svg\n"
+        let again = show("draw bridge.etch -o bridge.svg")
+        assert again.status == 3 && again.err.contains("--force")
+        assert show("draw bridge.etch --view back -o bridge.svg --force").status == 0
+        assert std.sys.Fs.read_text("bridge.svg")?.contains("Bridge / back")
+        assert show("draw bridge.etch --view back").out == std.sys.Fs.read_text("bridge.svg")?
+    }
+}
+
+test "a routed board can be checked, packed and verified" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        write_examples()?
+        let routed = show("autoroute loom.etch -o woven.etch")
+        assert routed.status == 0 && routed.out.contains("Wrote 8 paths") && routed.out.contains("orders passed")
+        assert show("check woven.etch").status == 0
+        let packed = show("fab pack woven.etch -o woven.zip")
+        assert packed.out.contains("F.Cu\t") && packed.out.contains("pcb-Loom.drl")
+        assert show("fab verify woven.etch woven.zip").out.contains("matches the 8 files")
+        let other = show("fab verify lantern.etch woven.zip")
+        assert other.status == 1 && other.err.contains("missing pcb-Lantern-F_Cu.gtl")
+        assert show("diff loom.etch woven.etch").status == 1
+    }
+}
+
+test "pages carry the board as data that cannot end the script" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.Fs.write("arrow.etch", std.bytes.of_str("board Arrow 20 20\nlabel F 9 9 0 0.2 0.15 <-> "))?
+        let page = show("view arrow.etch").out
+        assert page.contains("\"text\":\"\\u003c-\\u003e\"") && page.contains("<title>Etch") && !page.contains("@@")
+        write_examples()?
+        let studio = show("studio beacon.etch").out
+        assert studio.contains("\"kernel\":\"AGFzbQ") && studio.contains("place R4 Chip 1k F 42 16 90 LED4 IN4")
+    }
+}
+
+test "a keypad goes from recipe to scan" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        write_examples()?
+        assert show("keypad board relay.matrix -o relay.etch").out == "Wrote the Relay board with 15 switches to relay.etch\n"
+        assert show("keypad scan relay.etch relay.matrix 7 4 5").out.contains("R2\t1100\t4, 5")
+        let broken = show("keypad scan relay.etch relay.matrix 7 4 5 --fault reverse:4 --paths")
+        assert broken.status == 1 && broken.err.contains("reverse D21") && broken.err.contains("ghost 8")
+        assert show("keypad decode relay.etch relay.matrix 1000/0000/0000/0000").out == "Unique chord: 7\n"
+        assert show("keypad scan bridge.etch relay.matrix").status == 2
+    }
+}
+
+test "input can come from a pipe" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.Stdio.Capture.feed_text(example("bridge.etch"))
+        assert show("info -").out.starts_with("Bridge   34 x 18 mm")
+    }
+}
+
+test "help, version and mistakes on the command line" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        assert show("").out.contains("Usage: etch <COMMAND>") && show("fab --help").out.contains("verify")
+        assert show("--version").out == "etch ${VERSION}\n"
+        for command in ["dance", "check", "check a b", "draw a --view left", "route a A.1", "margins a --window -1", "list pins"] {
+            let shown = show(command)
+            assert shown.status == 2 && shown.out == "" && shown.err != ""
+        }
+    }
+}
+
+test "all versions are the same" {
+    provide { std.sys.Host } {
+        for path in ["package.blood", "engine/package.blood", "kernel/package.blood"] {
+            assert std.sys.Fs.read_text(path)?.contains("version: \"$VERSION\"")
+        }
+    }
+}
+
+test "the program holds the pages and examples of the repository" {
+    provide { std.sys.Host } {
+        for (page, folder, scripts) in [
+            (VIEWER, "viewer", "board inspect controls"), (STUDIO, "studio", "kernel model canvas studio"),
+            (LAB, "lab", "model layout controls"), (SHEET, "sheet", "sheet"),
+        ] {
+            assert page.contains(std.sys.Fs.read_text("pages/$folder/style.css")?)
+            for script in scripts.split(" ") { assert page.contains(std.sys.Fs.read_text("pages/$folder/$script.js")?) }
+        }
+        assert DECODER == std.sys.Fs.read_text("pages/decoder/decoder.js")?
+        for e in EXAMPLES { assert e.text == std.sys.Fs.read_text("examples/${e.name}")? }
+    }
+}
+
+test "tables line up on a terminal" {
+    assert align_columns("a\tbb\tc\nlong\tb\tcc") == "a     bb  c\nlong  b   cc\n"
+}

@@ -1,0 +1,128 @@
+namespace etch.cli
+
+priv struct Bench { board: etch.Board, fixture: etch.Fixture }
+
+priv fn open_bench(board: Layout, jig: JigFile, wires: Wires) -> Bench
+    needs { std.sys.Fs, std.sys.Stdio }
+    fails { etch.Fault, etch.Rejected, etch.NoFixture, std.sys.IoError, Unreadable }
+{
+    let layout = board.read()?
+    let fixture = layout.plan_fixture(read_file(jig.jig)?, wires.read()?)?
+    Bench { board: layout, fixture }
+}
+
+priv fn measure(command: ProbeCommand) -> Answer
+    needs { std.sys.Fs, std.sys.Stdio }
+    fails { etch.Fault, etch.Rejected, etch.NoFixture, std.sys.IoError, Unreadable }
+{
+    match command {
+        .Sites { board, side, tip, error } => {
+            let layout = board.read()?
+            layout.check_rules()?.accept()?
+            if tip.microns == 0 { fail etch.Fault.wrong("a probe tip needs a diameter") }
+            let probe = etch.ProbeTip { diameter: tip.microns, tolerance: error.microns }
+            Answer { text: site_table(layout, side.side(), probe)? }
+        },
+        .Plan { board, jig, wires } => Answer { text: open_bench(board, jig, wires)?.probe_table() },
+        .Map { board, jig, side, wires, output } => {
+            let bench = open_bench(board, jig, wires)?
+            saved(output, bench.fixture.draw_map(bench.board, side.side())?, "the probe map of ${bench.board.name}")?
+        },
+        .Sequence { board, jig, wires } => {
+            let bench = open_bench(board, jig, wires)?
+            Answer { text: bench.step_table(bench.fixture.comparisons(bench.board)) }
+        },
+        .Sheet { board, jig, wires, output } => {
+            let bench = open_bench(board, jig, wires)?
+            let json = std.json.encode(bench.fixture.to_sheet(bench.board))
+            saved(output, fill_page(SHEET, json), "an observation sheet for ${bench.fixture.probes.len()} probes")?
+        },
+        .Grade { board, jig, readings, wires } => {
+            let bench = open_bench(board, jig, wires)?
+            let log = etch.Readings.read(bench.board, bench.fixture, read_file(readings.readings)?)?
+            bench.grade(log)
+        },
+        .Pending { board, jig, readings, wires } => {
+            let bench = open_bench(board, jig, wires)?
+            let log = etch.Readings.read(bench.board, bench.fixture, read_file(readings.readings)?)?
+            if log.grade(bench.board, bench.fixture).faults() > 0 { return bench.grade(log) }
+            Answer { text: bench.step_table(log.pending(bench.board, bench.fixture)) }
+        },
+    }
+}
+
+priv fn site_table(board: etch.Board, side: etch.Side, tip: etch.ProbeTip) -> str fails { etch.Fault } {
+    let table = Rows.new("pin net face site x_mm y_mm reason")
+    for (copper, access) in board.probe_access(side.layers(), tip)? {
+        let c = board.copper[copper]
+        let (pin, net) = (c.pin_text(), board.nets[c.net].name.clone())
+        match access {
+            .Closed(why) => table.add([pin, net, side.letter(), "-", "-", "-", why.text()]),
+            .Open(sites) => {
+                for site in sites {
+                    let at = site.at
+                    table.add([pin.clone(), net.clone(), side.letter(), site.spot.name(), etch.mm(at.x), etch.mm(at.y), "-"])
+                }
+            },
+        }
+    }
+    table.text()
+}
+
+priv fn Bench.pin(bench: Bench, probe: u64) -> etch.Copper { bench.board.copper[bench.fixture.probes[probe].copper].clone() }
+
+priv fn Bench.net(bench: Bench, probe: u64) -> str { bench.board.nets[bench.fixture.net_of(bench.board, probe)].name.clone() }
+
+priv fn Bench.probe_table(bench: Bench) -> str {
+    let table = Rows.new("probe pin net face site x_mm y_mm view_x_mm")
+    for i in 0..bench.fixture.probes.len() {
+        let probe = bench.fixture.probes[i]
+        let at = probe.site.at
+        let seen = probe.side.seen(bench.board, at)
+        table.add([
+            "${i + 1}", bench.pin(i).pin_text(), bench.net(i), probe.side.letter(), probe.site.spot.name(),
+            etch.mm(at.x), etch.mm(at.y), etch.mm(seen.x),
+        ])
+    }
+    table.text()
+}
+
+priv fn Bench.step_table(bench: Bench, steps: Vec<etch.Comparison>) -> str {
+    let table = Rows.new("step expect left right pin_left pin_right net_left net_right")
+    for i in 0..steps.len() {
+        let step = steps[i]
+        table.add([
+            "${i + 1}", if step.is_joined { "join" } else { "apart" }, "${step.left + 1}", "${step.right + 1}",
+            bench.pin(step.left).pin_text(), bench.pin(step.right).pin_text(), bench.net(step.left), bench.net(step.right),
+        ])
+    }
+    table.text()
+}
+
+priv const LISTED_PAIRS: u64 = 32
+
+priv fn Bench.grade(bench: Bench, log: etch.Readings) -> Answer {
+    let grade = log.grade(bench.board, bench.fixture)
+    let counts = "${grade.confirmed} confirmed, ${grade.opens.len()} open, ${grade.shorts.len()} short, ${grade.unresolved} unresolved"
+    let summary = "${bench.board.name} / ${log.count} observations\nTerminal pairs: $counts"
+    if grade.faults() > 0 {
+        let lines = [bench.pair_line("open", pair) for pair in grade.opens]
+        for pair in grade.shorts { lines.push(bench.pair_line("short", pair)) }
+        let hidden = lines.len().saturating_sub(LISTED_PAIRS)
+        lines.truncate(LISTED_PAIRS)
+        if hidden > 0 { lines.push("$hidden more mismatched pairs") }
+        return Answer { text: "FAIL $summary\n${std.text.join(lines, "\n")}", is_clean: false }
+    }
+    if grade.unresolved == 0 { return Answer { text: "PASS $summary" } }
+    let steps = log.pending(bench.board, bench.fixture)
+    if steps.is_empty() { return Answer { text: "INCOMPLETE $summary", is_clean: false } }
+    let (left, right) = (steps[0].left, steps[0].right)
+    let next = "${left + 1} ${bench.pin(left).pin_text()} / ${right + 1} ${bench.pin(right).pin_text()}"
+    Answer { text: "INCOMPLETE $summary\nNext: $next", is_clean: false }
+}
+
+priv fn Bench.pair_line(bench: Bench, what: str, pair: (u64, u64)) -> str {
+    let (a, b) = pair
+    let first = "${a + 1} ${bench.pin(a).pin_text()} (${bench.net(a)})"
+    "[$what] $first / ${b + 1} ${bench.pin(b).pin_text()} (${bench.net(b)})"
+}

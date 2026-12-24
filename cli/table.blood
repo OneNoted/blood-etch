@@ -1,0 +1,232 @@
+namespace etch.cli
+
+pub struct Rows { header: Vec<str>, rows: Vec<Vec<str>> = [] }
+
+pub fn Rows.new(header: str) -> Rows { Rows { header: header.split_whitespace() } }
+
+pub fn Rows.add(mut table: Rows, move row: Vec<str>) { table.rows.push(row) }
+
+pub fn Rows.text(table: Rows) -> str {
+    let out = std.text.join(table.header, "\t")
+    for row in table.rows { out.push("\n${std.text.join(row, "\t")}") }
+    out
+}
+
+pub fn align_columns(text: str) -> str {
+    let rows = [line.split("\t") for line in text.split("\n")]
+    let widths = std.text.column_widths([row.clone() for row in rows if row.len() > 1])
+    let out = ""
+    for row in rows {
+        for i in 0..row.len() {
+            if i + 1 == row.len() { out.push(row[i]) } else { std.text.push_pad_end(mut out, row[i], widths[i] + 2, std.text.Char(' ')) }
+        }
+        out.push("\n")
+    }
+    out
+}
+
+pub fn print_table(board: etch.Board, table: Table) -> str fails { etch.Fault } {
+    match table {
+        .Nets => nets(board),
+        .Pins => pins(board),
+        .Parts => parts(board),
+        .Bodies => bodies(board),
+        .Mounts => mounts(board),
+        .Bom => bill_of_materials(board),
+        .Islands => islands(board)?,
+        .Airwires => airwires(board)?,
+        .Classes => classes(board),
+        .Lengths => lengths(board),
+    }
+}
+
+@derive(Copy)
+priv struct Tally { pads: u64 = 0, vias: u64 = 0, front: u64 = 0, back: u64 = 0 }
+
+priv fn Tally.add(mut tally: Tally, c: etch.Copper) {
+    if c.is_pad() { tally.pads += 1 } else if c.is_via() { tally.vias += 1 }
+        else if c.layers is .Front { tally.front += 1 } else { tally.back += 1 }
+}
+
+pub fn describe_board(board: etch.Board) -> str {
+    let all = Tally {}
+    for c in board.copper { all.add(c) }
+    let r = board.rules
+    let out = "${board.name}   ${etch.mm(board.width)} x ${etch.mm(board.height)} mm   two copper layers"
+    out.push("\n${board.nets.len()} nets, ${all.pads} pads, ${all.vias} vias")
+    out.push("\nTrack segments   ${all.front} front, ${all.back} back")
+    if !board.mounts.is_empty() { out.push("\n${board.mounts.len()} mounting holes") }
+    out.push("\nMinimums (mm)    gap ${etch.mm(r.gap)}  edge ${etch.mm(r.edge)}  track ${etch.mm(r.track)}")
+    out.push("  drill ${etch.mm(r.drill)}  ring ${etch.mm(r.ring)}")
+    out
+}
+
+priv fn nets(board: etch.Board) -> str {
+    let tallies: Vec<Tally> = Vec.filled(board.nets.len(), Tally {})
+    for c in board.copper { tallies[c.net].add(c) }
+    let table = Rows.new("net pads vias front_segments back_segments")
+    for i in 0..tallies.len() {
+        let t = tallies[i]
+        table.add([board.nets[i].name.clone(), "${t.pads}", "${t.vias}", "${t.front}", "${t.back}"])
+    }
+    table.text()
+}
+
+priv fn pins(board: etch.Board) -> str {
+    let table = Rows.new("ref pin net x_mm y_mm dx_mm dy_mm width_mm drill_mm height_mm shape layers")
+    for part in board.components() {
+        for pad in part.pads {
+            let c = board.copper[pad.copper]
+            let at = c.at()
+            table.add([
+                part.name.clone(), pad.number.clone(), board.nets[c.net].name.clone(), etch.mm(at.x), etch.mm(at.y),
+                etch.mm(pad.offset.x), etch.mm(pad.offset.y), etch.mm(c.shape.width()), etch.mm(c.drill() ?? 0),
+                etch.mm(c.shape.height()), c.form(), c.layers.letters(),
+            ])
+        }
+    }
+    table.text()
+}
+
+priv fn parts(board: etch.Board) -> str {
+    let table = Rows.new("ref pins x_mm y_mm left_mm top_mm right_mm bottom_mm face cw_deg pattern value")
+    for part in board.components() {
+        let row: Vec<str> = [part.name.clone(), "${part.pads.len()}", etch.mm(part.pose.at.x), etch.mm(part.pose.at.y)]
+        row.append_move(corners(part.extent))
+        row.append_move([
+            part.pose.side.letter(), "${part.pose.turn.degrees()}", part.footprint.clone(), part.value.clone(),
+        ])
+        table.add(row)
+    }
+    table.text()
+}
+
+priv fn corners(b: etch.Bounds) -> Vec<str> {
+    [etch.half_mm(b.left), etch.half_mm(b.top), etch.half_mm(b.right), etch.half_mm(b.bottom)]
+}
+
+priv fn bodies(board: etch.Board) -> str {
+    let table = Rows.new("ref face left_mm top_mm right_mm bottom_mm yard_left_mm yard_top_mm yard_right_mm yard_bottom_mm")
+    for part in board.components() {
+        if part.body is .Some(body) && part.courtyard() is .Some(yard) {
+            let row: Vec<str> = [part.name.clone(), part.pose.side.letter()]
+            row.append_move(corners(body.bounds()))
+            row.append_move(corners(yard))
+            table.add(row)
+        }
+    }
+    table.text()
+}
+
+priv fn mounts(board: etch.Board) -> str {
+    let table = Rows.new("ref x_mm y_mm npth_mm hardware_mm copper_exclusion_mm line")
+    for m in board.mounts {
+        table.add([
+            m.part.clone(), etch.mm(m.at.x), etch.mm(m.at.y), etch.mm(m.drill), etch.mm(m.head),
+            etch.mm(board.relief(m)), "${m.line}",
+        ])
+    }
+    table.text()
+}
+
+priv struct Batch { footprint: str, value: str, parts: Vec<str> = [], front: u64 = 0 }
+
+priv fn bill_of_materials(board: etch.Board) -> str {
+    let batches: Vec<Batch> = []
+    for part in board.components() {
+        let known = batches.find_index { b => b.footprint == part.footprint && b.value == part.value }
+        let i = known ?? batches.len()
+        if known is .None { batches.push(Batch { footprint: part.footprint.clone(), value: part.value.clone() }) }
+        batches[i].parts.push(part.name.clone())
+        if part.pose.side is .Front { batches[i].front += 1 }
+    }
+    let table = Rows.new("qty pattern value front back references")
+    for b in batches {
+        let count = b.parts.len()
+        table.add([
+            "$count", b.footprint.clone(), b.value.clone(), "${b.front}", "${count - b.front}", std.text.join(b.parts, " "),
+        ])
+    }
+    table.text()
+}
+
+priv fn islands(board: etch.Board) -> str fails { etch.Fault } {
+    let table = Rows.new("net first_line features pins")
+    for island in board.islands(board.links(board.touching_pairs()?)) {
+        let pins = [board.copper[i].pin_text() for i in island.pads]
+        table.add([
+            board.nets[island.net].name.clone(), "${board.copper[island.copper[0]].line}", "${island.copper.len()}",
+            if pins.is_empty() { "-" } else { std.text.join(pins, " ") },
+        ])
+    }
+    table.text()
+}
+
+priv fn airwires(board: etch.Board) -> str fails { etch.Fault } {
+    let table = Rows.new("net from to faces span_mm")
+    for wire in board.airwires()? {
+        let from = board.copper[wire.from]
+        table.add([
+            board.nets[from.net].name.clone(), from.pin_text(), board.copper[wire.to].pin_text(), wire.hint(),
+            etch.mm(wire.length()),
+        ])
+    }
+    table.text()
+}
+
+priv fn classes(board: etch.Board) -> str {
+    let table = Rows.new("net class gap_mm track_min_mm via_mm drill_mm cost_mm")
+    for i in 0..board.nets.len() {
+        let class = board.class_of(i)
+        let via = board.via_of(class)
+        table.add([
+            board.nets[i].name.clone(), class.name.clone(), etch.mm(class.gap), etch.mm(class.track),
+            etch.mm(via.width), etch.mm(via.drill), etch.mm(via.cost),
+        ])
+    }
+    table.text()
+}
+
+priv fn lengths(board: etch.Board) -> str {
+    let table = Rows.new("net front_mm back_mm total_mm vias")
+    let rows = board.routing()
+    for i in 0..rows.len() {
+        let r = rows[i]
+        table.add([
+            board.nets[i].name.clone(), etch.mm(r.front.microns()), etch.mm(r.back.microns()),
+            etch.mm(r.total().microns()), "${r.vias}",
+        ])
+    }
+    table.text()
+}
+
+pub fn margins(board: etch.Board, window: i64) -> str fails { etch.Fault } {
+    let table = Rows.new("net class track_mm track_extra_mm track_line gap_mm required_mm gap_extra_mm line near near_line")
+    let rows = board.margins(window)?
+    for i in 0..rows.len() {
+        let class = board.class_of(i)
+        let row: Vec<str> = [board.nets[i].name.clone(), class.name.clone()]
+        row.append_move(if rows[i].narrowest is .Some(track) {
+            [etch.mm(track.width), etch.mm(track.width - class.track), "${track.line}"]
+        } else { ["-", "-", "-"] })
+        row.append_move(if rows[i].tightest is .Some(gap) {
+            let (measured, extra) = if gap.is_contact { ("contact", "-") } else { (etch.mm(gap.measured), etch.mm(gap.measured - gap.least)) }
+            [measured, etch.mm(gap.least), extra, "${gap.line}", board.nets[gap.near].name.clone(), "${gap.near_line}"]
+        } else { ["-", "-", "-", "-", "-", "-"] })
+        table.add(row)
+    }
+    table.text()
+}
+
+pub fn placement_csv(board: etch.Board, has_all: bool) -> str {
+    let out = "Ref,Val,Package,PosX,PosY,Rot,Side\n"
+    for part in board.components() {
+        if !has_all && part.is_through_hole(board) { continue }
+        let at = part.pose.at
+        let counterclockwise: i64 = match part.pose.turn { .None => 0, .Quarter => -90, .Half => 180, .ThreeQuarters => 90 }
+        let side = if part.pose.side is .Back { "bottom" } else { "top" }
+        out.push("\"${part.name}\",\"${part.value}\",\"${part.footprint}\",")
+        out.push("${etch.mm(at.x)},${etch.mm(-at.y)},$counterclockwise,$side\n")
+    }
+    out
+}

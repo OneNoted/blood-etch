@@ -1,7 +1,8 @@
 Package {
-    name: "etch"
-    version: "0.25.0"
-    src: "src"
+    name: "etch.cli"
+    version: "0.26.0"
+    src: "cli"
     entry: "etch.main"
-    ffi: Ffi { symbols: ["spacing", "place", "edge", "pair", "scan", "scan_path", "forward_edges", "reverse_edges", "certain_keys", "filter_frame"] }
+    deps: [Dep { name: "etch" }]
+    caps: [.Env, .Fs, .Stdio]
 }

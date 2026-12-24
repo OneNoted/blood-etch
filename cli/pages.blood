@@ -1,0 +1,2455 @@
+namespace etch.cli
+
+pub const VIEWER: str = r###"<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Etch | Board review</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #151a1f;
+  --line: #313941;
+  --dark: #10151b;
+  --dim: #acb7bd;
+  --ink: #edf2f2;
+  --mint: #88e6bf;
+  --gold: #ffce75;
+  --alert: #ffae91;
+  --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font: 14px/1.45 system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+* { box-sizing: border-box }
+body,h1,h2,p { margin: 0 }
+body { display: grid; height: 100dvh; grid-template-rows: 66px 1fr }
+main,article,aside,#stage,#list,#detail { min-height: 0; min-width: 0 }
+header,footer,.brand,#tools,.group,nav,.row,.summary {
+  display: flex;
+  align-items: center;
+}
+header {
+  padding: 0 22px;
+  border-bottom: 1px solid var(--line);
+  gap: 16px;
+}
+.brand {
+  color: var(--mint);
+  font-size: 23px;
+  letter-spacing: -.05em;
+  font-weight: 720;
+  line-height: 32px;
+  padding-right: 22px;
+  border-right: 1px solid var(--line);
+  gap: 9px;
+}
+.brand svg { fill: currentColor }
+h1,h2 {
+  font-size: 18px;
+  line-height: 1.3;
+  font-weight: 620;
+  letter-spacing: -.02em;
+}
+h1,.label,#hint,#size { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+#size,small,footer,code,#measure { font: 12px/1.55 var(--mono); color: var(--dim) }
+#review { margin-left: auto; color: var(--mint); background: #19332c; flex-shrink: 0 }
+#review.bad { color: var(--alert); background: #402924 }
+#review::before { content: "●"; margin-right: 7px; font-size: 10px }
+main { display: grid; grid-template-columns: minmax(0,1fr) clamp(315px,26vw,400px) }
+aside { display: grid; grid-template-rows: auto auto minmax(85px,1fr) auto; border-left: 1px solid var(--line) }
+article { display: grid; grid-template-rows: auto 1fr auto }
+button,input {
+  font: inherit;
+  color: inherit;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  padding: 8px 13px;
+}
+button { color: var(--dim); font-size: 13px; font-weight: 560 }
+button:hover { background: #293039; color: white }
+button[aria-pressed=true] { color: var(--mint); background: #253936 }
+:focus-visible { outline: 2px solid var(--mint); outline-offset: -2px }
+nav { border-bottom: 1px solid var(--line); padding: 0 15px; gap: 16px }
+nav button,nav button[aria-pressed=true] { border-radius: 0; padding: 16px 3px; background: transparent; border-bottom: 2px solid transparent }
+nav button[aria-pressed=true] { border-color: var(--mint) }
+#searchbar { padding: 14px 15px 8px }
+input { width: 100%; background: var(--dark); border: 1px solid var(--line); cursor: text }
+#list,#detail { overflow: auto; overscroll-behavior: contain }
+#detail { max-height: 43vh; border-top: 1px solid var(--line); padding: 16px; background: #1d232a }
+#detail:empty { display: none }
+.summary,.row { justify-content: space-between; gap: 14px }
+.summary { margin-bottom: 10px }
+.row {
+  padding: 11px 16px;
+  width: 100%;
+  color: var(--ink);
+  text-align: left;
+  border-bottom: 1px solid #252b32;
+  border-radius: 0;
+}
+.row small { flex-shrink: 0 }
+#detail .row { padding: 8px 0; border-color: var(--line) }
+.row.active { box-shadow: inset 3px 0 var(--mint); background: #233834 }
+.warn,.warn small { color: var(--alert) }
+p,code { color: var(--dim); margin: 6px 0; overflow-wrap: anywhere }
+#list p { padding: 10px 16px }
+h2 { overflow-wrap: anywhere }
+code { display: block; padding: 9px; background: var(--dark); border-radius: 5px; color: var(--gold) }
+#tools { gap: 6px; padding: 10px 16px; border-bottom: 1px solid var(--line) }
+.group { border-radius: 7px; padding: 3px; background: var(--dark) }
+.group button { padding: 6px 13px }
+#front::before,#back::before { content: "●"; color: #ff8e69; padding-right: 6px }
+#back::before { color: #5abaff }
+#stage { position: relative; background: radial-gradient(ellipse at 42% 42%,#1d2931,var(--dark)) }
+#plot { display: block; width: 100%; height: 100%; cursor: crosshair; user-select: none; touch-action: none }
+#scale { position: absolute; right: 16px; bottom: 14px; border: 1px solid var(--line) }
+#measure { position: absolute; left: 16px; top: 14px; padding: 9px; color: var(--gold); background: var(--dark); border-radius: 5px; pointer-events: none }
+[data-id],[data-ref],[data-mount],[data-silk] { cursor: pointer; transition: opacity .12s }
+[data-id]:hover { filter: brightness(1.35) }
+.measuring [data-id],.measuring [data-ref],.measuring [data-mount],.measuring [data-silk] { cursor: crosshair }
+footer { justify-content: space-between; gap: 14px; padding: 8px 16px; border-top: 1px solid var(--line) }
+#point { flex-shrink: 0 }
+@media(max-width: 955px) {
+  #tools { padding: 7px; gap: 2px; justify-content: center }
+  #tools button { padding: 7px }
+  #hint { display: none }
+}
+@media(max-width: 760px) {
+  body { grid-template-rows: 52px 1fr }
+  header { gap: 10px; padding: 0 12px }
+  #size { display: none }
+  .brand { font-size: 18px; padding-right: 12px }
+  .brand svg { width: 22px }
+  main { grid-template-columns: 1fr; grid-template-rows: 55% 45% }
+  aside { border: none; grid-template-rows: auto 1fr; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line) }
+  nav { padding: 0 8px; gap: 8px }
+  nav button { font-size: 12px; padding: 11px 2px !important }
+  #searchbar { padding: 5px; border-bottom: 1px solid var(--line) }
+  input { font-size: 12px; padding: 6px }
+  #list { grid-column: 1 / -1 }
+  aside:has(#detail:not(:empty)) #list { grid-column: 1 }
+  #detail { grid-column: 2; border: none; padding: 8px }
+  #detail h2 { font-size: 15px }
+  .row { flex-wrap: wrap; gap: 5px; padding: 8px 12px }
+  #tools button { padding: 6px; font-size: 12px }
+  #scale { right: 8px; bottom: 6px }
+  #scale button { padding: 4px 10px }
+  footer { padding: 4px 10px }
+}
+@media(max-width: 435px) {
+  #tools button { padding: 6px 4px; font-size: 11px }
+  #front::before,#back::before { display:none }
+}
+
+@media(max-width: 365px) {
+  #tools button { padding: 5px 3px; font-size: 10px }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+      <path d="M29 4H12L4 12V28H29M10 19L13 16H26" fill="none" stroke="currentColor" stroke-width="3"/>
+      <circle cx="27" cy="4" r="3.5"/><circle cx="25" cy="16" r="3.5"/><circle cx="27" cy="28" r="3.5"/>
+    </svg>
+    Etch
+  </div>
+  <h1 id="board"></h1>
+  <div id="size"></div>
+  <button id="review"></button>
+</header>
+<main>
+  <article>
+    <div id="tools">
+      <div class="group" id="layers" aria-label="Copper layers" role="group">
+        <button id="both" aria-pressed="true" title="Overlay both faces (1)">Both</button>
+        <button id="front" aria-pressed="false" title="Component side (2)">Front</button>
+        <button id="back" aria-pressed="false" title="Mirrored underside (3)">Back</button>
+      </div>
+      <button id="silk" aria-pressed="true" title="Silkscreen on the viewed face (S)">Silk</button>
+      <button id="bodies" aria-pressed="true" title="Part outlines (P)">Parts</button>
+      <button id="airwires" aria-pressed="true" title="Missing connections (A)">Airwires</button>
+      <button id="ruler" aria-pressed="false" title="Measure between two points (M)">Measure</button>
+    </div>
+    <section id="stage">
+      <svg id="plot" xmlns="http://www.w3.org/2000/svg" aria-label="Board artwork" tabindex="0">
+        <defs>
+          <pattern id="grid" width="1000" height="1000" patternUnits="userSpaceOnUse">
+            <circle cx="500" cy="500" r="44" fill="#397364"/>
+          </pattern>
+        </defs>
+        <g id="drawing"></g>
+      </svg>
+      <output id="measure" hidden></output>
+      <div id="scale" class="group">
+        <button id="smaller" title="Zoom out (-)" aria-label="Zoom out">−</button>
+        <button id="fit" title="Fit board (F)">Fit</button>
+        <button id="larger" title="Zoom in (+)" aria-label="Zoom in">+</button>
+      </div>
+    </section>
+    <footer><span id="point">Top view</span><span id="hint">Drag to pan · Wheel to zoom</span></footer>
+  </article>
+  <aside>
+    <nav>
+      <button id="nets" aria-pressed="true">Nets</button>
+      <button id="parts" aria-pressed="false">Parts</button>
+      <button id="issues" aria-pressed="false">Checks</button>
+    </nav>
+    <div id="searchbar"><input id="query" type="search" placeholder="Find a net or pin" aria-label="Filter list" autocomplete="off"></div>
+    <section id="list"></section>
+    <section id="detail" aria-live="polite"></section>
+  </aside>
+</main>
+<script type="application/json" id="scene">@@SCENE@@</script>
+<script>
+"use strict"
+
+const $ = id => document.getElementById(id)
+const job = JSON.parse($("scene").textContent)
+const { board, width, height, copper, nets, parts, refs, wires, issues, islands, violations, routing, wiring } = job
+const dimensions = `${width / 1000} × ${height / 1000} mm`
+const expected = new Map(wiring.map(x => [x.pin, x]))
+const placements = new Map(parts.map(x => [x.ref, x]))
+const references = new Map(refs.map(x => [x.name, x]))
+const signal = nets.map(() => ({ all: [], pads: [], islands: [], wires: [] }))
+const islandOf = []
+copper.forEach((c, i) => {
+  signal[c.net].all.push(i)
+  if (c.pin) signal[c.net].pads.push(i)
+})
+islands.forEach((list, i) => {
+  signal[copper[list[0]].net].islands.push(i)
+  for (const id of list) islandOf[id] = i
+})
+wires.forEach(w => signal[copper[w.from].net].wires.push(w))
+
+const plot = $("plot")
+const drawing = $("drawing")
+const scale = Math.max(width, height)
+const mm = n => `${+(n / 1000).toFixed(3)} mm`
+const xy = p => `${+(p[0] / 1000).toFixed(3)}, ${+(p[1] / 1000).toFixed(3)}`
+const layer = n => ["Change face", "Front", "Back", "Through"][n]
+const pressed = (target, yes) => target.setAttribute("aria-pressed", yes)
+const ink = ["", "#ff8e69", "#5abaff", "#ffd27d"]
+let face = 3
+let bodies = true
+let silk = true
+const silkElements = new Map()
+let air = true
+let selection = null
+let elements = new Map()
+const mountElements = new Map()
+let bodyElements = new Map()
+let airElements = new Map()
+let tab = "nets"
+
+function shape(parent, tag, attrs) {
+  const item = document.createElementNS("http://www.w3.org/2000/svg", tag)
+  for (const [k,v] of Object.entries(attrs)) item.setAttribute(k, v)
+  parent.append(item)
+  return item
+}
+
+function segment(parent, a, b, color, size, rest = {}) {
+  return shape(parent, "line", {
+    x1: a[0], y1: a[1], x2: b[0], y2: b[1],
+    stroke: color, "stroke-width": size, "stroke-linecap": "round", ...rest
+  })
+}
+
+function textAt(parent, x, y, label, size, color) {
+  const element = shape(parent, "text", {
+    "dominant-baseline":"central", "text-anchor": "middle", "font-size": size, fill: color, "font-family": "monospace",
+    transform: `translate(${x} ${y}) scale(${face === 2 ? -1 : 1} 1)`
+  })
+  element.textContent = label
+  return element
+}
+
+function drawPart(p) {
+  const group = shape(drawing, "g", {"data-ref": p.ref})
+  const color = p.face === 1 ? "#beefd8" : "#b2daff"
+  const label = references.get(p.ref).label
+  if (p.bounds) {
+    const [l,t,r,b] = p.bounds
+    shape(group, "rect", {
+      x:l, y:t, width:r-l, height:b-t, fill:"none",
+      stroke:color, "stroke-width":100, "stroke-dasharray":p.face === 2 ? "250 170" : "none"
+    })
+  }
+  if (label) textAt(group, label[0], label[1], p.ref, label[2], color)
+  bodyElements.set(p.ref, group)
+}
+
+function drawCopper(c, i) {
+  const [x, y] = c.a
+  const fill = ink[c.layers]
+  const group = shape(drawing, "g", {"data-id":i})
+  if (c.kind === "track") {
+    segment(group, c.a, c.b, fill, c.width)
+  } else if (c.height) {
+    shape(group, "rect", {
+      x:x-c.width/2, y:y-c.height/2, width:c.width, height:c.height,
+      rx:c.shape === "oval" ? Math.min(c.width,c.height)/2 : 0, fill
+    })
+  } else {
+    shape(group, "circle", {cx:x,cy:y,r:c.width/2,fill})
+    shape(group, "circle", {cx:x,cy:y,r:c.hole/2,fill:"#10151b"})
+  }
+  shape(group, "title", {}).textContent = `${c.pin || c.kind} · ${nets[c.net]} · line ${c.line}`
+  elements.set(i, group)
+}
+
+function draw() {
+  drawing.replaceChildren()
+  elements.clear()
+  bodyElements.clear()
+  airElements.clear()
+  drawing.setAttribute("transform", face === 2 ? `translate(${width} 0) scale(-1 1)` : "")
+  shape(drawing, "rect", { width, height, fill:"#133f36", stroke:"#82b89c", "stroke-width":scale/560 })
+  shape(drawing, "rect", { width, height, fill:"url(#grid)" })
+  mountElements.clear()
+  job.mounts.forEach(drawMount)
+  if (bodies) for (const ref of refs) {
+    const p = placements.get(ref.name) ?? {ref:ref.name,face:1}
+    if (p.face & face) drawPart(p)
+  }
+  for (const side of [2,1,3]) {
+    if (!(side & face)) continue
+    for (const track of [true,false]) {
+      copper.forEach((c,i) => {
+        if (c.layers === side && (c.kind === "track") === track) drawCopper(c,i)
+      })
+    }
+  }
+  silkElements.clear()
+  if (silk) job.legends.forEach((art,i)=>{
+    if (art.face !== (face===2 ? 2 : 1)) return
+    const path = art.strokes.map(([x,y,u,v])=>`M${x} ${y}L${u} ${v}`).join("")
+    const item = shape(drawing,"path",{d:path,stroke:"#f5f8df","stroke-width":art.width,
+      "stroke-linecap":"round","data-silk":i,fill:"none"})
+    shape(item,"title",{}).textContent=`${art.text||"Silk"} · line ${art.line}`
+    silkElements.set(i,item)
+  })
+  if (air) for (const w of wires) {
+    const from = copper[w.from]
+    const to = copper[w.to]
+    if (!((from.layers | to.layers) & face)) continue
+    const line = segment(drawing,from.a,to.a,"#ffdf97",1.6,{
+      "vector-effect":"non-scaling-stroke","stroke-dasharray":"5 5","pointer-events":"none"
+    })
+    airElements.set(w,line)
+  }
+  highlight()
+  drawMeasure()
+}
+
+function highlight() {
+  $("markers")?.remove()
+  const markers = shape(drawing, "g", {id:"markers","pointer-events":"none"})
+  const ids = new Set(selection?.ids)
+  const activeRefs = new Set(Array.from(ids, i => copper[i].pin.split(".")[0]))
+  const selectedMounts = new Set(selection?.mounts)
+  const selectedSilk = new Set(selection?.legends)
+  const active = ids.size > 0 || selectedMounts.size>0 || selectedSilk.size>0
+  for (const [i,node] of silkElements) {
+    node.style.opacity = !active || selectedSilk.has(i) ? 1 : .16
+    node.setAttribute("stroke",selectedSilk.has(i) ? "#ffcd76" : "#f5f8df")
+  }
+  for (const [i,node] of mountElements) {
+    node.style.opacity = !active || selectedMounts.has(i) ? 1 : .22
+    if (selectedMounts.has(i)) {
+      const m = job.mounts[i]
+      shape(markers,"circle",{cx:m.center[0],cy:m.center[1],r:m.relief/2,fill:"none",
+        stroke:"#ffdf97","stroke-width":2,"vector-effect":"non-scaling-stroke"})
+    }
+  }
+  for (const [i,node] of elements) node.style.opacity = !active || ids.has(i) ? 1 : .15
+  for (const [ref,node] of bodyElements) node.style.opacity = !active || activeRefs.has(ref) ? 1 : .22
+  for (const [wire,node] of airElements) node.style.opacity = !active || ids.has(wire.from) || ids.has(wire.to) ? 1 : .12
+  for (const i of selection?.mark ?? []) {
+    if (!elements.has(i)) continue
+    const c = copper[i]
+    const color = selection.kind === "issue" ? "#ff947d" : "#f7ffff"
+    if (c.kind === "track") {
+      segment(markers,c.a,c.b,color,2,{"vector-effect":"non-scaling-stroke"})
+    } else {
+      shape(markers, "circle", {
+        cx:c.a[0],cy:c.a[1],r:Math.max(c.width,c.height)/2+230,
+        fill:"none",stroke:color,"stroke-width":2,"vector-effect":"non-scaling-stroke"
+      })
+    }
+  }
+}
+
+function drawMount(m,i) {
+  const [x,y]=m.center
+  const group=shape(drawing,"g",{"data-mount":i})
+  if (bodies) {
+    shape(group,"circle",{cx:x,cy:y,r:m.head/2,stroke:"#a5c1bc",fill:"none",
+      "stroke-width":80,"stroke-dasharray":"250 160"})
+    if(m.head!==m.relief) shape(group,"circle",{cx:x,cy:y,r:m.relief/2,
+      stroke:"#ffae91",fill:"none","stroke-width":60})
+  }
+  shape(group,"circle",{cx:x,cy:y,r:m.hole/2,fill:"#10151b",stroke:"#b2dad2","stroke-width":70})
+  if(bodies) textAt(group,x,y,m.ref,Math.min(1150,m.hole*1.1/(m.ref.length+1)),"#d1f6ec")
+  shape(group,"title",{}).textContent=`${m.ref} · Unplated drill ${mm(m.hole)}`
+  mountElements.set(i,group)
+}
+const list = $("list")
+const detail = $("detail")
+const query = $("query")
+
+function add(parent,tag,text="",style="") {
+  const node=document.createElement(tag)
+  node.textContent=text
+  if (style) node.className=style
+  parent.append(node)
+  return node
+}
+
+function row(parent, name, extra, callback, warn=false) {
+  const button=add(parent,"button","",warn ? "row warn" : "row")
+  add(button,"span",name,"label")
+  add(button,"small",extra)
+  button.title=`${name} · ${extra}`
+  button.onclick=callback
+  return button
+}
+
+function matches(...fields) {
+  const text=query.value.toLowerCase().trim()
+  return fields.some(field => field?.toLowerCase().includes(text))
+}
+
+function showRows() {
+  list.replaceChildren()
+  if (tab==="nets") {
+    nets.forEach((name,i) => {
+      const rowData=signal[i]
+      if (!matches(name,job.classes[i].name,...rowData.pads.map(id=>copper[id].pin))) return
+      const extra=rowData.wires.length ? `${rowData.wires.length} airwires` : mm(routing[i].length)
+      const node=row(list,name,extra,()=>selectNet(i),rowData.wires.length>0)
+      node.classList.toggle("active",selection?.net===i)
+    })
+  }
+  if (tab==="parts") for (const ref of refs) {
+    const p=placements.get(ref.name)
+    if (!matches(ref.name,p?.value,p?.pattern,...ref.pads.map(i=>copper[i].pin))) continue
+    const node=row(list,ref.name,p ? `${p.value} · ${layer(p.face)}` : `${ref.pads.length} pads`,()=>selectPart(ref))
+    node.classList.toggle("active",selection?.ref===ref.name)
+  }
+  if (tab==="parts") job.mounts.forEach((mount,i)=>{
+    if (!matches(mount.ref,"mount","NPTH")) return
+    const node=row(list,mount.ref,`Hole · ${mm(mount.hole)}`,()=>selectMount(i))
+    node.classList.toggle("active",selection?.kind==="mount" && selection.mounts.includes(i))
+  })
+  if (tab==="issues") {
+    issues.forEach((issue,i) => {
+      if (!matches(issue.code,issue.why,...issue.features.map(id=>copper[id].pin))) return
+      const node=row(list,issue.why,issue.code,()=>selectIssue(i),true)
+      node.classList.toggle("active",selection?.issue===i)
+    })
+    if (!violations) {
+      add(list,"p","All layout checks passed.")
+      add(list,"p",wiring.length ? `Checked ${wiring.length} scheduled pins.` : "No wiring schedule supplied.")
+    }
+    if (violations>issues.length) add(list,"p",`${violations-issues.length} further findings omitted.`)
+  }
+  if (!list.childElementCount) add(list,"p",query.value ? "No matches" : "No entries")
+}
+
+function switchTab(name) {
+  tab=name
+  for (const id of ["nets","parts","issues"]) pressed($(id),id===tab)
+  query.value=""
+  query.placeholder={nets:"Net, class or pin",parts:"Reference, pin or value",issues:"Filter findings"}[tab]
+  list.scrollTop=0
+  showRows()
+}
+
+function showDetails(next,title) {
+  selection=next
+  detail.replaceChildren()
+  const header=add(detail,"div","","summary")
+  add(header,"h2",title)
+  const clear=add(header,"button","Clear")
+  clear.title="Clear selection (Esc)"
+  clear.onclick=clearSelection
+  detail.scrollTop=0
+  showRows()
+  highlight()
+}
+
+function clearSelection() {
+  selection=null
+  detail.replaceChildren()
+  showRows()
+  highlight()
+}
+
+function padRow(id,property) {
+  const c=copper[id]
+  const intent=expected.get(c.pin)
+  const name=nets[c.net]
+  const mismatch=wiring.length>0 && intent?.net!==name
+  row(detail,c.pin,property??name,()=>selectItem(id),mismatch)
+}
+
+function sourceLine(n) {
+  add(detail,"code",`${n}  ${job.source[n]}`)
+}
+
+function selectNet(net) {
+  const data=signal[net]
+  const r=routing[net]
+  const profile=job.classes[net]
+  showDetails({kind:"net",net,ids:data.all},nets[net])
+  add(detail,"p",`${mm(r.length)} total · ${r.vias} vias · ${data.pads.length} pins`)
+  add(detail,"p",`Front ${mm(r.front)} · Back ${mm(r.back)}`)
+  add(detail,"h3",`${profile.name} class`)
+  add(detail,"p",`Gap ${mm(profile.gap)} · Track ≥ ${mm(profile.track)}`)
+  add(detail,"p",`Router via ${mm(profile.via)} · Drill ${mm(profile.hole)}`)
+  add(detail,"p",`Layer change cost ${mm(profile.cost)}`)
+  for (const w of data.wires) {
+    const name=`${copper[w.from].pin} → ${copper[w.to].pin}`
+    row(detail,name,layer(w.faces),()=>selectWire(w),true)
+  }
+  if(data.islands.length>1) for (const island of data.islands) {
+    row(detail,`Island ${island+1}`,`${islands[island].length} features`,()=>selectIsland(island))
+  }
+  for(const id of data.pads) padRow(id,xy(copper[id].a))
+}
+
+function selectWire(w) {
+  const ids=[w.from,w.to]
+  const net=copper[w.from].net
+  showDetails({kind:"wire",ids,mark:ids,net},"Airwire")
+  row(detail,nets[net],layer(w.faces),()=>selectNet(net))
+  for (const id of ids) padRow(id,xy(copper[id].a))
+}
+
+function selectIsland(index) {
+  const ids=islands[index]
+  const net=copper[ids[0]].net
+  showDetails({kind:"island",net,ids},`Island ${index+1}`)
+  row(detail,nets[net],"Entire net",()=>selectNet(net))
+  for (const id of ids) {
+    const c=copper[id]
+    row(detail,c.pin||c.kind,`Line ${c.line}`,()=>selectItem(id))
+  }
+}
+
+function selectPart(ref) {
+  if (!ref) return
+  const p=placements.get(ref.name)
+  if (p && !(p.face & face)) setFace(p.face)
+  showDetails({kind:"part",ref:ref.name,ids:ref.pads},ref.name)
+  if (p) {
+    add(detail,"p",`${p.pattern} · ${p.value} · ${layer(p.face)}`)
+    add(detail,"p",`${xy(p.anchor)} mm · ${p.angle}° clockwise`)
+    sourceLine(p.line)
+  }
+  row(detail,"Center part","Zoom",()=>focusBounds(ref.extent))
+  for (const id of ref.pads) padRow(id)
+}
+
+function selectItem(id) {
+  const c=copper[id]
+  const net=c.net
+  const ref=c.pin.split(".")[0]
+  if (!(c.layers & face)) setFace(c.layers)
+  showDetails({kind:"item",net,ref,ids:signal[net].all,mark:[id]},c.pin || c.kind)
+  const position=c.kind==="track" ? `${xy(c.a)} → ${xy(c.b)}` : xy(c.a)
+  add(detail,"p",`${layer(c.layers)} · ${position} mm`)
+  const dims=c.height ? `${c.shape} ${c.width/1000} × ${mm(c.height)}` : `Width ${mm(c.width)}`
+  add(detail,"p",c.hole ? `${dims} · Drill ${mm(c.hole)}` : dims)
+  if (c.height) add(detail,"p",c.inset===undefined ? "Paste off" : `Paste inset ${mm(c.inset)}`)
+  if (wiring.length && c.pin) {
+    const intent=expected.get(c.pin)
+    const label=intent ? `Schedule line ${intent.line} · ${intent.net}` : "Absent from schedule"
+    add(detail,"p",label,intent?.net===nets[net] ? "" : "warn")
+  }
+  sourceLine(c.line)
+  row(detail,nets[net],"Entire net",()=>selectNet(net))
+  const island=islandOf[id]
+  row(detail,`Island ${island+1}`,"Connected copper",()=>selectIsland(island))
+  if (ref) row(detail,ref,"All pins",()=>selectPart(references.get(ref)))
+}
+
+function selectIssue(i) {
+  const issue=issues[i]
+  const ids=issue.features
+  if (face!==3 && ids.some(id=>!(copper[id].layers & face))) setFace(3)
+  if (issue.legends.length) revealSilk(issue.legends[0])
+  showDetails({kind:"issue",issue:i,ids,mark:ids,mounts:issue.mounts,legends:issue.legends},issue.code)
+  add(detail,"p",issue.why,"warn")
+  for (const index of issue.legends) {
+    const art=job.legends[index]
+    row(detail,art.text||"Silk",`Line ${art.line}`,()=>selectSilk(index))
+  }
+  for (const index of issue.mounts) {
+    const m=job.mounts[index]
+    row(detail,m.ref,`Line ${m.line}`,()=>selectMount(index))
+  }
+  for (const id of ids) {
+    const c=copper[id]
+    row(detail,`${c.pin||c.kind} · ${nets[c.net]}`,`Line ${c.line}`,()=>selectItem(id))
+  }
+}
+
+function selectMount(index) {
+  const m=job.mounts[index]
+  showDetails({kind:"mount",ids:[],mounts:[index]},m.ref)
+  add(detail,"p",`${xy(m.center)} mm · Unplated ${mm(m.hole)}`)
+  add(detail,"p",`Hardware ⌀ ${mm(m.head)} · Copper exclusion ⌀ ${mm(m.relief)}`)
+  sourceLine(m.line)
+  const [x,y]=m.center
+  const r=m.relief/2
+  row(detail,"Center hole","Zoom",()=>focusBounds([x-r,y-r,x+r,y+r]))
+}
+
+function revealSilk(index) {
+  if (!silk) $("silk").click()
+  const side=job.legends[index].face
+  if (side!==(face===2?2:1)) setFace(side)
+}
+
+function selectSilk(index) {
+  const art=job.legends[index]
+  revealSilk(index)
+  showDetails({kind:"silk",ids:[],legends:[index]},art.text||"Silkscreen")
+  add(detail,"p",`${layer(art.face)} · ${art.strokes.length} strokes · ${mm(art.width)} pen`)
+  sourceLine(art.line)
+  const x=art.strokes.flatMap(s=>[s[0],s[2]])
+  const y=art.strokes.flatMap(s=>[s[1],s[3]])
+  row(detail,"Center legend","Zoom",()=>focusBounds([Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)]))
+}
+let zoom=1
+let center=[width/2,height/2]
+let drag=null
+let measuring=false
+let points=[]
+let preview=null
+
+function viewport() {
+  const ratio=plot.clientWidth/Math.max(1,plot.clientHeight)
+  if (!ratio) return
+  const w=Math.max(width,height*ratio)*1.21/zoom
+  const h=w/ratio
+  const x=face===2 ? width-center[0] : center[0]
+  plot.setAttribute("viewBox", [x-w/2,center[1]-h/2,w,h].join(" "))
+}
+
+function fit() {
+  center=[width/2,height/2]
+  zoom=1
+  viewport()
+}
+
+function changeZoom(factor,anchor=center) {
+  const before=zoom
+  zoom=Math.min(60,Math.max(.5,before*factor))
+  center=center.map((v,i)=>anchor[i]+(v-anchor[i])*before/zoom)
+  viewport()
+}
+
+function locationOnBoard(e) {
+  const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(drawing.getScreenCTM().inverse())
+  return [p.x,p.y]
+}
+
+function setFace(n) {
+  face=n
+  pressed($("front"),n===1)
+  pressed($("back"),n===2)
+  pressed($("both"),n===3)
+  $("point").textContent=n===2 ? "Mirrored underside" : "Top view"
+  draw()
+  viewport()
+}
+
+function snap(e) {
+  const mount=e.target.closest("[data-mount]")
+  if (!e.altKey && mount) return job.mounts[Number(mount.dataset.mount)].center
+  const ref=e.target.closest("[data-id]")
+  const c=ref && copper[Number(ref.dataset.id)]
+  if(!e.altKey && c && c.kind!=="track") return c.a
+  return locationOnBoard(e).map(Math.round)
+}
+
+function drawMeasure() {
+  $("rulerTrace")?.remove()
+  const status=$("measure")
+  status.hidden=!measuring
+  if(!measuring) return
+  status.textContent="Pick two points · Pads snap to center"
+  if(!points.length) return
+  const group=shape(drawing,"g",{id:"rulerTrace","pointer-events":"none"})
+  const a=points[0]
+  const b=points[1]??preview??a
+  const dx=b[0]-a[0],dy=b[1]-a[1]
+  status.textContent=`${mm(Math.hypot(dx,dy))} · Δx ${mm(dx)} · Δy ${mm(dy)}`
+  const attrs={"vector-effect":"non-scaling-stroke"}
+  segment(group,a,b,"#10151b",4,attrs)
+  segment(group,a,b,"white",1.5,attrs)
+  for(const p of [a,b]) shape(group,"circle",{
+    cx:p[0],cy:p[1],r:scale/160/zoom,stroke:"#fff","stroke-width":2,fill:"#10151b",...attrs
+  })
+}
+
+function toggleMeasure() {
+  measuring=!measuring
+  points=[]
+  preview=null
+  pressed($("ruler"),measuring)
+  plot.classList.toggle("measuring",measuring)
+  drawMeasure()
+}
+
+plot.onwheel=e=>{
+  e.preventDefault()
+  changeZoom(e.deltaY<0?1.18:1/1.18,locationOnBoard(e))
+  drawMeasure()
+}
+plot.onpointerdown=e=>{
+  if (drag || e.button!==0) return
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:locationOnBoard(e),pan:false,target:e.target,point:snap(e)}
+  plot.setPointerCapture(e.pointerId)
+}
+plot.onpointermove=e=>{
+  const p=locationOnBoard(e)
+  $("point").textContent=`${face===2?"Back · ":""}${xy(p)} mm`
+  if(drag && drag.id===e.pointerId) {
+    if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>4) drag.pan=true
+    if(drag.pan) {
+      center=center.map((v,i)=>v+drag.start[i]-p[i])
+      viewport()
+    }
+  } else if (measuring && points.length===1) {
+    preview=snap(e)
+    drawMeasure()
+  }
+}
+plot.onpointerup=e=>{
+  if(drag?.id!==e.pointerId) return
+  const state=drag
+  drag=null
+  if(state.pan) return
+  if(measuring) {
+    if(points.length===2) points=[]
+    points.push(state.point)
+    preview=null
+    drawMeasure()
+    return
+  }
+  const id=state.target.closest("[data-id]")?.dataset.id
+  const ref=state.target.closest("[data-ref]")?.dataset.ref
+  const mount=state.target.closest("[data-mount]")?.dataset.mount
+  const legend=state.target.closest("[data-silk]")?.dataset.silk
+  if(legend!==undefined) selectSilk(Number(legend))
+  else if(mount!==undefined) selectMount(Number(mount))
+  else if(id!==undefined) selectItem(Number(id))
+  else if(ref) selectPart(references.get(ref))
+  else clearSelection()
+}
+plot.onpointercancel=plot.onlostpointercapture=e=>{
+  if(drag?.id===e.pointerId) drag=null
+}
+window.onkeydown=e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey||e.target===query) return
+  const key=e.key.toLowerCase()
+  if(key==="escape") {
+    if(measuring) toggleMeasure()
+    else clearSelection()
+    return
+  }
+  const controls={"1":"both","2":"front","3":"back","p":"bodies","s":"silk","a":"airwires","m":"ruler","f":"fit","-":"smaller","+":"larger","=":"larger"}
+  if(Object.hasOwn(controls,key)) {
+    e.preventDefault()
+    $(controls[key]).click()
+  }
+}
+$("board").textContent=board
+document.title=`${board} | Etch`
+$("size").textContent=dimensions
+$("review").textContent=violations ? `${violations} findings` : "Checks passed"
+$("review").classList.toggle("bad",violations>0)
+$("review").onclick=()=>switchTab("issues")
+$("both").onclick=()=>setFace(3)
+$("front").onclick=()=>setFace(1)
+$("back").onclick=()=>setFace(2)
+$("silk").hidden=job.legends.length===0
+$("silk").onclick=()=>{
+  silk=!silk
+  pressed($("silk"),silk)
+  draw()
+}
+$("bodies").onclick=()=>{
+  bodies=!bodies
+  pressed($("bodies"),bodies)
+  draw()
+}
+$("airwires").onclick=()=>{
+  air=!air
+  pressed($("airwires"),air)
+  draw()
+}
+$("ruler").onclick=toggleMeasure
+$("larger").onclick=()=>{changeZoom(1.5);drawMeasure()}
+$("smaller").onclick=()=>{changeZoom(1/1.5);drawMeasure()}
+$("fit").onclick=()=>{fit();drawMeasure()}
+for (const name of ["nets","parts","issues"]) $(name).onclick=()=>switchTab(name)
+query.oninput=showRows
+new ResizeObserver(viewport).observe(plot)
+draw()
+fit()
+showRows()
+
+function focusBounds([l,t,r,b]) {
+  const ratio=plot.clientWidth/Math.max(1,plot.clientHeight)
+  center=[(l+r)/2,(t+b)/2]
+  zoom=Math.max(1,Math.min(60,.5*Math.max(width,height*ratio)/Math.max(r-l,(b-t)*ratio,1)))
+  viewport()
+  drawMeasure()
+}
+</script>
+</body>
+</html>
+"###
+
+pub const STUDIO: str = r###"<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'">
+<title>Etch | Placement studio</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #10191c;
+  --base: #192529;
+  --surface: #223237;
+  --line: #33464b;
+  --muted: #9fb6b9;
+  --ink: #edf5f2;
+  --accent: #c3ef79;
+  --warning: #ff9988;
+  font: 14px/1.45 system-ui,sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+* { box-sizing:border-box }
+body,h1,h2,p { margin:0 }
+[hidden] { display:none !important }
+body { display:grid; height:100dvh; grid-template-rows:auto minmax(0,1fr) }
+header,nav,.brand,.heading,footer,#tools,.group,#grid,.inline {
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+header {
+  background:var(--base);
+  border-bottom:1px solid var(--line);
+  padding:13px 20px;
+}
+.brand {
+  color:var(--accent);
+  font-size:19px;
+  font-weight:700;
+  letter-spacing:-.04em;
+  gap:5px;
+  border-right:1px solid var(--line);
+  padding-right:19px;
+  margin-right:12px;
+}
+.brand svg { margin-right:5px }
+.brand span { color:var(--muted); font-weight:400 }
+h1 { font-size:17px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+h2 { font-size:15px; font-weight:640 }
+.heading,footer { justify-content:space-between }
+#size,#location,#span {
+  font:12px ui-monospace,monospace;
+  color:var(--muted);
+  white-space:nowrap;
+}
+nav,#grid { margin-left:auto }
+button,input,select,textarea {
+  min-width:0;
+  color:var(--ink);
+  font:inherit;
+  font-size:13px;
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:6px;
+  padding:7px 10px;
+}
+button,select { cursor:pointer }
+button { font-weight:550; white-space:nowrap }
+button:disabled { opacity:.45;cursor:default }
+button:enabled:hover,select:hover { border-color:#8eacb3 }
+button[aria-pressed=true],#apply {
+  color:#d5fab5; background:#344839; border-color:#5a8057;
+}
+button.primary { background:var(--accent); color:#213520; border-color:var(--accent); font-weight:700 }
+button.primary:enabled:hover { background:#ddffaa }
+button:focus-visible,input:focus-visible,select:focus-visible { outline:2px solid var(--accent) }
+main { display:grid; grid-template-columns:minmax(0,1fr) 317px; min-height:0 }
+article { display:grid; grid-template-rows:auto minmax(0,1fr) auto; min-height:0; min-width:0 }
+#tools { padding:14px 18px; flex-wrap:wrap }
+.group { gap:0 }
+.group button { border-radius:0 }
+.group button:first-child { border-radius:6px 0 0 6px }
+.group button:last-child { border-radius:0 6px 6px 0 }
+#stage { position:relative; min-height:0; overflow:hidden }
+#plot { display:block; width:100%; height:100%; outline:none; touch-action:none; cursor:grab }
+#plot [data-ref] { cursor:move }
+#plot:active { cursor:grabbing }
+#scale { position:absolute; bottom:10px; left:16px }
+footer { color:var(--muted); font-size:12px; padding:10px 18px }
+aside {
+  background:var(--base);
+  border-left:1px solid var(--line);
+  overflow:auto;
+}
+aside section { padding:15px 19px; border-bottom:1px solid var(--line) }
+aside .heading+*,aside h2+* { margin-top:10px }
+aside .heading>* { margin-top:0 }
+#revert,#close { padding:4px 9px; font-size:12px }
+label { display:grid; gap:4px; color:var(--muted); font-size:12px; min-width:0 }
+input,select { width:100%; padding:7px 8px; height:35px }
+input[type=checkbox] { width:16px; height:16px; accent-color:var(--accent); margin:0 }
+.duo,.trio { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:10px; align-items:end }
+.trio { grid-template-columns:repeat(3,minmax(0,1fr)) }
+#apply { height:35px }
+p,#warnings { color:var(--muted); font-size:13px; overflow-wrap:anywhere }
+p.hint,#original { margin-top:10px; font-size:12px }
+#original:empty { margin:0 }
+#status { font-size:12px; color:var(--accent); font-weight:600 }
+#status.warn,.warn,#caution.warn { color:var(--warning) }
+#changes button,#warnings button {
+  display:block;
+  text-align:left;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  width:100%;
+  margin-top:6px;
+}
+dialog {
+  width:min(520px,96vw);
+  background:var(--base);
+  color:var(--ink);
+  border:1px solid var(--line);
+  border-radius:12px;
+  padding:22px;
+}
+dialog::backdrop { background:#071012bd }
+dialog>*+* { margin-top:15px }
+.inline { font-size:13px; color:var(--ink) }
+textarea {
+  display:block;
+  resize:vertical;
+  height:24vh;
+  min-height:100px;
+  width:100%;
+  background:var(--bg);
+  font:13px/1.6 ui-monospace,monospace;
+}
+@media (max-width:920px) {
+  #size,#gesture { display:none }
+  main { grid-template-columns:minmax(0,1fr) 284px }
+  #tools { padding:8px;gap:6px }
+}
+@media (max-width:720px) {
+  header { padding:9px;gap:5px }
+  header h1,.brand span { display:none }
+  .brand { border:none; margin:0; padding:0; font-size:16px }
+  .brand svg { width:22px; margin:0 }
+  main { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(245px,50%) minmax(0,1fr) }
+  button { padding:7px }
+  #tools button { padding:5px 7px; font-size:12px }
+  #grid select { height:29px; font-size:12px; padding:4px }
+  #grid { font-size:0;gap:0 }
+  footer { padding:6px 12px }
+  aside { border-left:0; border-top:1px solid var(--line) }
+  aside section { padding:12px 16px }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 32 32" width="30" height="30" fill="currentColor" aria-hidden="true">
+      <path d="M29 4H12L4 12V28H29M10 19L13 16H26" fill="none" stroke="currentColor" stroke-width="3"/>
+      <circle cx="27" cy="4" r="3.5"/><circle cx="25" cy="16" r="3.5"/><circle cx="27" cy="28" r="3.5"/>
+    </svg>
+    Etch <span>Studio</span>
+  </div>
+  <h1 id="board"></h1>
+  <span id="size"></span>
+  <nav>
+    <button id="undo" title="Undo (Ctrl Z)" disabled>Undo</button>
+    <button id="redo" title="Redo (Ctrl Shift Z)" disabled>Redo</button>
+    <button id="review" class="primary" disabled>Review plan</button>
+  </nav>
+</header>
+<main>
+  <article>
+    <div id="tools">
+      <div class="group" role="group" aria-label="View">
+        <button data-face="3" aria-pressed="true" title="Overlay both faces">Both</button>
+        <button data-face="1" aria-pressed="false">Front</button>
+        <button data-face="2" aria-pressed="false" title="Mirrored underside">Back</button>
+      </div>
+      <button id="guides" aria-pressed="true" title="Show connection guides for cleared nets">Guides</button>
+      <button id="silk" aria-pressed="true" title="Show silkscreen for the current face">Silk</button>
+      <label id="grid">Snap
+        <select id="step" aria-label="Grid spacing">
+          <option value="50">0.05 mm</option>
+          <option value="100">0.1 mm</option>
+          <option value="250">0.25 mm</option>
+          <option value="500" selected>0.5 mm</option>
+          <option value="1000">1 mm</option>
+          <option value="1270">1.27 mm</option>
+          <option value="2540">2.54 mm</option>
+        </select>
+      </label>
+    </div>
+    <section id="stage">
+      <svg id="plot" xmlns="http://www.w3.org/2000/svg" aria-label="Move parts on the board" tabindex="0">
+        <defs>
+          <pattern id="dots" width="1000" height="1000" patternUnits="userSpaceOnUse">
+            <circle r="55" cx="500" cy="500" fill="#438378"/>
+          </pattern>
+        </defs>
+        <g id="drawing"></g>
+      </svg>
+      <div id="scale" class="group">
+        <button id="smaller" aria-label="Zoom out">−</button>
+        <button id="fit">Fit</button>
+        <button id="larger" aria-label="Zoom in">+</button>
+      </div>
+    </section>
+    <footer><span id="location">Front coordinates</span><span id="gesture">Drag a part to move · Wheel to zoom</span></footer>
+  </article>
+  <aside>
+    <section id="editing">
+      <div class="heading"><h2>Placement</h2><button id="revert">Revert</button></div>
+      <label>Part<select id="part"></select></label>
+      <form id="properties">
+        <div class="duo">
+          <label>X (mm)<input type="number" step="0.001" min="0" id="x" required></label>
+          <label>Y (mm)<input type="number" step="0.001" min="0" id="y" required></label>
+        </div>
+        <div class="duo">
+          <label>Face<select id="side"><option value="1">Front</option><option value="2">Back</option></select></label>
+          <label>Clockwise<select id="angle"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></label>
+        </div>
+        <div class="duo">
+          <label>Value<input type="text" id="value" required maxlength="40"></label>
+          <button type="submit" id="apply">Set placement</button>
+        </div>
+      </form>
+      <p class="hint" id="keyboard">Arrows to nudge · R rotate · B flip</p>
+    </section>
+    <section>
+      <div class="heading"><h2>Net span</h2><span id="span"></span></div>
+      <p id="rip"></p>
+    </section>
+    <section>
+      <div class="heading"><h2>Live checks</h2><span id="status"></span></div>
+      <div id="warnings" role="status">Loading the placement kernel…</div>
+      <p id="original"></p>
+    </section>
+    <section id="changed"><h2>Changed parts</h2><div id="changes"></div></section>
+  </aside>
+</main>
+<dialog id="plan" aria-labelledby="planTitle">
+  <div class="heading"><h2 id="planTitle">Review edit plan</h2><button id="close">Close</button></div>
+  <p>Save the instructions and run Etch’s edit command against the original board. Include the pin schedule for assignment checks.</p>
+  <label class="inline"><input type="checkbox" id="connect"> Reroute all open pairs and require a full check</label>
+  <div class="trio" id="route" hidden>
+    <label>Width (mm)<input id="width" type="number" min="0.001" max="500" step="0.001" value="0.3" required></label>
+    <label>Pitch (mm)<input id="pitch" type="number" min="0.001" max="500" step="0.001" value="0.5" required></label>
+    <label>Order<select id="order"><option>best</option><option>nets</option><option>reverse</option><option>short</option><option>long</option></select></label>
+  </div>
+  <textarea readonly id="script" aria-label="Plan text" spellcheck="false"></textarea>
+  <p id="caution" role="status"></p>
+  <div class="heading"><button id="select">Select text</button><button id="download" class="primary">Download .edit</button></div>
+</dialog>
+<script type="application/json" id="scene">@@SCENE@@</script>
+<script>
+"use strict"
+
+const warningNames = new Map([
+  [1,"Clearance"], [2,"Short"], [4,"Drill web"], [8,"Silk over pad"],
+  [16,"Mount keepout"], [32,"Courtyard overlap"], [64,"Hardware overlap"],
+  [128,"Edge clearance"], [256,"Courtyard overhang"]
+])
+
+class PlacementKernel {
+  constructor(bytes) {
+    this.api=new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports
+    this.base=this.api.blood_alloc(5600,8)
+    this.memory=new Int32Array(this.api.memory.buffer,this.base,1400)
+  }
+
+  place(old, next, pads) {
+    const data=this.memory
+    data.set([...old.anchor,old.face,old.angle,...next.anchor,next.face,next.angle])
+    let n=8
+    for (const p of pads) {
+      data.set([...p.a,p.width,p.height,p.layers],n)
+      n+=5
+    }
+    if (old.bounds) {
+      const [l,t,r,b]=old.bounds
+      data.set([l,t,0,0,0,r,b,0,0,0],n)
+      n+=10
+    }
+    const size=n-8
+    const count=this.api.place(this.base,8,this.base+32,size,this.base+2800,size)
+    if (count!==size/5) throw Error("Rejected placement transform")
+    const transformed=pads.map((pad,i)=>{
+      const start=700+5*i
+      const a=[data[start],data[start+1]]
+      return {...pad,a,b:a,width:data[start+2],height:data[start+3],layers:data[start+4]}
+    })
+    let bounds
+    if (old.bounds) {
+      const p=700+5*pads.length
+      bounds=[Math.min(data[p],data[p+5]),Math.min(data[p+1],data[p+6]),
+              Math.max(data[p],data[p+5]),Math.max(data[p+1],data[p+6])]
+    }
+    return {pads:transformed,bounds}
+  }
+
+  edge(record, job) {
+    this.memory.set(record)
+    return this.api.edge(this.base,12,job.width,job.height,job.rules.edge)
+  }
+
+  pair(a,b,gap) {
+    this.memory.set(a)
+    this.memory.set(b,12)
+    return this.api.pair(this.base,12,this.base+48,12,gap)
+  }
+}
+
+function featureBounds([x,y,u,v,w,h,rect,kind,side,owner,hole]) {
+  if (kind===4) return [x,y,u,v]
+  const dx=(kind===3?hole:w)/2, dy=h?h/2:dx
+  return [Math.min(x,u)-dx,Math.min(y,v)-dy,Math.max(x,u)+dx,Math.max(y,v)+dy]
+}
+
+function liveRecords(job, snapshot) {
+  const rows=[]
+  function append(label,ref,record) {
+    rows.push({label,ref,record,bounds:featureBounds(record)})
+  }
+  for(const p of snapshot.visible) {
+    const ref=p.pin.split(".")[0]
+    append(p.pin || `${job.nets[p.net]} line ${p.line}`,ref,
+      [...p.a,...p.b,p.width,p.height,Number(p.shape==="rect"),Number(!!p.pin),p.layers,p.net,p.hole,job.classes[p.net].gap])
+  }
+  for(const p of snapshot.parts) {
+    if(p.yard) append(p.ref,p.ref,[...p.yard,0,0,0,4,p.face,0,0,0])
+  }
+  for(const m of job.mounts) {
+    append(m.ref,"",[...m.center,...m.center,m.head,0,0,3,3,0,m.relief,0])
+  }
+  for(const l of job.legends) {
+    for(const line of l.strokes) append(`silk line ${l.line}`,"",[...line,l.width,0,0,2,l.face,0,0,0])
+  }
+  return rows.sort((a,b)=>a.bounds[0]-b.bounds[0])
+}
+
+function reviewPlacement(kernel,job,snapshot) {
+  const records=liveRecords(job,snapshot)
+  const findings=new Map()
+  const affected=new Set()
+  const reach=job.classes.reduce((max,p)=>Math.max(max,p.gap),job.rules.gap)
+  function collect(mask,a,b) {
+    if(mask<0) throw Error("Rejected placement geometry")
+    if(!mask) return
+    for(const item of [a,b]) if(item?.ref) affected.add(item.ref)
+    for(const [code,title] of warningNames) {
+      if(!(mask&code)) continue
+      const text=b ? `${a.label} · ${b.label}` : a.label
+      if(findings.size<64) findings.set(`${code}:${text}`,{title,text,ref:a.ref||b?.ref})
+    }
+  }
+  let checks=0,probes=0
+  for(let i=0;i<records.length;i++) {
+    const a=records[i]
+    if(a.ref) collect(kernel.edge(a.record,job),a)
+    for(let j=i+1;j<records.length;j++) {
+      const b=records[j]
+      if(b.bounds[0]>a.bounds[2]+reach) break
+      if(++probes>1000000) return {findings:[...findings.values()],affected,incomplete:true}
+      if(!a.ref&&!b.ref) continue
+      if(b.bounds[1]>a.bounds[3]+reach||b.bounds[3]<a.bounds[1]-reach) continue
+      if(++checks>50000) return {findings:[...findings.values()],affected,incomplete:true}
+      collect(kernel.pair(a.record,b.record,job.rules.gap),a,b)
+    }
+  }
+  return {findings:[...findings.values()],affected,incomplete:findings.size===64}
+}
+function extent(boxes) {
+  return boxes.reduce((a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])])
+}
+
+function padBounds(p) {
+  const [x,y]=p.a,w=p.width/2,h=(p.height||p.width)/2
+  return [x-w,y-h,x+w,y+h]
+}
+
+function changedPad(a,b) {
+  return a.a[0]!==b.a[0]||a.a[1]!==b.a[1]||a.width!==b.width||a.height!==b.height||a.layers!==b.layers
+}
+
+function netSpan(pads) {
+  if (!pads.length) return 0
+  const [l,t,r,b]=extent(pads.map(p=>[...p.a,...p.a]))
+  return r-l+b-t
+}
+
+function placementHints(pads) {
+  if(pads.length<2) return []
+  const links=[]
+  const distance=Array(pads.length).fill(Infinity)
+  const from=Array(pads.length).fill(0)
+  let current=0
+  while(current!==-1) {
+    distance[current]=-1
+    let best=-1
+    const [x,y]=pads[current].a
+    for(let j=0;j<pads.length;j++) {
+      if(distance[j]===-1) continue
+      const [u,v]=pads[j].a
+      const cost=(x-u)**2+(y-v)**2
+      if(cost<distance[j]) {
+        from[j]=current
+        distance[j]=cost
+      }
+      if(best===-1||distance[j]<distance[best]) best=j
+    }
+    if(best!==-1) links.push([pads[from[best]].a,pads[best].a])
+    current=best
+  }
+  return links
+}
+
+function samePose(a,b) {
+  return a.face===b.face&&a.angle===b.angle&&a.anchor.every((v,i)=>v===b.anchor[i])
+}
+
+class Studio {
+  constructor(job,kernel) {
+    this.job=job
+    this.kernel=kernel
+    this.lookup=new Map(job.refs.map(item=>[item.name,item.pads]))
+    this.parts=new Map(job.parts.map(p=>[p.ref,p]))
+    this.edits=new Map()
+    this.undo=[]
+    this.redo=[]
+    this.startSpan=null
+    this.snapshot=this.preview()
+    this.startSpan=this.snapshot.span
+  }
+
+  commit(ref,next) {
+    const old=this.edits.get(ref)??this.parts.get(ref)
+    if(samePose(old,next)&&old.value===next.value) return
+    this.undo.push({ref,edits:this.edits})
+    if(this.undo.length>100) this.undo.shift()
+    this.redo=[]
+    this.edits=new Map(this.edits)
+    const source=this.parts.get(ref)
+    if(samePose(source,next)&&source.value===next.value) this.edits.delete(ref)
+    else this.edits.set(ref,next)
+    this.snapshot=this.preview()
+  }
+
+  travel(backwards) {
+    const stack=backwards?this.undo:this.redo
+    if(!stack.length) return
+    const {ref,edits}=stack.pop()
+    const other=backwards?this.redo:this.undo
+    other.push({ref,edits:this.edits})
+    this.edits=edits
+    this.snapshot=this.preview()
+    return ref
+  }
+
+  preview(candidate) {
+    const {job}=this
+    const copper=job.copper.slice()
+    const clear=new Set()
+    const parts=job.parts.map(part=>{
+      const next=candidate?.ref===part.ref ? candidate : this.edits.get(part.ref)??part
+      const ids=this.lookup.get(part.ref)
+      const old=ids.map(i=>job.copper[i])
+      const {pads,bounds}=samePose(next,part)?{pads:old,bounds:part.bounds}:this.kernel.place(part,next,old)
+      ids.forEach((id,i)=>{
+        if(changedPad(pads[i],old[i])) clear.add(old[i].net)
+        copper[id]=pads[i]
+      })
+      const boxes=pads.map(padBounds)
+      if(bounds) boxes.push(bounds)
+      const box=extent(boxes)
+      const yard=bounds&&box.map((n,i)=>i<2?Math.floor(n)-part.margin:Math.ceil(n)+part.margin)
+      return {...next,pads,bounds,box,yard}
+    })
+    const visible=copper.filter(p=>p.pin||!clear.has(p.net))
+    const groups=job.nets.map(()=>[])
+    for(const p of copper) if(p.pin) groups[p.net].push(p)
+    const span=groups.reduce((n,pads)=>n+netSpan(pads),0)
+    const hints=[]
+    for(const wire of job.wires) {
+      const a=copper[wire.from],b=copper[wire.to]
+      if(!clear.has(a.net)) hints.push([a.a,b.a])
+    }
+    for(const index of clear) {
+      const pads=groups[index]
+      if(pads.length<=256) hints.push(...placementHints(pads))
+      else for(let j=1;j<pads.length;j++) hints.push([pads[j-1].a,pads[j].a])
+    }
+    const layout={parts,visible,clear,hints,span}
+    return {...layout,...reviewPlacement(this.kernel,job,layout)}
+  }
+
+  script(connect) {
+    const {board,width,height,source}=this.job
+    const lines=[`revise ${board} ${width/1000} ${height/1000}`]
+    for(const p of this.job.parts) {
+      const next=this.edits.get(p.ref)
+      if(!next) continue
+      lines.push(source[p.line].trim().replace(/^place\s+/,"expect "))
+      if(!samePose(p,next)) {
+        const [x,y]=next.anchor
+        lines.push(`move ${p.ref} ${next.face===1?"F":"B"} ${x/1000} ${y/1000} ${next.angle}`)
+      }
+      if(next.value!==p.value) lines.push(`value ${p.ref} ${next.value}`)
+    }
+    if(connect) lines.push(`connect ${connect.width/1000} ${connect.pitch/1000} ${connect.order}`)
+    return lines.join("\n")+"\n"
+  }
+}
+const $=id=>document.getElementById(id)
+const {model:job,kernel}=JSON.parse($("scene").textContent)
+const bytes=Uint8Array.from(atob(kernel),c=>c.charCodeAt(0))
+const studio=new Studio(job,new PlacementKernel(bytes))
+const plot=$("plot")
+const drawing=$("drawing")
+const colors=["","#ff9773","#62bbfc","#ffdc89"]
+const accent="#d4ff8a"
+const danger="#ff9288"
+const unit=Math.max(job.width,job.height)/100
+const fmt=n=>+(n/1000).toFixed(3)
+const names=["","Front","Back"]
+const clip=(v,lo,hi)=>Math.max(lo,Math.min(v,hi))
+const view={face:3,center:[job.width/2,job.height/2],zoom:1,silk:true,guides:true}
+let active=job.parts[0]?.ref
+let drag=null
+
+function shape(root,type,attributes) {
+  const item=document.createElementNS("http://www.w3.org/2000/svg",type)
+  for(const [key,value] of Object.entries(attributes)) item.setAttribute(key,value)
+  root.appendChild(item)
+  return item
+}
+
+function rect(root,[x,y,r,b],style) {
+  return shape(root,"rect",{x,y,width:r-x,height:b-y,...style})
+}
+
+function line(root,[x1,y1],[x2,y2],stroke,width,attrs={}) {
+  shape(root,"line",{x1,y1,x2,y2,stroke,"stroke-width":width,"stroke-linecap":"round",...attrs})
+}
+
+function drawCopper(root,c) {
+  const [cx,cy]=c.a,fill=colors[c.layers]
+  if(c.kind==="track") {
+    line(root,c.a,c.b,fill,c.width,{"stroke-opacity":.73})
+    return
+  }
+  if(c.height) rect(root,padBounds(c),{fill,rx:c.shape==="oval"?Math.min(c.width,c.height)/2:0})
+  else {
+    shape(root,"circle",{cx,cy,r:c.width/2,fill})
+    shape(root,"circle",{cx,cy,r:c.hole/2,fill:"#10191c"})
+  }
+}
+
+function outline(root,p,snap) {
+  const g=shape(root,"g",{"data-ref":p.ref})
+  const focused=p.ref===active
+  const warning=snap.affected.has(p.ref)
+  const stroke=warning?danger:focused?accent:p.face===1?"#c7e4da":"#90d2ff"
+  const w=Math.min(110,Math.max(52,unit*.1))
+  const highlight=focused||warning||studio.edits.has(p.ref)
+  if(p.yard&&highlight) rect(g,p.yard,{fill:"none",stroke,"stroke-dasharray":"170 110","stroke-width":w})
+  rect(g,p.bounds??p.box,{fill:focused?"#3b6545":"#152728","fill-opacity":focused ? .97 : .82,
+    stroke,"stroke-width":focused?w*1.65:w,"stroke-opacity":highlight?1:.8,rx:Math.min(w*1.5,120)})
+  for(const pad of p.pads) if(pad.layers&view.face) drawCopper(g,pad)
+  const [x,y]=p.anchor
+  const size=Math.max(520,Math.min(unit*1.25,1450))
+  let labelY=p.box[1]-size*.9
+  if(labelY<0) labelY=p.box[3]+size*.9
+  const t=shape(g,"text",{transform:`translate(${x} ${labelY}) scale(${view.face===2?-1:1} 1)`,
+    "font-family":"monospace","font-size":size,"font-weight":"bold","text-anchor":"middle",
+    "dominant-baseline":"middle","paint-order":"stroke",stroke:"#113934","stroke-width":size*.33,fill:stroke})
+  t.textContent=p.ref
+  if(focused) {
+    const radius=Math.min(330,unit*.46)
+    line(g,[x-radius,y],[x+radius,y],accent,w)
+    line(g,[x,y-radius],[x,y+radius],accent,w)
+  }
+  shape(g,"title",{}).textContent=`${p.ref} · ${p.value} · ${names[p.face]} · ${fmt(x)}, ${fmt(y)} mm`
+}
+
+function renderBoard(snap) {
+  const root=document.createDocumentFragment()
+  drawing.setAttribute("transform",view.face===2?`translate(${job.width} 0) scale(-1 1)`:"")
+  const area=[0,0,job.width,job.height]
+  rect(root,area,{fill:"#123f38",stroke:"#90bfb1","stroke-width":unit*.13,rx:unit*.25})
+  rect(root,area,{fill:"url(#dots)"})
+  for (const mount of job.mounts) {
+    const [cx,cy]=mount.center
+    shape(root,"circle",{cx,cy,r:mount.head/2,stroke:"#68a692","stroke-width":90,"stroke-dasharray":"270 145",fill:"none"})
+    shape(root,"circle",{cx,cy,r:mount.hole/2,fill:"#10191c"})
+  }
+  const tracks=shape(root,"g",{"pointer-events":"none"})
+  for(const side of [2,1,3]) {
+    if(!(view.face&side)) continue
+    for(const c of snap.visible) {
+      if(c.layers!==side) continue
+      if(c.pin) {
+        const owner=studio.parts.get(c.pin.split(".")[0])
+        if(owner&&(owner.face&view.face)) continue
+      }
+      drawCopper(tracks,c)
+    }
+  }
+  if(view.silk) {
+    const silks=shape(root,"g",{"pointer-events":"none"})
+    for(const mark of job.legends) {
+      if(mark.face!==(view.face===2?2:1)) continue
+      for(const [x,y,u,v] of mark.strokes) line(silks,[x,y],[u,v],"#e3f2d4",mark.width)
+    }
+  }
+  for(const p of snap.parts) if(p.ref!==active&&(p.face&view.face)) outline(root,p,snap)
+  const selected=snap.parts.find(p=>p.ref===active)
+  if(selected&&(selected.face&view.face)) outline(root,selected,snap)
+  if(view.guides) {
+    const guides=shape(root,"g",{"pointer-events":"none"})
+    for(const [a,b] of snap.hints) line(guides,a,b,"#f1ff8a",unit*.12,{"stroke-dasharray":`${unit*.43} ${unit*.32}`})
+  }
+  drawing.replaceChildren(root)
+}
+
+function sizePlot() {
+  const ratio=plot.clientWidth/Math.max(1,plot.clientHeight)
+  const w=Math.max(job.width,job.height*ratio)*1.13/view.zoom
+  const h=w/Math.max(.01,ratio)
+  const [x,y]=view.center
+  plot.setAttribute("viewBox",`${x-w/2} ${y-h/2} ${w} ${h}`)
+}
+
+function coords(event,element=drawing) {
+  const pos=new DOMPoint(event.clientX,event.clientY).matrixTransform(element.getScreenCTM().inverse())
+  return [pos.x,pos.y]
+}
+
+function zoom(factor,origin=view.center) {
+  const next=clip(view.zoom*factor,.65,20)
+  view.center=origin.map((v,i)=>v+(view.center[i]-v)*view.zoom/next)
+  view.zoom=next
+  sizePlot()
+}
+
+function fit() {
+  view.zoom=1
+  view.center=[job.width/2,job.height/2]
+  sizePlot()
+}
+
+function face(side) {
+  if((view.face===2)!==(side===2)) view.center[0]=job.width-view.center[0]
+  view.face=side
+  for(const b of document.querySelectorAll("[data-face]")) b.setAttribute("aria-pressed",Number(b.dataset.face)===side)
+}
+
+function attachCanvas() {
+  sizePlot()
+  new ResizeObserver(sizePlot).observe(plot)
+  plot.onwheel=e=>{
+    e.preventDefault()
+    if(!drag) zoom(e.deltaY<0?1.22:1/1.22,coords(e,plot))
+  }
+  $("larger").onclick=()=>zoom(1.35)
+  $("smaller").onclick=()=>zoom(1/1.35)
+  $("fit").onclick=fit
+  for(const b of document.querySelectorAll("[data-face]")) {
+    b.onclick=()=>{
+      face(Number(b.dataset.face))
+      sizePlot()
+      renderBoard(studio.snapshot)
+    }
+  }
+  for(const key of ["guides","silk"]) $(key).onclick=()=>{
+    view[key]=!view[key]
+    $(key).setAttribute("aria-pressed",view[key])
+    renderBoard(studio.snapshot)
+  }
+}
+function selectedPose() {
+  return studio.edits.get(active)??studio.parts.get(active)
+}
+
+function writeControls(p) {
+  $("part").value=p.ref
+  $("x").value=fmt(p.anchor[0])
+  $("y").value=fmt(p.anchor[1])
+  $("angle").value=p.angle
+  $("side").value=p.face
+  $("value").value=p.value
+  $("value").setCustomValidity("")
+  $("revert").disabled=!studio.edits.has(p.ref)
+}
+
+function action(parent,text,ref,style) {
+  const b=document.createElement("button")
+  b.className=style
+  b.textContent=text
+  b.disabled=!studio.parts.has(ref)
+  b.onclick=()=>choose(ref)
+  parent.append(b)
+}
+
+function showFeedback(snapshot) {
+  const delta=snapshot.span-studio.startSpan
+  $("span").textContent=`${fmt(snapshot.span)} mm${delta?` (${delta>0?"+":""}${fmt(delta)})`:""}`
+  $("span").title="Sum of all pad-center bounding box half perimeters"
+  const labels=[...snapshot.clear].map(i=>job.nets[i])
+  $("rip").textContent=labels.length?`Clear routing on ${labels.join(", ")}`:"Existing routing retained"
+  const faults=snapshot.findings.length
+  const warn=faults>0||snapshot.incomplete
+  $("status").classList.toggle("warn",warn)
+  $("status").textContent=snapshot.incomplete?"Partial review":faults?`${faults} conflicts`:"No conflicts"
+  const list=$("warnings")
+  list.replaceChildren()
+  for(const finding of snapshot.findings) action(list,`${finding.title} · ${finding.text}`,finding.ref,"warn")
+  if(!warn) list.textContent="Pad spacing, courtyards, mounting holes and silk. Run edit to validate the plan."
+  if(snapshot.incomplete) list.append("Inspection limit reached. Validate with Etch.")
+}
+
+function refresh() {
+  const current=selectedPose()
+  if(current) writeControls(current)
+  $("undo").disabled=!studio.undo.length
+  $("redo").disabled=!studio.redo.length
+  $("review").disabled=!studio.edits.size
+  $("changed").hidden=!studio.edits.size
+  $("changes").replaceChildren()
+  for(const [ref,p] of studio.edits) {
+    const [x,y]=p.anchor
+    action($("changes"),`${ref} · ${names[p.face]} · ${fmt(x)}, ${fmt(y)} · ${p.angle}° · ${p.value}`,ref,"change")
+  }
+  showFeedback(studio.snapshot)
+  renderBoard(studio.snapshot)
+}
+
+function choose(ref) {
+  if(!studio.parts.has(ref)) return
+  active=ref
+  const p=selectedPose()
+  if(!(p.face&view.face)) face(p.face)
+  const [x,y]=p.anchor
+  if(view.zoom>1.3) view.center=[view.face===2?job.width-x:x,y]
+  sizePlot()
+  refresh()
+}
+
+function update(p) {
+  studio.commit(p.ref,p)
+  active=p.ref
+  if(!(view.face&p.face)) {
+    face(p.face)
+    sizePlot()
+  }
+  refresh()
+}
+
+function historyMove(back) {
+  const ref=studio.travel(back)
+  if(ref) choose(ref)
+}
+
+function moveBy(part,dx,dy,snap=false) {
+  const pitch=Number($("step").value)
+  const offset=(v,max)=>clip(snap?Math.round(v/pitch)*pitch:v,0,max)
+  return {...part,anchor:[offset(part.anchor[0]+dx,job.width),offset(part.anchor[1]+dy,job.height)]}
+}
+
+function startDrag(e) {
+  if(drag||e.button!==0) return
+  e.preventDefault()
+  const ref=e.target.closest("[data-ref]")?.dataset.ref
+  const part=ref&&(studio.edits.get(ref)??studio.parts.get(ref))
+  plot.focus()
+  plot.setPointerCapture(e.pointerId)
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,part,from:coords(e),center:view.center,origin:coords(e,plot),delta:0}
+  if(part) {
+    active=ref
+    refresh()
+  }
+}
+
+function moveDrag(e) {
+  const [x,y]=coords(e)
+  $("location").textContent=`X ${(x/1000).toFixed(3)} · Y ${(y/1000).toFixed(3)} mm`
+  if(!drag||drag.id!==e.pointerId) return
+  drag.delta=Math.max(drag.delta,Math.hypot(e.clientX-drag.x,e.clientY-drag.y))
+  if(drag.delta<3) return
+  if(!drag.part) {
+    const p=coords(e,plot)
+    view.center=view.center.map((v,i)=>v+drag.origin[i]-p[i])
+    sizePlot()
+    return
+  }
+  drag.next=moveBy(drag.part,x-drag.from[0],y-drag.from[1],true)
+  if(drag.frame) return
+  drag.frame=requestAnimationFrame(()=>{
+    if(!drag) return
+    drag.frame=0
+    const layout=studio.preview(drag.next)
+    writeControls(drag.next)
+    showFeedback(layout)
+    renderBoard(layout)
+  })
+}
+
+function finishDrag(e,cancel=false) {
+  if(!drag||drag.id!==e.pointerId) return
+  if(!cancel) moveDrag(e)
+  const last=drag
+  drag=null
+  if(last.frame) cancelAnimationFrame(last.frame)
+  if(plot.hasPointerCapture(e.pointerId)) plot.releasePointerCapture(e.pointerId)
+  if(!cancel&&last.next) update(last.next)
+  else refresh()
+}
+
+function fillPlan() {
+  const reroute=$("connect").checked
+  $("route").hidden=!reroute
+  const valid=!reroute||($("width").checkValidity()&&$("pitch").checkValidity())
+  const options=reroute&&{
+    width:Math.round($("width").valueAsNumber*1000),
+    pitch:Math.round($("pitch").valueAsNumber*1000),
+    order:$("order").value
+  }
+  const text=valid?studio.script(options):""
+  const tooLarge=new TextEncoder().encode(text).length>524288||text.split("\n").some(l=>l.length>4096)
+  $("script").value=text
+  $("download").disabled=!valid||tooLarge
+  const blocked=studio.snapshot.findings.length>0||studio.snapshot.incomplete
+  const alert=$("caution")
+  alert.classList.toggle("warn",blocked||!valid||tooLarge)
+  if(!valid) alert.textContent="Enter positive millimeters with at most three decimals."
+  else if(tooLarge) alert.textContent="Plan exceeds the Etch input limit. Make fewer changes."
+  else if(blocked) alert.textContent="Review highlighted conflicts. Run edit to check the full plan."
+  else alert.textContent=reroute?"Etch must find routes and pass a full board check.":"Draft only. Affected nets lose their routes."
+}
+
+function keyAction(e) {
+  if($("plan").open||e.target.matches("input,select,textarea")) return
+  if(drag) {
+    if(e.key==="Escape") finishDrag({pointerId:drag.id},true)
+    return
+  }
+  const key=e.key.toLowerCase()
+  if(e.ctrlKey||e.metaKey) {
+    if(key==="z") {
+      e.preventDefault()
+      historyMove(!e.shiftKey)
+    }
+    return
+  }
+  if(key==="f") fit()
+  const part=selectedPose()
+  if(!part) return
+  const dx=Number(key==="arrowright")-Number(key==="arrowleft")
+  const dy=Number(key==="arrowdown")-Number(key==="arrowup")
+  if(dx||dy) {
+    e.preventDefault()
+    const step=Number($("step").value)*(e.shiftKey?10:1)
+    update(moveBy(part,dx*step*(view.face===2?-1:1),dy*step))
+  }
+  if(key==="b") update({...part,face:3-part.face})
+  if(key==="r") update({...part,angle:(part.angle+90)%360})
+}
+
+function startStudio() {
+  document.title=`${job.board} · Etch Studio`
+  $("board").textContent=job.board
+  $("size").textContent=`${fmt(job.width)} × ${fmt(job.height)} mm`
+  $("location").textContent=`${job.board} · ${job.parts.length} placements`
+  $("original").textContent=job.violations?`Source board has ${job.violations} findings. Use viewer for details.`:""
+  if(!active) $("editing").textContent="No placed footprints. Inline pads and mounts are fixed."
+  else {
+    $("part").replaceChildren(...job.parts.map(p=>new Option(`${p.ref} · ${p.pattern}`,p.ref)))
+    $("part").onchange=e=>choose(e.target.value)
+    $("x").max=fmt(job.width)
+    $("y").max=fmt(job.height)
+    $("value").oninput=e=>e.target.setCustomValidity(/^[A-Za-z0-9_+-]{1,40}$/.test(e.target.value)?"":"Use 1–40 letters, digits, +, - or _")
+    $("properties").onsubmit=e=>{
+      e.preventDefault()
+      const anchor=["x","y"].map(id=>Math.round($(id).valueAsNumber*1000))
+      update({...selectedPose(),anchor,face:Number($("side").value),angle:Number($("angle").value),value:$("value").value})
+      plot.focus()
+    }
+    $("revert").onclick=()=>update(studio.parts.get(active))
+  }
+  $("width").value=Math.max(.3,fmt(job.rules.track))
+  $("undo").onclick=()=>historyMove(true)
+  $("redo").onclick=()=>historyMove(false)
+  $("review").onclick=()=>{
+    fillPlan()
+    $("plan").showModal()
+  }
+  $("plan").oninput=fillPlan
+  $("close").onclick=()=>$("plan").close()
+  $("select").onclick=()=>$("script").select()
+  $("download").onclick=()=>{
+    const blob=new Blob([$("script").value],{type:"text/plain;charset=utf-8"})
+    const link=document.createElement("a")
+    link.href=URL.createObjectURL(blob)
+    link.download=job.board+".edit"
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),3000)
+  }
+  document.addEventListener("keydown",keyAction)
+  plot.onpointerdown=startDrag
+  plot.onpointermove=moveDrag
+  window.onpointerup=e=>finishDrag(e)
+  window.onpointercancel=e=>finishDrag(e,true)
+  window.onblur=()=>{ if(drag) finishDrag({pointerId:drag.id},true) }
+  attachCanvas()
+  refresh()
+}
+startStudio()
+</script>
+</body>
+</html>
+"###
+
+pub const LAB: str = r###"<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'">
+<title>Etch | Matrix lab</title>
+<style>
+:root {
+  --bg:#f4f3ed;--ink:#172e31;--pcb:#13363b;--green:#73e5b6;--amber:#ffd071;--red:#ffa28c;
+  --line:#c3d1ca;--muted:#526961;
+  color:var(--ink);background:var(--bg);font:16px/1.4 system-ui,sans-serif
+}
+*{box-sizing:border-box}
+body,h1,h2,p{margin:0}
+main{width:min(1160px,100%);margin:auto;padding:20px 28px}
+header,.bar,.buttons,.key{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{margin-bottom:20px}
+header>div{min-width:0}
+small,footer,label,#held,#cells,.key,#counts,#counter{font:600 .85rem/1.35 ui-monospace,monospace}
+small{letter-spacing:.13em;color:#3b6253}
+h1{font-size:clamp(1.7rem,3vw,2.4rem);overflow-wrap:anywhere;letter-spacing:-.04em}
+h2{font-size:1.04rem;letter-spacing:-.01em}
+button,select{cursor:pointer;background:#fff;color:inherit;border:1px solid var(--line);border-radius:8px;font:600 .92rem system-ui,sans-serif;padding:9px 13px;min-height:40px}
+button:focus-visible,select:focus-visible,button:hover:enabled{outline:2px solid #238767;outline-offset:1px}
+button:disabled{opacity:.57;cursor:default}
+label select{display:block;width:220px;margin-top:4px}
+.layout{display:grid;grid-template-columns:1.42fr 1fr;gap:24px;align-items:start}
+.pcb{border-radius:18px;background:var(--pcb);color:white;overflow:hidden}
+.pcb .bar{padding:14px 20px}
+#reset{color:white;background:#235157;border-color:#43696d}
+#held{font-size:1rem;background:#0b292d;color:var(--green)}
+#circuit{width:100%;display:block;height:clamp(400px,58vh,660px)}
+#circuit .button{cursor:pointer}
+.button rect{fill:#fffdf0;stroke:#0a2b31;stroke-width:360}
+.button text{font:bold 3600px ui-monospace,monospace;fill:var(--ink)}
+.button.active rect{fill:var(--green)}
+.button.extra rect{fill:var(--amber)}
+.button.miss rect{fill:var(--red)}
+.button.trace rect{stroke:#fff;stroke-width:670}
+.button:focus-visible rect,.button:hover rect{stroke:var(--amber);stroke-width:740}
+aside{display:grid;gap:14px;min-width:0}
+aside section{padding:16px 18px;background:#fff;border-radius:14px;border:1px solid #d5dcd5}
+p,#notes,footer{margin-top:5px;color:var(--muted);font-size:.87rem}
+#cells{display:grid;gap:5px;margin:12px 0;align-items:center;text-align:center}
+#cells button{min-width:0;padding:5px;font:600 1rem ui-monospace,monospace;background:#eff3ef}
+#cells button.active,.key span:first-child::before{background:var(--green)}
+#cells button.extra,.key span:nth-child(2)::before{background:var(--amber)}
+#cells button.miss,.key span:last-child::before{background:var(--red)}
+#cells button[aria-pressed=true]{border:2px solid var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.key{justify-content:flex-start;gap:14px;font-size:.8rem}
+.key span::before{display:inline-block;content:"";height:10px;width:10px;margin-right:5px;border-radius:3px}
+#path{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font:600 .86rem ui-monospace,monospace}
+#path span{border-radius:5px;background:#d9efeb;padding:4px 6px}
+#path span.return{background:var(--amber)}
+.buttons{margin:10px 0;gap:6px}
+.buttons select,.buttons button{flex:1;min-width:0}
+.buttons select{flex:2}
+#save{background:var(--ink);color:white}
+footer{font-weight:400;margin:20px 0 0}
+@media(max-width:980px){
+ .layout{grid-template-columns:1fr 1fr;gap:14px}
+ main{padding:12px}
+ button,select{padding:7px 8px;font-size:.86rem}
+}
+@media(max-width:780px){
+ main{max-width:620px}
+ .layout{grid-template-columns:1fr}
+ #circuit{height:clamp(285px,84vw,425px)}
+ label select{width:152px}
+ aside section{padding:12px}
+ #held{font-size:.87rem}
+ .pcb .bar{padding:10px 15px}
+}
+@media(max-width:500px){
+ header{display:grid;gap:8px;margin-bottom:12px}
+ header label{display:flex;align-items:center;justify-content:space-between;gap:10px}
+ label select{width:48%;min-width:0;margin:0}
+ .buttons button{letter-spacing:-.03em;padding:6px 4px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><small>ETCH / MATRIX LAB</small><h1 id="title"></h1></div>
+<label>Simulated condition<select id="fault"></select></label>
+</header>
+<section class="layout">
+<article class="pcb">
+<div class="bar"><h2>Switches</h2><button id="reset">Release all</button></div>
+<svg id="circuit" role="group" aria-label="Toggle pressed keys"></svg>
+<div class="bar" id="held" aria-live="polite"></div>
+</article>
+<aside>
+<section>
+<div class="bar"><h2>Sensed lows</h2><span id="counts"></span></div>
+<p>Select a bit to trace it. A 1 means low.</p>
+<div id="cells"></div>
+<div class="key"><span>Pressed</span><span>Extra</span><span>Missed</span></div>
+</section>
+<section>
+<h2 id="result">Low path</h2>
+<p id="explanation"></p>
+<div id="path" aria-live="polite"></div>
+</section>
+<section>
+<div class="bar"><h2>Test chords</h2><span id="counter"></span></div>
+<div class="buttons"><select id="chord" aria-label="Test chord"></select><button id="step">Next</button></div>
+<div class="buttons"><button id="record">Capture</button><button id="all">Capture set</button><button id="save">Download</button></div>
+<p id="notes"></p>
+</section>
+</aside>
+</section>
+<footer>Ideal digital simulation · Rows driven low one at a time · Other rows floating · Columns pulled high · Highlighted nets include branches · No instrument connected</footer>
+</main>
+<script type="application/json" id="scene">@@SCENE@@</script>
+<script>
+"use strict"
+const el=id=>document.getElementById(id)
+const {model,kernel}=JSON.parse(el("scene").textContent)
+const {keys,rows,columns,isolated,cases,vectors,width,height,nets,mounts,copper}=model
+const binary=Uint8Array.from(atob(kernel),c=>c.charCodeAt(0))
+const api=new WebAssembly.Instance(new WebAssembly.Module(binary)).exports
+const nr=BigInt(rows),nc=BigInt(columns)
+const cell=(r,c)=>(r-1)*columns+c-1
+const bit=i=>1n<<BigInt(i)
+const cells=Array.from({length:rows*columns},(_,index)=>({
+  index,row:Math.floor(index/columns)+1,column:index%columns+1,flag:bit(index)
+}))
+for(const key of keys) cells[cell(key.row,key.column)].key=key
+let scenario=0
+let pressed=0n
+let selected=null
+const captures=cases.map(()=>new Map())
+
+function compute(mask) {
+  const {held,block,back,mute}=cases[scenario]
+  const forward=api.forward_edges(mask,BigInt(held),BigInt(block))
+  const reverse=api.reverse_edges(mask,BigInt(held),BigInt(block),BigInt(back),isolated)
+  const low=api.scan(nr,nc,forward,reverse)&~BigInt(mute)
+  return {low,forward,reverse}
+}
+
+function route(target,snapshot) {
+  if(!(target.flag&snapshot.low)) return []
+  let path=api.scan_path(nr,nc,snapshot.forward,snapshot.reverse,BigInt(target.row),BigInt(target.column))
+  const nodes=[]
+  while(path) {
+    nodes.push(Number(path&15n))
+    path>>=4n
+  }
+  return nodes
+}
+
+function formatKeys(mask) {
+  return cells.filter(c=>c.key&&(mask&c.flag)).map(c=>c.key.label).join(" ")
+}
+
+function formatBits(mask) {
+  let bits=""
+  for(const c of cells) {
+    if(c.row>1&&c.column===1) bits+="/"
+    bits+=mask&c.flag?"1":"0"
+  }
+  return bits
+}
+
+function outcome(c,low) {
+  if(pressed&c.flag) return low&c.flag?"active":"miss"
+  return low&c.flag?"extra":""
+}
+
+function capture(mask) {
+  const records=captures[scenario]
+  if(records.size>=512&&!records.has(mask)) return false
+  const phrase=formatKeys(mask)
+  records.set(mask,`read ${formatBits(compute(mask).low)}${phrase?" "+phrase:""}`)
+  return true
+}
+
+function sampleFile() {
+  const lines=[`samples ${model.board}`,...captures[scenario].values()]
+  return lines.join("\n")+"\n"
+}
+const circuit=el("circuit")
+const wires=[]
+const paths=new Set()
+
+function svg(parent,name,attributes) {
+  const shape=document.createElementNS("http://www.w3.org/2000/svg",name)
+  for(const [key,value] of Object.entries(attributes)) shape.setAttribute(key,value)
+  parent.append(shape)
+  return shape
+}
+
+function drawCopper(c) {
+  const [x,y]=c.a
+  const w=c.width,h=c.height||w
+  const track=c.kind==="track"
+  const ink=track?(c.layers===1?"#ff996a":"#7bc6ff"):"#ffe0a2"
+  const type=track?"line":"rect"
+  const attrs=track?{x1:x,y1:y,x2:c.b[0],y2:c.b[1],"stroke-linecap":"round","stroke-width":w}
+    :{x:x-w/2,y:y-h/2,width:w,height:h,rx:c.shape==="rect"?0:Math.min(w,h)/2}
+  const item=svg(circuit,type,attrs)
+  const name=nets[c.net]
+  svg(item,"title",{}).textContent=[c.pin,name].join(" ")
+  const drill=c.hole?svg(circuit,"circle",{cx:x,cy:y,r:c.hole/2,fill:"#0b292d"}):null
+  wires.push(()=>{
+    const on=paths.has(name)
+    item.setAttribute(track?"stroke":"fill",on?"#fff1a7":ink)
+    item.setAttribute("opacity",on||!paths.size?1:.42)
+    if(drill) drill.setAttribute("opacity",on||!paths.size?1:.42)
+  })
+}
+
+function drawBoard() {
+  circuit.setAttribute("viewBox",[-2700,-2700,width+5400,height+5400].join(" "))
+  svg(circuit,"rect",{width,height,fill:"#214e51",stroke:"#67938f","stroke-width":140,rx:600})
+  for(const m of mounts) {
+    svg(circuit,"circle",{cx:m.center[0],cy:m.center[1],r:m.head/2,fill:"#305f62"})
+    svg(circuit,"circle",{cx:m.center[0],cy:m.center[1],r:m.hole/2,fill:"#102529"})
+  }
+  for(const c of copper) if(c.kind==="track") drawCopper(c)
+  for(const c of copper) if(c.kind!=="track") drawCopper(c)
+  for(const c of cells) {
+    if(!c.key) continue
+    const {at,label,tag}=c.key
+    const g=svg(circuit,"g",{id:"SW"+tag,transform:`translate(${at.join(" ")})`,tabindex:0,role:"button",
+      "aria-label":`${label}, switch SW${tag}`})
+    svg(g,"rect",{x:-5650,y:-5050,width:11300,height:10100,rx:1900})
+    const t=svg(g,"text",{"text-anchor":"middle",y:1200})
+    t.textContent=label
+    if(label.length===4) t.style.fontSize="3100px"
+    g.onclick=()=>toggle(c)
+    g.onkeydown=event=>{
+      if(event.key==="Enter"||event.key===" ") {
+        event.preventDefault()
+        if(!event.repeat) toggle(c)
+      }
+    }
+    c.switchNode=g
+  }
+}
+
+function makeGrid() {
+  const panel=el("cells")
+  panel.style.gridTemplateColumns=`2rem repeat(${columns},1fr)`
+  function heading(text) {
+    const node=document.createElement("span")
+    node.textContent=text
+    panel.append(node)
+  }
+  heading("")
+  for(let col=1;col<=columns;col++) heading("C"+col)
+  for(const c of cells) {
+    if(c.column===1) heading("R"+c.row)
+    const button=document.createElement("button")
+    button.id=`b${c.row}${c.column}`
+    button.onclick=()=>{selected=c;refresh()}
+    panel.append(button)
+    c.readout=button
+  }
+}
+
+function showRoute(snapshot) {
+  paths.clear()
+  const touched=new Set()
+  const holder=el("path")
+  holder.replaceChildren()
+  function badge(text,style="") {
+    const node=document.createElement("span")
+    node.textContent=text
+    node.className=style
+    if(holder.childElementCount) holder.append("→")
+    holder.append(node)
+  }
+  const status=el("explanation")
+  el("result").textContent="Low path"
+  status.textContent="Tap a switch to start a chord."
+  if(!selected) return touched
+  const c=selected
+  const kind=outcome(c,snapshot.low)
+  const name=c.key?.label||"empty position"
+  const labels={active:"Low",extra:"Extra low",miss:"Missed","":"High"}
+  el("result").textContent=`R${c.row} · C${c.column} / ${labels[kind]} / ${name}`
+  const nodes=route(c,snapshot)
+  if(nodes.length===0) {
+    const muted=BigInt(cases[scenario].mute)&c.flag
+    status.textContent=muted?"Disconnected header in this simulation.":"No conducting path from this row to this column."
+    return touched
+  }
+  status.textContent=nodes.length===2?"Direct path from selected row to column.":"One shortest path, following the low signal."
+  badge("J1."+c.row)
+  for(const node of nodes) paths.add(node>rows?"C"+(node-rows):"R"+node)
+  for(let i=1;i<nodes.length;i++) {
+    const a=nodes[i-1],b=nodes[i],back=a>rows
+    const item=cells[cell(back?b:a,(back?a:b)-rows)]
+    const {tag,label}=item.key
+    touched.add(item)
+    const diode="D"+tag
+    const diodeFault=BigInt(cases[scenario].back)&item.flag
+    const mark=diodeFault?cases[scenario].title.split(" ")[0]+" "+diode:diode
+    if(isolated) paths.add("K"+tag)
+    if(isolated&&!back) badge(mark,diodeFault?"return":"")
+    badge(`SW${tag} · ${label}`,back?"return":"")
+    if(isolated&&back) badge(mark,"return")
+    if(i+1<nodes.length) badge(back?"R"+b:"C"+(b-rows))
+  }
+  badge("J2."+c.column)
+  return touched
+}
+
+function refresh() {
+  const snapshot=compute(pressed)
+  const trail=showRoute(snapshot)
+  for(const color of wires) color()
+  let mismatches=0
+  for(const c of cells) {
+    const state=outcome(c,snapshot.low)
+    if(state==="extra"||state==="miss") mismatches++
+    if(c.key) {
+      c.switchNode.setAttribute("class",`button ${state}${trail.has(c)?" trace":""}`)
+      c.switchNode.setAttribute("aria-pressed",!!(pressed&c.flag))
+    }
+    c.readout.className=state
+    c.readout.textContent=c.flag&snapshot.low?"1":"0"
+    c.readout.setAttribute("aria-pressed",c===selected)
+    c.readout.setAttribute("aria-label",`R${c.row} C${c.column}, ${c.key?.label||"hole"}, ${c.readout.textContent} ${state}`)
+  }
+  el("held").textContent="Pressed · "+(formatKeys(pressed)||"none")
+  el("counts").textContent=mismatches?`${mismatches} unexpected`:"Matches chord"
+  el("chord").value=String(pressed)
+  const total=captures[scenario].size
+  el("counter").textContent=`${total} captured`
+  el("record").disabled=captures[scenario].has(pressed)||total>=512
+  el("save").disabled=!total
+  const needed=vectors.filter(v=>!captures[scenario].has(BigInt(v.pressed))).length
+  el("all").disabled=!needed||needed+total>512
+  el("notes").textContent=`Simulated samples only. Each condition keeps its own set in this tab. The full set uses ${vectors.length} chords.`
+}
+function setChord(mask) {
+  pressed=mask
+  const {low}=compute(mask)
+  selected=cells.find(c=>c.flag&low&~mask)||cells.find(c=>c.flag&(mask^low))||cells.find(c=>c.flag&mask)||null
+  refresh()
+}
+
+function toggle(c) {
+  setChord(pressed^c.flag)
+}
+
+for(const [i,entry] of cases.entries()) el("fault").add(new Option(entry.title,i))
+el("fault").onchange=()=>{
+  scenario=Number(el("fault").value)
+  setChord(pressed)
+}
+el("reset").onclick=()=>setChord(0n)
+el("chord").add(new Option("Custom chord",""))
+el("chord").options[0].disabled=true
+for(const entry of vectors) {
+  el("chord").add(new Option(entry.keys==="-"?"Idle":entry.keys,String(entry.pressed)))
+}
+el("chord").onchange=()=>setChord(BigInt(el("chord").value))
+el("step").onclick=()=>{
+  const i=vectors.findIndex(v=>BigInt(v.pressed)===pressed)
+  setChord(BigInt(vectors[(i+1)%vectors.length].pressed))
+}
+el("record").onclick=()=>{capture(pressed);refresh()}
+el("all").onclick=()=>{
+  for(const item of vectors) capture(BigInt(item.pressed))
+  refresh()
+}
+el("save").onclick=()=>{
+  const link=document.createElement("a")
+  link.download=model.board+"-simulation.samples"
+  link.href=URL.createObjectURL(new Blob([sampleFile()],{type:"text/plain"}))
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+}
+el("title").textContent=`${model.board} · ${rows} × ${columns}`
+drawBoard()
+makeGrid()
+setChord(0n)
+</script>
+</body>
+</html>
+"###
+
+pub const SHEET: str = r###"<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Etch · Bench</title>
+<style>
+:root{color:#172d32;background:#f2f3ec;font:16px/1.45 system-ui,sans-serif}
+*{box-sizing:border-box}
+body,h1,p,figure{margin:0}
+main{width:min(100%,1040px);margin:auto;padding:20px}
+header,.meter,.review,.tools,.leads,article,#maps{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:2rem;line-height:1.2;overflow-wrap:anywhere}
+small,figcaption,.meter{font:600 .8rem ui-monospace,monospace;letter-spacing:.045em}
+.tools{flex-wrap:wrap;justify-content:flex-end;gap:6px}
+button{color:inherit;font:inherit;font-weight:600;background:white;cursor:pointer;border:1px solid #bac8c5;border-radius:8px;padding:10px 15px;min-height:44px}
+button:disabled{opacity:.42;cursor:default}
+button:hover:enabled,button:focus-visible{outline:2px solid #118d83;outline-offset:1px}
+#save{background:#193c3f;color:white}
+#status{color:#a63617;font-weight:600;overflow-wrap:anywhere}
+.meter{margin:20px 0 12px}
+progress{accent-color:#147d79;flex:1;min-width:0;height:12px}
+article{flex:1;padding:13px 18px;border-radius:10px;background:#a4ecdb;min-width:0}
+article+article{background:#ffbf91}
+article b{font:700 2.5rem ui-monospace,monospace}
+article span{text-align:right;font-size:1.1rem;font-weight:600;overflow-wrap:anywhere}
+article small{display:block;font-size:.8rem;margin-top:3px}
+#maps{background:#142e34;border-radius:10px;padding:16px;margin:12px 0}
+figure{flex:1;min-width:0}
+figcaption{color:white;text-align:center;margin-bottom:8px}
+svg{display:block;width:100%;height:min(38vh,450px)}
+.controls{display:grid;grid-template-columns:1fr 2fr 2fr 1fr;gap:10px}
+#join,#apart{font-size:1.25rem}
+kbd{font-size:.85rem;padding:2px 6px;border:1px solid #aeb9af;border-radius:4px}
+.review{margin:10px 0;padding-bottom:10px;border-bottom:1px solid #c8d1c9}
+.review button{border:0;background:transparent}
+#outcome{font-weight:bold;text-align:center}
+footer{color:#45585b;font-size:.9rem}
+#info{font-weight:600;margin-bottom:6px}
+@media(max-width:680px){
+ main{padding:10px}
+ button,.review button{padding:6px 8px;font-size:.85rem}
+ kbd{display:none}
+ h1{font-size:1.45rem}
+ article{padding:10px;display:block}
+ article b{font-size:1.6rem}
+ article span{text-align:left;display:block;font-size:.94rem}
+ article small{font-size:.68rem}
+ .controls{gap:4px;grid-template-columns:1fr 1.4fr 1.4fr 1fr}
+ #join,#apart{font-size:1rem}
+ #maps{flex-direction:column;padding:10px}
+ figure{width:100%}
+ svg{height:25vh}
+ #maps:has(figure+figure) svg{height:17vh}
+ .meter{font-size:.72rem}
+}
+</style>
+<main>
+<header>
+<div><small>ETCH / BARE BOARD</small><h1 id="board"></h1></div>
+<div class="tools"><button id="resume">Resume</button><input hidden id="upload" type="file"><button id="save">Save readings</button></div>
+</header>
+<div id="status" role="status"></div>
+<section class="meter"><span id="position"></span><progress></progress><span id="count"></span></section>
+<div class="leads">
+<article id="left"></article><article id="right"></article>
+</div>
+<div id="maps"></div>
+<section class="controls">
+<button id="back">← Prev</button>
+<button id="join">Join <kbd>J</kbd></button>
+<button id="apart">Apart <kbd>A</kbd></button>
+<button id="next">Next →</button>
+</section>
+<section class="review">
+<button id="clear">Clear step</button><span id="outcome"></span><button id="pending">Next blank</button>
+</section>
+<footer>
+<p id="info"></p>
+<p>Use an unpowered, unpopulated board. Confirm the face and probe numbers on the fixture. The maps are guides only. Record the observed connection or separation. Save before closing, then verify the readings with <code>grade</code>.</p>
+</footer>
+</main>
+<script type="application/json" id="scene">@@SCENE@@</script>
+<script>
+"use strict"
+
+const el=id=>document.getElementById(id)
+const {board,width,height,tip,error,pitch,contacts,steps,mounts}=JSON.parse(el("scene").textContent)
+const colors=["#a4ecdb","#ffbf91"]
+const held=index=>contacts[index-1]
+const mm=n=>(n/1000).toFixed(3)
+const names=pair=>pair.map(i=>held(i).pin)
+const answers=Array(steps.length).fill("")
+let cursor=0
+let dirty=false
+
+function svg(parent,name,attributes) {
+  const shape=document.createElementNS("http://www.w3.org/2000/svg",name)
+  for(const [key,value] of Object.entries(attributes)) shape.setAttribute(key,value)
+  parent.append(shape)
+  return shape
+}
+
+function map(face,pair) {
+  const figure=document.createElement("figure")
+  const label=document.createElement("figcaption")
+  label.textContent=face===1?"FRONT":"BACK · MIRRORED X"
+  figure.append(label)
+  const pad=0.05*Math.max(width,height)
+  const image=svg(figure,"svg",{viewBox:[-3*pad,-pad,width+6*pad,height+2*pad].join(" ")})
+  const flip=x=>face===1?x:width-x
+  const base="#2f5254"
+  const dark="#142e34"
+  svg(image,"rect",{width,height,fill:base})
+  for(const [x,y,d] of mounts) svg(image,"circle",{cx:flip(x),cy:y,r:d/2,fill:dark})
+  for(const c of contacts) {
+    if(!(c.layers&face)) continue
+    const [x,y]=c.pad
+    svg(image,"rect",{x:flip(x)-c.width/2,y:y-c.height/2,width:c.width,height:c.height,
+      rx:c.shape==="rect"?0:Math.min(c.width,c.height)/2,fill:"#8aa6a5"})
+    if(c.drill) svg(image,"circle",{cx:flip(x),cy:y,r:c.drill/2,fill:dark})
+  }
+  for(const [i,index] of pair.entries()) {
+    const c=held(index)
+    if(c.face!==face) continue
+    const [x,y]=c.target
+    const r=Math.min(pitch*.45,pad*.62)
+    const ink=colors[i]
+    const group=svg(image,"g",{transform:`translate(${x},${y})`})
+    svg(group,"circle",{r,fill:dark,stroke:ink,"stroke-width":r*.22})
+    svg(group,"circle",{r:tip/2,fill:ink})
+    const other=held(pair[1-i])
+    const sign=other.face!==face||x===other.target[0]?(i===0?-1:1):(x<other.target[0]?-1:1)
+    const anchor=sign<0?"end":"start"
+    svg(group,"path",{d:`M${sign*r} 0h${sign*pad*.45}`,stroke:ink,"stroke-width":pad*.07})
+    const digits=svg(group,"text",{x:sign*(r+pad*.55),y:pad*.22,"text-anchor":anchor,fill:ink,
+      "font-family":"monospace","font-size":pad*.72,"font-weight":700,stroke:dark,"stroke-width":pad*.17,
+      "paint-order":"stroke"})
+    digits.textContent=index
+  }
+  el("maps").append(figure)
+}
+
+function nextBlank(from) {
+  const blank=answers.indexOf("",from)
+  return blank<0?answers.indexOf(""):blank
+}
+
+function render() {
+  const done=answers.filter(Boolean).length
+  const total=steps.length
+  const pair=steps[cursor]||[]
+  el("position").textContent=total?`Step ${cursor+1} / ${total}`:"No pairs"
+  el("count").textContent=`${done} recorded`
+  document.querySelector("progress").value=total?done/total:0
+  for(const [i,index] of pair.entries()) {
+    const site=held(index)
+    const [x,y]=site.target
+    const node=el(i===0?"left":"right")
+    const id=document.createElement("b")
+    id.textContent=`#${index}`
+    const text=document.createElement("span")
+    text.textContent=`${site.pin} · ${site.face===1?"Front":"Back"}`
+    const pos=document.createElement("small")
+    pos.textContent=`${mm(x)}, ${mm(y)} mm`
+    text.append(pos)
+    node.replaceChildren(id,text)
+  }
+  el("maps").replaceChildren()
+  for(const face of [1,2]) if(pair.some(i=>held(i).face===face)) map(face,pair)
+  el("back").disabled=cursor===0
+  el("next").disabled=cursor+1>=total
+  el("pending").disabled=done===total
+  el("clear").disabled=!answers[cursor]
+  el("join").disabled=el("apart").disabled=total===0
+  el("outcome").textContent=(answers[cursor]||"Blank")+(total===done?" · Sheet full":"")
+  el("save").textContent=dirty?"Save readings *":"Save readings"
+}
+
+function record(result) {
+  if(!steps.length) return
+  el("status").textContent=""
+  dirty=true
+  answers[cursor]=result
+  const next=nextBlank(cursor+1)
+  if(result && next>=0) cursor=next
+  render()
+}
+
+function readings() {
+  let text=`observe ${board}\n`
+  for(const [i,outcome] of answers.entries()) {
+    if(outcome) text+=`${outcome} ${names(steps[i]).join(" ")}\n`
+  }
+  return text
+}
+
+function resume(text) {
+  const rows=text.trim().split(/\r?\n/)
+  if(rows.shift()!==`observe ${board}`) throw Error("Board name does not match.")
+  const positions=new Map()
+  for(const [i,pair] of steps.entries()) positions.set(names(pair).sort().join(" "),i)
+  const values=answers.map(()=>"")
+  for(const row of rows) {
+    const [result,...pair]=row.trim().split(/\s+/)
+    const n=positions.get(pair.sort().join(" "))
+    if(n===undefined || values[n] || !["join","apart"].includes(result))
+      throw Error("Use a saved sheet with unique pairs from this sequence.")
+    values[n]=result
+  }
+  if(dirty && !confirm("Replace unsaved readings?")) return
+  for(let i=0;i<values.length;i++) answers[i]=values[i]
+  dirty=false
+  cursor=Math.max(0,nextBlank(0))
+  el("status").textContent=""
+  render()
+}
+
+el("board").textContent=board
+el("info").textContent=`${contacts.length} probes · Ø ${mm(tip)} mm · ±${mm(error)} mm · Pitch ${mm(pitch)} mm`
+el("save").onclick=()=>{
+  const link=document.createElement("a")
+  link.download=board+".readings"
+  link.href=URL.createObjectURL(new Blob([readings()],{type:"text/plain"}))
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+  dirty=false
+  render()
+}
+el("resume").onclick=()=>el("upload").click()
+el("upload").onchange=async event=>{
+  const file=event.target.files[0]
+  if(!file) return
+  event.target.value=""
+  try {
+    if(file.size>524288) throw Error("File exceeds 512 KiB.")
+    resume(await file.text())
+  } catch(e) { el("status").textContent=e.message }
+}
+el("join").onclick=()=>record("join")
+el("apart").onclick=()=>record("apart")
+el("clear").onclick=()=>record("")
+el("back").onclick=()=>{cursor--;render()}
+el("next").onclick=()=>{cursor++;render()}
+el("pending").onclick=()=>{cursor=nextBlank(cursor+1);render()}
+document.addEventListener("keydown",event=>{
+  if(event.repeat||event.ctrlKey||event.metaKey||event.altKey) return
+  const id={j:"join",a:"apart",arrowleft:"back",arrowright:"next"}[event.key.toLowerCase()]
+  if(id) {event.preventDefault();el(id).click()}
+})
+window.addEventListener("beforeunload",event=>{
+  if(dirty) {event.preventDefault();event.returnValue=true}
+})
+render()
+</script>
+</html>
+"###
+
+pub const DECODER: str = r###"const bytes=Uint8Array.from(atob(payload.kernel),c=>c.charCodeAt(0))
+const module=new WebAssembly.Module(bytes)
+for(const key of payload.model.keys) {
+  Object.freeze(key.at)
+  Object.freeze(key)
+}
+Object.freeze(payload.model.keys)
+export const matrix=Object.freeze(payload.model)
+const {rows,columns,isolated,present,settle,maxGap}=matrix
+const flags=matrix.keys.map(key=>1n<<BigInt((key.row-1)*columns+key.column-1))
+
+function labels(mask) {
+  return matrix.keys.filter((_,i)=>mask&flags[i]).map(key=>key.label)
+}
+
+function pack(values) {
+  if(!(values instanceof Uint8Array||Array.isArray(values))||values.length!==rows)
+    throw new TypeError(`Expected ${rows} row masks`)
+  let bits=0n
+  for(let i=0;i<rows;i++) {
+    const mask=values[i]
+    if(!Number.isInteger(mask)||mask<0||mask>=2**columns)
+      throw new RangeError(`Expected a ${columns}-bit mask on R${i+1}`)
+    bits|=BigInt(mask)<<BigInt(i*columns)
+  }
+  return bits
+}
+
+export class Decoder {
+  #api=new WebAssembly.Instance(module).exports
+  #base=this.#api.blood_alloc(384,8)
+  #state=new BigUint64Array(this.#api.memory.buffer,this.#base,48)
+  constructor() {
+    this.reset()
+  }
+  reset() {
+    this.#state.fill(0n)
+  }
+  push(tick,masks) {
+    if(!Number.isInteger(tick)||tick<0||tick>=2**32) throw new RangeError("Expected uint32 milliseconds")
+    const low=pack(masks)
+    const result=this.#api.filter_frame(this.#base,48,BigInt(rows),BigInt(columns),BigInt(present),
+      isolated,BigInt(settle),BigInt(maxGap),BigInt(tick),low)
+    if(result===-2) throw new RangeError("Expected forward tick distance below 2147483648 ms")
+    if(result<0) throw new RangeError("Rejected frame")
+    const status=["ok","ambiguous","impossible","","gap","gap+ambiguous","gap+impossible"][result]
+    const state=this.#state
+    return {tick,status,stable:labels(state[1]),down:labels(state[3]),up:labels(state[4]),
+      pending:labels(state[2]),uncertain:labels(state[5])}
+  }
+}
+"###
+
+pub const KERNEL: str = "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gICAgAAgAkEwaiABQRBqIgMgARDAgICAACACKQM4IQQgAikDMCEFIAJBIGogACABEMCAgIAAIAJBEGogAikDICIGIAZCP4cgBSAFQj+HEJCAgIAAAkACQAJAAkACQAJAAkACQAJAAkACQAJAIAIpAxggAikDECIHQj+HUg0AIAIgAikDKCIIIAhCP4cgBCAEQj+HEJCAgIAAIAIpAwggAikDACIJQj+HUg0BIAlCAFMgByAJfCIJIAdTRw0CAkAgCUIAVQ0AIAAgARDPgICAACIFQoCAgICAgICAYHxC//////////+/f1gNCCAFQgKGIQUMDAsgBRDQgICAACEHIAQQ0ICAgAAiCkIAUyAHIAp8IgogB1NHDQMCQCAJIApTDQAgACADEM+AgIAAIgVCgICAgICAgIBgfEL//////////79/WA0FIAVCAoYhBQwMCwJAIAVCAFINACAGENCAgIAAIgVCgICAgICAgIBgfEL//////////79/WA0GIAVCAoYhBQwMCwJAIARCAFINACAIENCAgIAAIgVCgICAgICAgIBgfEL//////////79/WA0HIAVCAoYhBQwMCyAFIARRDQggCEIAUyAGIAh8IgUgBlNzDQoMCQtB+M7BlAFBDRCogICAAAALQfjOwZQBQRIQqICAgAAAC0H4zsGUAUEMEKiAgIAAAAtB+M7BlAFBJxCogICAAAALQfjOwZQBQS8QqICAgAAAC0H4zsGUAUE8EKiAgIAAAAtB+M7BlAFByAAQqICAgAAAC0H4zsGUAUEdEKiAgIAAAAsgBiAIUyAGIAh9IgVCAFNGDQBB+M7BlAFB1wAQqICAgAAACwJAIAUQ0ICAgAAiBUKAgICAgICAgMAAfEJ/Vw0AIAVCAYYhBQwCC0H4zsGUAUHOABCogICAAAALQfjOwZQBQdwAEKiAgIAAAAsgAkHAAGokgICAgAAgBQtZBAF/AX4BfwF+AkACQCAALQAAIgFBAkcNAEIAIQIgAC0AKEH/AXFFDQELIABBIEEYQSggARsiAyABQQJGG2opAwAiAiAAIANqKQMAIgQgAiAEUxshAgsgAguvAQACQAJAAkACQCABQgBTIAAgAXwiASAAU0cNACACQoCAgICAgICAwAB8Qn9XDQEgAkIBhiIAQgBTIAEgAHwiACABU0cNAiAAENCAgIAAIgFCgICAgICAgIBgfEL//////////79/WA0DIAFCAoYPC0Hk1OjoBkEFEKiAgIAAAAtB5NTo6AZBCBCogICAAAALQeTU6OgGQQQQqICAgAAAC0Hk1OjoBkEBEKiAgIAAAAu5BgIIfwN+I4CAgIAAQeAAayIDJICAgIAAAkACQAJAAkACQAJAIAJCDFINACABKAIgIgRBfGpBfUkNAAJAAkAgASgCKCIFQQBIDQAgASgCLCIGQaDCHk0NAQsgAEEAOgAADAYLIARBf2ohBAJAIAEoAhwiB0EERw0AQQAhBQJAIAEoAgAiByABKAIIIgZODQAgBEEHcUECRg0AIAEoAgQiCCABKAIMIgFODQAgAUGAifoASg0AIAZBgIn6AEoNACAHQYD3hX9IDQAgCEGA94V/SA0AIAMgCKw3A1ggAyAHrDcDUCADIAGsNwNIIAMgBqw3A0AgAEEQaiADQdAAaiADQcAAahC6gICAACAAIAQ6ADAgAEEDOgAIQQEhBQsgACAFOgAADAYLIAEoAiQhCCADQQhqIAFCBxC7gICAAAJAIAMtAAgNACAAQQA6AAAMBgsgBEEGcSEJIANBEWohCiADKQM4IQsgAykDMCEMIAMpAyghAiADLQAQIQECQAJAAkACQAJAIAcOBAADAQIECyAIQYAETw0DDAULIAkNAiAFDQIgAUH/AXFBAkYNAiAAIAE6ABAgAEEBOgAIIABBAToAACAAIAQ6AEAgACALNwM4IAAgDDcDMCAAIAI3AyggACAK/QAAAP0LABEgACAKKQAPNwAgDAgLIARBB3FBAkcNBSABQf8BcUEBRg0EDAULIAhBgARJDQILIABBADoAAAwFCyAAQQA6AAAMBAsCQAJAAkAgBUUNACAEQQdxQQJHDQEgAUH/AXFBAUcNASACIAWtIg1XDQEMAgsgCQ0AQgAhDSAHQQBHIAFB/wFxQQJHcw0BCyAAQQA6AAAMBAsgACABOgAQIABBADoACCAAQQE6AAAgACANNwNIIAAgCDYCRCAAIAQ6AEAgACALNwM4IAAgDDcDMCAAIAI3AyggACAK/QAAAP0LABEgACAKKQAPNwAgIAAgB0EBRjoAWCAAIAatNwNQDAMLIAVBgIn6AEsNACACIAWtIgtXDQELIABBADoAAAwBCyAAQQI6AAggACAD/QADGP0LAxAgACALNwMoIAAgAjcDICAAQQE6AAALIANB4ABqJICAgIAAC48BAgF/BH4jgICAgABBIGsiAySAgICAACADQRBqIAEQsoCAgAAgAykDECEEIAMpAxghBSADIAIQsoCAgAAgAykDACEGIAAgAykDCCIHIAUgByAFVRs3AxggACAGIAQgBiAEVRs3AxAgACAHIAUgByAFUxs3AwggACAGIAQgBiAEUxs3AwAgA0EgaiSAgICAAAu9AwIJfwF+I4CAgIAAQcAAayIDJICAgIAAQQAhBAJAIAJCB1INAEEAIQQgA0EANgIcIANBgYCAgAA2AhggAUIEIANBGGoQvoCAgABBAXENACABKAIQIgVB//aFf2pBgPeFf0kNACABKAIUIgZBgIn6AEsNACABKAIYIgdBAUsNACAAQRBqIQggAyABKAIEIgmsNwM4IAMgASgCACIKrDcDMCADIAEoAgwiC6w3AyggAyABKAIIIgGsNwMgAkAgBkUNACAKIAFHDQEgCSALRw0BIAggA/0AAzD9CwMAIABBAjoACEEBIQQgACAHQQFHOgAwIAAgBq03AyggACAFrTcDIAwBCyAHQQFGDQACQCAKIAFHDQAgCSALRw0AIAggA/0AAzD9CwMAQQEhBCAAQQE6AAggACAFrTcDIAwBCyADQQhqIANBIGogA0EwahDAgICAAAJAIAMpAwgiAlANACADKQMQIgxQDQAgAhDogICAACAMEOiAgIAAUg0BCyAIIAP9AAMw/QsDACAAQSBqIAP9AAMg/QsDACAAQQA6AAggACAFrTcDMEEBIQQLIAAgBDoAACADQcAAaiSAgICAAAvqAwMDfwN+An8jgICAgABB0ABrIgIkgICAgABBACEDIAJBADYCTCACQYKAgIAANgJIAkAgAUICIAJByABqEL6AgIAAQQFxDQAgASgCCCIEQX1qQX1NDQAgATQCDCEFIAJBOGpCAEIAQgBCAUKz5KfyDBDjgICAACACKQNAIQYgAikDOCIHpyIDQQA6AAACQCAGQgFWDQAgAkEoaiAHQv////8Pg0IBIAZCAUKz5KfyDBDjgICAACACKAIoIQMgAikDMCEGCyADQQE6AAECQCAGQgJWDQAgAkEYaiADrUICIAZCAUKz5KfyDBDjgICAACACKAIYIQMgAikDICEGCyADQQI6AAICQCAGQgRaDQAgAkEIaiADrUIDIAZCAUKz5Kfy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EKiAgIAAAAtBlbvu2wZBAhCogICAAAALQZW77tsGQQAQqYCAgAAAC6cCAgF/BX4jgICAgABBIGsiBSSAgICAACADIAKDIQYCQAJAIARBAXFFDQAgA0IAIAYgA1EiBBshByAErSECDAELIAUgBjcDCCAFIAY3AwACQCABIAUQzICAgAAgA1ENAEIAIQJCACEHDAELIAEQxYCAgAAhCEIAIQJCACEHAkADQAJAIAggAlINAEIBIQIMAwsCQCACQsAAUQ0AQgEgAoYhCSACQgF8IgohAiAJIAaDUA0BIAYgCX0iAiAGVg0CIAUgAjcDGCAFIAI3AxBCACAJIAEgBUEQahDMgICAACADURsgB4QhByAKIQIMAQsLQZvKkYADQSMQqYCAgAAAC0GbypGAA0EwEKiAgIAAAAsgACAHNwMIIAAgAjcDACAFQSBqJICAgIAAC5ICAgF/CX4jgICAgABBEGsiAiSAgICAACAAKQMIIQMgASkDCCEEIAApAwAhBSABKQMAIQZCACEHAkACQAJAA0AgBSAHUQ0BIAAgBCAHEM2AgIAAIQggACAGIAcQzYCAgAAhCSAHQgF8IgohByAIUA0AIAohByAJUA0AQgAhBwNAAkAgBSAHUg0AIAohBwwCCyAAIAYgBxDNgICAACELIAdCAXwhByALIAiDUA0AIAIgB0J/fEIAIANCABCQgICAACACKQMIUEUNAyACKQMAIgtCwABaDQQgCSALhiAGhCEGDAALCwsgAkEQaiSAgICAACAGDwtB3YGKgAdBMRCogICAAAALQd2BioAHQS8QqYCAgAAAC4gBAgF/AX4jgICAgABBEGsiAySAgICAACADIAJCACAAKQMIIgRCABCQgICAAAJAAkAgAykDCFBFDQAgAykDACICQsAAWg0BIANBEGokgICAgAAgASACiEJ/Qn8gBIZCf4UgBEI/VhuDDwtBouKnoQFBAxCogICAAAALQaLip6EBQQEQqYCAgAAACz8BAX4CQCABKQMAIgJCgICAgICAgICAf1INAEGwq4+fBEEBEKiAgIAAAAsgACABKQMINwMIIABCACACfTcDAAuZAQEDfgJAAkACQCAAKQMAIgIgASkDACIDUyACIAN9IgJCAFNHDQAgAhDQgICAACECIAApAwgiAyABKQMIIgRTIAMgBH0iA0IAU0cNASADENCAgIAAIgNCAFMgAiADfCIDIAJTRw0CIAMPC0Hx2ubXA0ECEKiAgIAAAAtB8drm1wNBCBCogICAAAALQfHa5tcDQQAQqICAgAAAC10CAX8BfiOAgICAAEEQayIBJICAgIAAIAEgACAAQj+HIgIgACACEJCAgIAAAkAgASkDCCABKQMAIgBCP4dRDQBBvfKEnwVBABCogICAAAALIAFBEGokgICAgAAgAAuJAgECfgJAAkACQAJAAkACQAJAAkACQCACQf8BcQ4EAAECAwALIAEpAwghAyABKQMAIQQMBgsgASkDCCIDQoCAgICAgICAgH9SDQJBopP+uARBBBCogICAAAALIAEpAwAiBEKAgICAgICAgIB/Ug0DQaKT/rgEQQoQqICAgAAACyABKQMAIgNCgICAgICAgICAf1INAUGik/64BEETEKiAgIAAAAtCACADfSEEIAEpAwAhAwwCC0IAIAN9IQMgASkDCCEEDAELIAEpAwgiA0KAgICAgICAgIB/UQ0BQgAgA30hA0IAIAR9IQQLIAAgAzcDCCAAIAQ3AwAPC0Gik/64BEENEKiAgIAAAAstAQF/IAAgAUEQQSAgAS0AACICG2opAwA3AwggACABQQhBGCACG2opAwA3AwALyQIBBX4CQAJAAkACQAJAAkAgACkDACICIAEpAxAiA1MgAiADfSICQgBTRw0AIAEpAwAiAyAAKQMQIgRTIAMgBH0iA0IAU0cNASAAKQMIIgQgASkDGCIFUyAEIAV9IgRCAFNHDQIgASkDCCIFIAApAxgiBlMgBSAGfSIFQgBTRw0DIAMgAiADIAJVGyICQgAgAkIAVRsQ0ICAgAAhAiAFIAQgBSAEVRsiA0IAIANCAFUbENCAgIAAIgNCAFMgAiADfCIDIAJTRw0EIANCgICAgICAgIBgfEL//////////79/WA0FIANCAoYPC0GfqbKtA0EEEKiAgIAAAAtBn6myrQNBCRCogICAAAALQZ+psq0DQRIQqICAgAAAC0GfqbKtA0EXEKiAgIAAAAtBn6myrQNBHhCogICAAAALQZ+psq0DQRwQqICAgAAAC+ACAgF/Bn4jgICAgABBgAFrIgIkgICAgAACQAJAIAAgARC0gICAAFBFDQBCACEDDAELQgAhAyAAIAFBEGoQtICAgABCAFENAAJAIAEpAwAgASkDEFINACABKQMIIAEpAxhSDQAgACABELSAgIAAIQMMAQsgAiAAKQMYIgQ3A3ggAiAAKQMAIgU3A3AgAiAAKQMIIgY3A2ggAiAFNwNgIAApAxAhAyABIAJB4ABqENWAgIAAIQcgAiAENwNYIAIgAzcDUCACIAY3A0ggAiADNwNAIAEgAkHAAGoQ1YCAgAAhCCACIAY3AzggAiADNwMwIAIgBjcDKCACIAU3AyAgASACQSBqENWAgIAAIQYgAiAENwMYIAIgAzcDECACIAQ3AwggAiAFNwMAIAEgAhDVgICAACIDIAYgAyAGUxsiAyAIIAcgCCAHUxsiBCADIARTGyEDCyACQYABaiSAgICAACADC9MBAQR+AkAgACkDACAAKQMQUg0AIAApAwggACkDGFINACAAIAEQtoCAgAAPCwJAIAEpAwAgASkDEFINACABKQMIIAEpAxhSDQAgASAAELaAgIAADwsCQAJAIAAgARDIgICAAEEBcUUNAEIAIQIgASAAEMiAgIAAQQFxDQELIAAgARC2gICAACECIABBEGogARC2gICAACEDIAEgABC2gICAACEEIAFBEGogABC2gICAACIFIAQgBSAEUxsiBCADIAIgAyACUxsiAiAEIAJTGyECCyACCxoAIAAQt4CAgAAgARC3gICAACACELiAgIAACzIAAkAgAUKAgICAEIQiASAAfSIAIAFYDQBB/Pys2QNBARCogICAAAALIABC/////w+DC7kCAgJ/An4jgICAgABBkAFrIgUkgICAgAAgBUEYakEAKALgh8CAACIGRUEAKQPoh8CAACIHEK+AgIAAIAVCADcDEAJAQQAtANSBwIAAQQFxRQ0AIAVBACkD8IPAgAAiCDcDECAIUA0AQQBCADcD8IPAgAALIAVB+ABqIAAgASADIAKEEMSAgIAAQoCAgICAgICAwAAhAQJAIAUtAHhBAUcNACAFIAVBgAFqIAIgAyAEEMuAgIAAQoCAgICAgICAwAAgBSkDCCAFKQMAUBshAQsCQEEAKALgh8CAAEUNACAHEK2AgIAAIAYNABCugICAAAsgBUEYahCwgICAAAJAQQAtANSBwIAAQQFxRQ0AQQApA/CDwIAAIAUpAxAiA1ENAEEAIAM3A/CDwIAACyAFQZABaiSAgICAACABC/cGAgJ/Bn4jgICAgABB4AJrIgUkgICAgAAgBUEIakEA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"

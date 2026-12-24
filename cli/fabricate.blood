@@ -1,0 +1,99 @@
+namespace etch.cli
+
+priv fn fabricate(command: FabCommand) -> Answer
+    needs { std.sys.Fs, std.sys.Stdio }
+    fails { etch.Fault, etch.Rejected, std.sys.IoError, Unreadable }
+{
+    match command {
+        .Job { board, wires } => Answer { text: job_table(board.read()?.fabrication_files(wires.read()?)?) },
+        .Pack { board, wires, output } => {
+            let layout = board.read()?
+            let files = layout.fabrication_files(wires.read()?)?
+            let done = saved(output, etch.pack_files(files)?, "${files.len()} files for ${layout.name}")?
+            if !done.text.is_empty() { done.text.push("\n${job_table(files)}") }
+            done
+        },
+        .Verify { board, package, wires } => {
+            let files = board.read()?.fabrication_files(wires.read()?)?
+            let differences = etch.verify_package(files, read_bytes(package)?)?
+            if differences.is_empty() { return Answer { text: "$package matches the ${files.len()} files of the board" } }
+            Answer { text: "$package differs from the board\n${describe_mismatches(differences)}", is_clean: false }
+        },
+        .Plot { board, layer, output } => {
+            let layout = board.read()?
+            layout.accept(.None)?
+            let file = layout.plot(layer.layer)?
+            saved(output, file.text, "${layer.layer.name()} (${file.text.len()} bytes)")?
+        },
+        .Positions { board, all, output } => {
+            saved(output, placement_csv(board.read()?, all), "${if all { "all" } else { "surface-mount" }} positions")?
+        },
+        .Expect { board, layer, detail } => {
+            Answer { text: describe_artwork(board.read()?.artwork(layer.layer)?, detail.objects) }
+        },
+        .Inspect { file, detail } => {
+            let source = read_file(file)?
+            Answer { text: describe_artwork(etch.read_artwork(source, etch.detect_format(source))?, detail.objects) }
+        },
+        .Compare { board, layer, file } => {
+            let actual = etch.read_artwork(read_file(file)?, layer.layer.format())?
+            let diff = board.read()?.artwork(layer.layer)?.compare(actual)
+            Answer { text: diff.text(layer.layer), is_clean: diff.count() == 0 }
+        },
+        .Audit { board, stem, wires } => {
+            let layout = board.read()?
+            layout.accept(wires.read()?)?
+            audit(layout, stem)
+        },
+    }
+}
+
+priv fn job_table(files: Vec<etch.PlotFile>) -> str {
+    let table = Rows.new("layer objects bytes crc32 file")
+    for file in files {
+        let checksum = std.text.Builder.new()
+        checksum.push_hex(std.hash.crc32(file.text).to_u64(), 8, .Upper)
+        table.add([
+            file.layer.name(), "${file.objects}", "${file.text.len()}", checksum.finish(), file.name.clone(),
+        ])
+    }
+    table.text()
+}
+
+priv fn describe_mismatches(differences: Vec<etch.Mismatch>) -> str {
+    let lines: Vec<str> = []
+    for difference in differences {
+        lines.push(match difference {
+            .Missing(name) => "  missing $name",
+            .Unexpected(name) => "  unexpected $name",
+            .Changed(name) => "  changed $name",
+        })
+    }
+    std.text.join(lines, "\n")
+}
+
+priv fn audit(board: etch.Board, stem: str) -> Answer needs { std.sys.Fs, std.sys.Stdio } {
+    let layers = board.production_layers()
+    let (matching, matched, differences): (u64, u64, u64) = (0, 0, 0)
+    let details = ""
+    for layer in layers {
+        try {
+            let actual = etch.read_artwork(read_file("$stem${layer.suffix()}")?, layer.format())?
+            let diff = board.artwork(layer)?.compare(actual)
+            matched += diff.matched
+            differences += diff.count()
+            if diff.count() == 0 { matching += 1 }
+            details.push("\n${diff.text(layer)}")
+        } catch {
+            etch.Fault { problem, place } => details.push(incomparable(layer, etch.Fault { problem, place }.text())),
+            Unreadable { why, .. } => details.push(incomparable(layer, why)),
+            std.sys.IoError { kind, .. } => details.push(incomparable(layer, "$kind")),
+        }
+    }
+    let summary = "${board.name}   $matching/${layers.len()} files match, $matched matched objects"
+    Answer { text: "$summary, $differences differences in comparable files$details", is_clean: matching == layers.len() }
+}
+
+priv fn incomparable(layer: etch.Layer, reason: str) -> str {
+    "\n${layer.name()}   cannot compare ${layer.suffix()} ($reason)"
+}

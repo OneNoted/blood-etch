@@ -1,0 +1,80 @@
+namespace etch.cli
+
+pub fn describe_autoroute(plan: etch.Autoroute) -> str {
+    let effort = "${plan.skipped} links already reached, ${plan.effort.expansions} search expansions"
+    "$effort\nSelected ${plan.order.name()} with cost ${plan.cost}, ${plan.passed} of ${plan.attempts} orders passed"
+}
+
+pub fn edit_kind(edited: etch.Edited) -> str { if edited.is_checked { "checked layout" } else { "draft" } }
+
+pub fn describe_edit(edited: etch.Edited) -> str {
+    let out = ""
+    for (line, statement) in edited.placements { out.push("$line: $statement\n") }
+    if !edited.cleared.is_empty() { out.push("Clear routing: ${std.text.join(edited.cleared, " ")}\n") }
+    out.push("Changed placements ${edited.placements.len()}, removed routing statements ${edited.removed}")
+    out.push(", airwires ${edited.airwires}")
+    if edited.repair is .Some(r) {
+        out.push("\n${r.order.name()} routing added paths ${r.paths}, segments ${r.segments}, vias ${r.vias}")
+    }
+    if edited.is_checked { out.push("\nFull layout check passed") }
+    if edited.impact.is_empty() { return out }
+    let table = Rows.new("net action before_mm after_mm delta_mm before_vias after_vias")
+    for row in edited.impact {
+        let (before, after) = (row.before.total(), row.after.total())
+        table.add([
+            row.net.clone(), row.change.name(), etch.mm(before.microns()), etch.mm(after.microns()),
+            etch.mm(after.minus(before).microns()), "${row.before.vias}", "${row.after.vias}",
+        ])
+    }
+    out.push("\n${table.text()}")
+    out
+}
+
+priv const LISTED_FIELDS: u64 = 64
+
+pub fn describe_changes(changes: etch.Revisions) -> str {
+    let out = "${changes.fields.len()} changed fields, ${changes.layers.len()} changed layers"
+    if !changes.fields.is_empty() {
+        let table = Rows.new("field before_mm after_mm")
+        for field in changes.fields[..std.num.min(changes.fields.len(), LISTED_FIELDS)] {
+            table.add([field.name.clone(), field.before.clone() ?? "-", field.after.clone() ?? "-"])
+        }
+        out.push("\n${table.text()}")
+        if changes.fields.len() > LISTED_FIELDS { out.push("\n${changes.fields.len() - LISTED_FIELDS} more changed fields") }
+    }
+    if !changes.layers.is_empty() {
+        let table = Rows.new("layer kept removed added")
+        for row in changes.layers { table.add([row.layer.name(), "${row.kept}", "${row.removed}", "${row.added}"]) }
+        out.push("\n${table.text()}")
+    }
+    out
+}
+
+pub fn describe_artwork(art: etch.Artwork, has_objects: bool) -> str {
+    if has_objects { return object_table(art) }
+    let out = "${art.format.name()}   ${art.purpose.clone() ?? ""}"
+    if art.polarity is .Some(polarity) { out.push("   ${polarity.name()}") }
+    out.push("\n${art.tools.len()} tools, ${art.count(.Flash)} flashes, ${art.count(.Draw)} draws, ${art.count(.Hit)} drill hits\n")
+    let table = Rows.new("code form width_mm height_mm uses function")
+    for i in 0..art.tools.len() {
+        let tool = art.tools[i]
+        table.add([
+            art.tool_code(i), tool.opening.name(), etch.nano_mm(tool.width), etch.nano_mm(tool.height), "${art.uses(i)}",
+            tool.role.clone() ?? "",
+        ])
+    }
+    out.push(table.text())
+    out
+}
+
+priv fn object_table(art: etch.Artwork) -> str {
+    let table = Rows.new("line operation tool x1_mm y1_mm x2_mm y2_mm net ref pin")
+    for mark in art.marks {
+        let (a, b) = (mark.start, mark.stop)
+        table.add([
+            "${mark.line}", mark.stroke.name(), art.tool_code(mark.tool), etch.nano_mm(a.x), etch.nano_mm(a.y),
+            etch.nano_mm(b.x), etch.nano_mm(b.y), mark.net.clone() ?? "", mark.part.clone() ?? "", mark.pin.clone() ?? "",
+        ])
+    }
+    table.text()
+}

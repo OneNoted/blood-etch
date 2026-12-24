@@ -1,0 +1,87 @@
+namespace etch.kernel
+
+priv const FARTHEST: i32 = 2_000_000
+priv const LONGEST: i32 = 500_000
+priv const MAX_NETS: i32 = 512
+
+@derive(Copy, Eq)
+pub enum Item {
+    Copper { shape: etch.Shape, layers: etch.Layers, net: i32, drill: i64, gap: i64, is_pad: bool }
+    Ink { shape: etch.Shape, layers: etch.Layers }
+    Head { at: etch.Point, diameter: i64, relief: i64 }
+    Yard { bounds: etch.Bounds, layers: etch.Layers }
+}
+
+pub fn read_shape(raw: [i32]) -> Option<etch.Shape> {
+    if raw.len() != 7 || raw[..4].any({ n => n < -FARTHEST || n > FARTHEST }) { return .None }
+    let (width, height, rect) = (raw[4], raw[5], raw[6])
+    if width <= 0 || width > FARTHEST || height < 0 || height > FARTHEST || rect < 0 || rect > 1 { return .None }
+    let a = etch.Point { x: raw[0].to_i64(), y: raw[1].to_i64() }
+    let b = etch.Point { x: raw[2].to_i64(), y: raw[3].to_i64() }
+    if height > 0 {
+        if a != b { return .None }
+        let form: etch.Form = if rect == 1 { .Rect } else { .Oval }
+        return .Some(.Land { center: a, width: width.to_i64(), height: height.to_i64(), form })
+    }
+    if rect == 1 { return .None }
+    if a == b { return .Some(.Disk { center: a, diameter: width.to_i64() }) }
+    let d = b.minus(a)
+    if d.x != 0 && d.y != 0 && d.x.abs() != d.y.abs() { return .None }
+    .Some(.Stroke { line: etch.Line { a, b }, width: width.to_i64() })
+}
+
+pub fn read_item(row: [i32]) -> Option<Item> {
+    if row.len() != 12 || row[8] < 1 || row[8] > 3 { return .None }
+    let layers = etch.Layers.of_mask(row[8].to_u8())?
+    let (kind, net, extra, gap) = (row[7], row[9], row[10], row[11])
+    if extra < 0 || gap < 0 || gap > LONGEST { return .None }
+    if kind == 4 { return read_yard(row, layers) }
+    let shape = read_shape(row[..7])?
+    let is_flat = !(shape is .Land { .. })
+    match kind {
+        2 if is_flat && !(layers is .Both) && extra == 0 => .Some(.Ink { shape, layers }),
+        3 => match shape {
+            .Disk { center, diameter } if layers is .Both && extra.to_i64() >= diameter && extra <= FARTHEST => {
+                .Some(.Head { at: center, diameter, relief: extra.to_i64() })
+            },
+            _ => .None,
+        },
+        0 | 1 if net >= 0 && net < MAX_NETS => {
+            let is_drilled = extra > 0
+            let is_sound = if is_drilled {
+                layers is .Both && shape is .Disk { .. } && extra.to_i64() < shape.width()
+            } else {
+                !(layers is .Both) && is_flat == (kind == 0)
+            }
+            if !is_sound { return .None }
+            .Some(.Copper { shape, layers, net, drill: extra.to_i64(), gap: gap.to_i64(), is_pad: kind == 1 })
+        },
+        _ => .None,
+    }
+}
+
+priv fn read_yard(row: [i32], layers: etch.Layers) -> Option<Item> {
+    if row[0] >= row[2] || row[1] >= row[3] || layers is .Both { return .None }
+    if row[0] < -FARTHEST || row[1] < -FARTHEST || row[2] > FARTHEST || row[3] > FARTHEST { return .None }
+    let a = etch.Point { x: row[0].to_i64(), y: row[1].to_i64() }
+    let b = etch.Point { x: row[2].to_i64(), y: row[3].to_i64() }
+    .Some(.Yard { bounds: etch.Bounds.around(a, b), layers })
+}
+
+pub fn Item.bounds(item: Item) -> etch.Bounds {
+    match item {
+        .Copper { shape, .. } => shape.bounds(),
+        .Ink { shape, .. } => shape.bounds(),
+        .Head { at, diameter, .. } => etch.Bounds.around(at, at).grown(diameter),
+        .Yard { bounds, .. } => bounds,
+    }
+}
+
+pub fn Item.layers(item: Item) -> etch.Layers {
+    match item {
+        .Copper { layers, .. } => layers,
+        .Ink { layers, .. } => layers,
+        .Head { .. } => .Both,
+        .Yard { layers, .. } => layers,
+    }
+}

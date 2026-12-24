@@ -1,0 +1,11 @@
+namespace etch.cli
+
+priv fn embeddable(json: str) -> str {
+    json.replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
+}
+
+pub fn fill_page(page: str, json: str) -> str { page.replace("@@SCENE@@", embeddable(json)) }
+
+pub fn with_kernel(model: str) -> str { "{\"model\":$model,\"kernel\":\"$KERNEL\"}" }
+
+pub fn decoder_module(model: str) -> str { "const payload = ${embeddable(with_kernel(model))}\n$DECODER" }

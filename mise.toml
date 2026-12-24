@@ -1,119 +1,32 @@
+[tasks.packages]
+description = "Fetch the packages in package.lock"
+run = "blood pkg update"
+
 [tasks.check]
+description = "Type-check every package"
+depends = ["packages"]
 run = "blood check"
 
+[tasks.lint]
+description = "Lint every package"
+depends = ["packages"]
+run = "blood lint engine kernel cli"
+
 [tasks.test]
-depends = ["check"]
+description = "Run every test"
+depends = ["packages"]
 run = "blood test"
 
-[tasks.lint]
-run = "blood lint"
-
 [tasks.build]
+description = "Build the program as build/etch"
+depends = ["packages"]
 run = ["mkdir -p build", "blood build -o build/etch"]
 
-[tasks.run]
-depends = ["build"]
-run = "build/etch"
-
-[tasks.oracle]
-run = ["python3 tools/oracle.py", "python3 tools/land_geometry.py"]
-
-[tasks.interop]
-run = "python3 tools/interop.py"
-
-[tasks.placements]
-run = "python3 tools/placements.py"
-
-[tasks.surface]
-run = "python3 tools/surface.py"
-
-[tasks.routing]
-run = "python3 tools/routing.py"
-
-[tasks.paths]
-run = "python3 tools/pathfinding.py"
-
-[tasks.weaving]
-run = "python3 tools/weaving.py"
-
-[tasks.fabrication]
-run = "python3 tools/fabrication.py"
-
-[tasks.audit]
-run = "python3 tools/audit.py"
-
-[tasks.viewer]
-run = "node tools/viewer.mjs"
-
-[tasks.mechanics]
-run = "python3 tools/mechanics.py"
-
-[tasks.pack]
-run = "python3 tools/pack.py"
-
-[tasks.transfer]
-run = "python3 tools/transfer.py"
-
-[tasks.classes]
-run = "python3 tools/classes.py"
-
-[tasks.revisions]
-run = "python3 tools/revisions.py"
-
-[tasks.kernel]
-run = ["mkdir -p build", "blood build --target wasm32-unknown-unknown --emit cdylib -o build/placement.wasm"]
-
-[tasks.live]
-depends = ["kernel"]
-run = "python3 tools/live.py"
-
-[tasks.planning]
-depends = ["kernel"]
-run = "node tools/planning.mjs"
-
-[tasks.studio]
-depends = ["build", "kernel"]
-run = "build/etch studio"
-
-[tasks.studio-test]
-depends = ["kernel"]
-run = "node tools/studio.mjs"
-
-[tasks.fixtures]
-run = "python3 tools/fixtures.py"
-
-[tasks.bench]
-run = "node tools/bench.mjs"
-
-[tasks.evidence]
-run = "python3 tools/evidence.py"
-
-[tasks.keypads]
-run = "python3 tools/keypads.py"
-
-[tasks.scans]
-depends = ["kernel"]
-run = "node tools/scans.mjs"
-
-[tasks.lab]
-depends = ["build", "kernel"]
-run = "build/etch lab"
-
-[tasks.lab-test]
-depends = ["kernel"]
-run = "node tools/lab.mjs"
-
-[tasks.decoder]
-depends = ["build", "kernel"]
-run = "build/etch decoder"
-
-[tasks.decoder-test]
-depends = ["kernel"]
-run = "node tools/decoder.mjs"
-
-[tasks.review]
-run = "python3 tools/review.py"
-
-[tasks.guides]
-depends = ["kernel"]
-run = "python3 tools/guides.py"
+[tasks.pages]
+description = "Copy pages/, examples/ and the kernel into the program, after a change to one of them"
+depends = ["packages"]
+run = [
+    "mkdir -p build",
+    "blood build etch.kernel --target wasm32-unknown-unknown --emit cdylib --opt z -o build/kernel.wasm",
+    "pages/embed.sh build/kernel.wasm",
+]

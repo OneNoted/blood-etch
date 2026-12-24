@@ -1,0 +1,39 @@
+namespace etch.cli
+
+priv const LONGEST_FILE: u64 = 4_194_304
+
+pub struct Unreadable { pub path: str, pub why: str }
+
+pub fn read_bytes(path: str) -> std.bytes.Bytes needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, Unreadable } {
+    if path == "-" { return std.sys.Stdio.read_all_bytes(LONGEST_FILE)? }
+    let source = std.sys.Fs.open(path, .Read)?
+    defer std.sys.Fs.close_quiet(move source)
+    let bytes = std.bytes.Bytes.new()
+    while std.sys.Fs.read_some(source, mut bytes)? > 0 {
+        if bytes.len() > LONGEST_FILE { fail Unreadable { path: "$path", why: "the file is longer than 4 MiB" } }
+    }
+    bytes
+}
+
+pub fn read_file(path: str) -> str needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, Unreadable } {
+    let bytes = read_bytes(path)?
+    bytes.to_str() catch { _ => fail Unreadable { path: "$path", why: "the file is not UTF-8 text" } }
+}
+
+pub fn Output.save(output: Output, bytes: [u8]) -> Option<str> needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, Unreadable } {
+    let .Some(path) = output.output else {
+        std.sys.Stdio.write_out(bytes)?
+        return .None
+    }
+    let file = std.sys.Fs.open(path, .CreateNew) catch {
+        std.sys.IoError { kind: .Exists, .. } => {
+            if !output.force { fail Unreadable { path: path.clone(), why: "the file exists already, --force replaces it" } }
+            std.sys.Fs.write(std.sys.Fs.resolve(path)?, bytes.to_vec())?
+            return .Some(path.clone())
+        },
+        e => fail e,
+    }
+    defer std.sys.Fs.close_quiet(move file)
+    std.sys.Fs.write_all(file, bytes)?
+    .Some(path.clone())
+}

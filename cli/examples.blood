@@ -1,0 +1,354 @@
+namespace etch.cli
+
+pub struct Example { pub name: str, pub about: str, pub text: str }
+
+pub const EXAMPLES: Vec<Example> = [
+    Example { name: "bridge.etch", about: "Two headers, four nets, no parts: the smallest board", text: r###"board Bridge 34 18
+rules 0.2 0.5 0.2 0.3 0.15
+
+net VCC
+net CLK
+net DATA
+net GND
+
+pad J1.1 VCC 5 5.19 1.8 1
+pad J1.2 CLK 5 7.73 1.8 1
+pad J1.3 DATA 5 10.27 1.8 1
+pad J1.4 GND 5 12.81 1.8 1
+
+pad J2.1 VCC 29 5.19 1.8 1
+pad J2.2 DATA 29 7.73 1.8 1
+pad J2.3 CLK 29 10.27 1.8 1
+pad J2.4 GND 29 12.81 1.8 1
+
+track VCC F 0.55 5 5.19 29 5.19
+track GND B 0.55 5 12.81 29 12.81
+track CLK F 0.32 5 7.73 15.73 7.73 18.27 10.27 29 10.27
+track DATA B 0.32 5 10.27 15.73 10.27 18.27 7.73 29 7.73
+"### }
+    Example { name: "lantern.etch", about: "Three LEDs with resistors on both sides", text: r###"board Lantern 27 22
+rules 0.2 0.45 0.2 0.3 0.15
+
+net CH1
+net CH2
+net CH3
+net LED1
+net LED2
+net LED3
+net GND
+
+footprint Row4
+body -5.08 -1.27 5.08 1.27 0.25
+hole 1 -3.81 0 1.8 1
+hole 2 -1.27 0 1.8 1
+hole 3 1.27 0 1.8 1
+hole 4 3.81 0 1.8 1
+end
+
+footprint Chip
+body -1 -0.625 1 0.625 0.3
+land 1 -1 0 1.05 1.4 rect 0.05
+land 2 1 0 1.05 1.4 rect 0.05
+end
+
+footprint Lamp
+body -1.1 -0.7 1.1 0.7 0.35
+land K -1 0 1 1.5 rect 0.05
+land A 1 0 1 1.5 oval 0.05
+end
+
+place J1 Row4 Header F 12 18 0 CH1 CH2 CH3 GND
+
+place R1 Chip 1k F 6 13 90 LED1 CH1
+place R2 Chip 1k B 12 13 270 LED2 CH2
+place R3 Chip 1k F 18 13 90 LED3 CH3
+
+place D1 Lamp Red F 6 7 90 GND LED1
+place D2 Lamp Amber B 12 7 270 GND LED2
+place D3 Lamp Green F 18 7 90 GND LED3
+
+track CH1 F 0.3 8.19 18 6 15.81 6 14
+track CH2 B 0.3 10.73 18 12 16.73 12 14
+track CH3 F 0.3 13.27 18 14 18 18 14
+
+track LED1 F 0.3 6 12 6 8
+track LED2 B 0.3 12 12 12 8
+track LED3 F 0.3 18 12 18 8
+
+track GND B 0.5 15.81 18 22 18 24 16 24 6 22 4 6 4
+track GND B 0.4 12 6 12 4
+track GND F 0.4 6 6 6 4
+track GND F 0.4 18 6 18 4
+via GND 6 4 0.8 0.4
+via GND 18 4 0.8 0.4
+"### }
+    Example { name: "lantern.wires", about: "The wiring schedule of lantern.etch", text: r###"CH1 J1.1 R1.2
+CH2 J1.2 R2.2
+CH3 J1.3 R3.2
+LED1 R1.1 D1.A
+LED2 R2.1 D2.A
+LED3 R3.1 D3.A
+GND J1.4 D1.K D2.K D3.K
+"### }
+    Example { name: "lantern.jig", about: "Probes for the bare Lantern board", text: r###"fixture Lantern both 0.2 0.05 2.2
+contact J1.1 B W
+contact J1.2 B S
+contact J1.3 B S
+contact J1.4 B E
+exclude F 6 12 0.35
+"### }
+    Example { name: "beacon.etch", about: "Eight LEDs with a legend and mounting holes", text: r###"board Beacon 92 44
+rules 0.2 0.5 0.2 0.3 0.15
+
+mount H1 3.5 3.5 2.2 5
+mount H2 88.5 3.5 2.2 5
+mount H3 3.5 40.5 2.2 5
+mount H4 88.5 40.5 2.2 5
+
+net GND
+net IN1
+net LED1
+net IN2
+net LED2
+net IN3
+net LED3
+net IN4
+net LED4
+net IN5
+net LED5
+net IN6
+net LED6
+net IN7
+net LED7
+net IN8
+net LED8
+class Return 0.4 0.5 GND
+router Return 0.9 0.4 10
+class Channel 0.25 0.3 LED1 LED2 LED3 LED4 LED5 LED6 LED7 LED8
+
+footprint Header9
+body -11.43 -1.27 11.43 1.27 0.35
+hole 1 -10.16 0 1.8 1
+hole 2 -7.62 0 1.8 1
+hole 3 -5.08 0 1.8 1
+hole 4 -2.54 0 1.8 1
+hole 5 0 0 1.8 1
+hole 6 2.54 0 1.8 1
+hole 7 5.08 0 1.8 1
+hole 8 7.62 0 1.8 1
+hole 9 10.16 0 1.8 1
+end
+
+footprint Chip
+body -1 -0.625 1 0.625 0.25
+land 1 -1 0 1 1.4 rect 0.05
+land 2 1 0 1 1.4 rect 0.05
+end
+
+footprint Diode
+body -1.2 -0.8 1.2 0.8 0.35
+land K -1.2 0 1 1.6 rect 0.05
+land A 1.2 0 1 1.6 oval 0.05
+end
+
+place J1 Header9 Input F 46 39 0 IN1 IN2 IN3 IN4 IN5 IN6 IN7 IN8 GND
+place D1 Diode Green F 18 8 90 GND LED1
+place R1 Chip 1k F 18 16 90 LED1 IN1
+place D2 Diode Green F 26 8 90 GND LED2
+place R2 Chip 1k F 26 16 90 LED2 IN2
+place D3 Diode Green F 34 8 90 GND LED3
+place R3 Chip 1k F 34 16 90 LED3 IN3
+place D4 Diode Green F 42 8 90 GND LED4
+place R4 Chip 1k F 42 16 90 LED4 IN4
+place D5 Diode Amber F 50 8 90 GND LED5
+place R5 Chip 1k F 50 16 90 LED5 IN5
+place D6 Diode Amber F 58 8 90 GND LED6
+place R6 Chip 1k F 58 16 90 LED6 IN6
+place D7 Diode Red F 66 8 90 GND LED7
+place R7 Chip 1k F 66 16 90 LED7 IN7
+place D8 Diode Red F 74 8 90 GND LED8
+place R8 Chip 1k F 74 16 90 LED8 IN8
+
+stitch RETURN GND 80 6.8 0.9 0.4
+route F 0.5 D1.K D2.K D3.K D4.K D5.K D6.K D7.K D8.K @RETURN
+route B 0.5 @RETURN 80,36 77,39 J1.9
+
+route F 0.3 D1.A R1.1
+route F 0.3 R1.2 diag J1.1
+route F 0.3 D2.A R2.1
+route F 0.3 R2.2 diag J1.2
+route F 0.3 D3.A R3.1
+route F 0.3 R3.2 diag J1.3
+route F 0.3 D4.A R4.1
+route F 0.3 R4.2 diag J1.4
+route F 0.3 D5.A R5.1
+route F 0.3 R5.2 diag J1.5
+route F 0.3 D6.A R6.1
+route F 0.3 R6.2 diag J1.6
+route F 0.3 D7.A R7.1
+route F 0.3 R7.2 diag J1.7
+route F 0.3 D8.A R8.1
+route F 0.3 R8.2 diag J1.8
+
+label F 15 27 0 0.38 0.22 BEACON
+silk F 0.18 8.5 30 12 30 13.5 28.5 15 30 16.5 31.5 18 30 21.5 30
+label F 76 27 0 0.24 0.15 8 CHANNEL
+label F 76 30 0 0.24 0.15 INDICATOR
+
+label F 18 3.5 0 0.25 0.16 1
+silk F 0.18 16.75 5.5 19.25 5.5
+label F 26 3.5 0 0.25 0.16 2
+silk F 0.18 24.75 5.5 27.25 5.5
+label F 34 3.5 0 0.25 0.16 3
+silk F 0.18 32.75 5.5 35.25 5.5
+label F 42 3.5 0 0.25 0.16 4
+silk F 0.18 40.75 5.5 43.25 5.5
+label F 50 3.5 0 0.25 0.16 5
+silk F 0.18 48.75 5.5 51.25 5.5
+label F 58 3.5 0 0.25 0.16 6
+silk F 0.18 56.75 5.5 59.25 5.5
+label F 66 3.5 0 0.25 0.16 7
+silk F 0.18 64.75 5.5 67.25 5.5
+label F 74 3.5 0 0.25 0.16 8
+silk F 0.18 72.75 5.5 75.25 5.5
+
+label B 46 17 0 0.65 0.38 BEACON
+label B 46 23 0 0.3 0.17 8 INPUTS / COMMON RETURN
+silk B 0.25 23 27 69 27
+
+label F 35.84 42 0 0.2 0.14 1
+label F 38.38 42 0 0.2 0.14 2
+label F 40.92 42 0 0.2 0.14 3
+label F 43.46 42 0 0.2 0.14 4
+label F 46 42 0 0.2 0.14 5
+label F 48.54 42 0 0.2 0.14 6
+label F 51.08 42 0 0.2 0.14 7
+label F 53.62 42 0 0.2 0.14 8
+label F 56.16 42 0 0.2 0.14 -
+label B 35.84 42 0 0.2 0.14 1
+label B 38.38 42 0 0.2 0.14 2
+label B 40.92 42 0 0.2 0.14 3
+label B 43.46 42 0 0.2 0.14 4
+label B 46 42 0 0.2 0.14 5
+label B 48.54 42 0 0.2 0.14 6
+label B 51.08 42 0 0.2 0.14 7
+label B 53.62 42 0 0.2 0.14 8
+label B 56.16 42 0 0.2 0.14 -
+"### }
+    Example { name: "beacon.wires", about: "The wiring schedule of beacon.etch", text: r###"GND J1.9 D1.K D2.K D3.K D4.K D5.K D6.K D7.K D8.K
+IN1 J1.1 R1.2
+LED1 D1.A R1.1
+IN2 J1.2 R2.2
+LED2 D2.A R2.1
+IN3 J1.3 R3.2
+LED3 D3.A R3.1
+IN4 J1.4 R4.2
+LED4 D4.A R4.1
+IN5 J1.5 R5.2
+LED5 D5.A R5.1
+IN6 J1.6 R6.2
+LED6 D6.A R6.1
+IN7 J1.7 R7.2
+LED7 D7.A R7.1
+IN8 J1.8 R8.2
+LED8 D8.A R8.1
+"### }
+    Example { name: "underside.edit", about: "Moves a resistor of beacon.etch to the back", text: r###"revise Beacon 92 44
+expect R4 Chip 1k F 42 16 90 LED4 IN4
+move R4 B 43.5 10 270
+connect 0.3 0.5 best
+"### }
+    Example { name: "keys.etch", about: "Nine buttons, routed by hand with named points", text: r###"board Keys 52 51
+rules 0.25 0.5 0.2 0.3 0.15
+
+net R1
+net R2
+net R3
+net C1
+net C2
+net C3
+
+footprint Row3
+body -3.81 -1.27 3.81 1.27 0.25
+hole 1 -2.54 0 1.8 1
+hole 2 0 0 1.8 1
+hole 3 2.54 0 1.8 1
+end
+
+footprint Button
+body -3 -3 3 3 0.5
+hole 1 -3.25 -2.25 1.8 1
+hole 2 3.25 -2.25 1.8 1
+hole 3 -3.25 2.25 1.8 1
+hole 4 3.25 2.25 1.8 1
+end
+
+place J1 Row3 Rows F 4 28 90 R1 R2 R3
+place J2 Row3 Cols F 28 4 0 C1 C2 C3
+
+place SW1 Button NO F 14 14 0 R1 C1 R1 C1
+place SW2 Button NO F 28 14 0 R1 C2 R1 C2
+place SW3 Button NO F 42 14 0 R1 C3 R1 C3
+place SW4 Button NO F 14 28 0 R2 C1 R2 C1
+place SW5 Button NO F 28 28 0 R2 C2 R2 C2
+place SW6 Button NO F 42 28 0 R2 C3 R2 C3
+place SW7 Button NO F 14 42 0 R3 C1 R3 C1
+place SW8 Button NO F 28 42 0 R3 C2 R3 C2
+place SW9 Button NO F 42 42 0 R3 C3 R3 C3
+
+node A R1 F 10.75 9
+node B R1 F 24.75 9
+node C R2 F 10.75 23
+node D R2 F 24.75 23
+node E R3 F 10.75 37
+node F R3 F 24.75 37
+
+route F 0.35 J1.1 yx @A @B xy SW3.1 SW3.3
+route F 0.35 @A SW1.1 SW1.3
+route F 0.35 @B SW2.1 SW2.3
+route F 0.35 J1.2 6,26 6,23 @C @D xy SW6.1 SW6.3
+route F 0.35 @C SW4.1 SW4.3
+route F 0.35 @D SW5.1 SW5.3
+route F 0.35 J1.3 6,32.54 6,37 @E @F xy SW9.1 SW9.3
+route F 0.35 @E SW7.1 SW7.3
+route F 0.35 @F SW8.1 SW8.3
+
+route B 0.35 J2.1 xy SW1.2 SW1.4 SW4.2 SW4.4 SW7.2 SW7.4
+route B 0.35 J2.2 diag SW2.2 SW2.4 SW5.2 SW5.4 SW8.2 SW8.4
+route B 0.35 J2.3 xy SW3.2 SW3.4 SW6.2 SW6.4 SW9.2 SW9.4
+"### }
+    Example { name: "loom.etch", about: "Sixteen lands without a route, to try autoroute", text: r###"board Loom 40 31
+rules 0.25 0.5 0.2 0.3 0.15
+router 0.85 0.4 4
+
+net A
+net B
+net C
+net D
+net E
+net F
+net G
+net H
+
+footprint Strip
+body -1.5 -12 1.5 12 0.4
+land 1 0 -10.5 3 1.5 rect off
+land 2 0 -7.5 3 1.5 oval off
+land 3 0 -4.5 3 1.5 oval off
+land 4 0 -1.5 3 1.5 oval off
+land 5 0 1.5 3 1.5 oval off
+land 6 0 4.5 3 1.5 oval off
+land 7 0 7.5 3 1.5 oval off
+land 8 0 10.5 3 1.5 oval off
+end
+
+place J1 Strip Input F 4 15.5 0 A B C D E F G H
+place J2 Strip Output B 36 15.5 0 B A D C F E H G
+"### }
+    Example { name: "relay.matrix", about: "Recipe for a keypad with fifteen keys and diodes", text: r###"matrix Relay isolated 19.05 19.05
+row 7 8 9 UP
+row 4 5 6 DN
+row 1 2 3 ESC
+row - 0 DEL GO
+"### }
+]

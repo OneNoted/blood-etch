@@ -1,0 +1,52 @@
+namespace etch.kernel
+
+pub const INVALID: u64 = 4_611_686_018_427_387_904
+priv const WORDS: u64 = 48
+priv const BAD_FRAME: i32 = -1
+priv const BAD_CLOCK: i32 = -2
+
+priv fn sound_matrix(rows: u64, columns: u64, cells: u64) -> Option<etch.Matrix> {
+    let matrix = etch.Matrix.new(rows, columns)?
+    if matrix.fits(cells) { .Some(matrix) } else { .None }
+}
+
+pub fn scan(rows: u64, columns: u64, forward: u64, back: u64) -> u64 {
+    let .Some(matrix) = sound_matrix(rows, columns, forward | back) else { return INVALID }
+    matrix.sense(etch.Edges { forward, back })
+}
+
+pub fn scan_path(rows: u64, columns: u64, forward: u64, back: u64, row: u64, column: u64) -> u64 {
+    let .Some(matrix) = sound_matrix(rows, columns, forward | back) else { return 0 }
+    if row < 1 || row > rows || column < 1 || column > columns { return 0 }
+    let path: u64 = 0
+    let nodes = matrix.path(etch.Edges { forward, back }, row - 1, column - 1)
+    for i in 0..nodes.len() { path |= (nodes[i] + 1) << (4 * i) }
+    path
+}
+
+pub fn certain_keys(rows: u64, columns: u64, present: u64, low: u64, is_isolated: bool) -> u64 {
+    let .Some(matrix) = sound_matrix(rows, columns, present | low) else { return INVALID }
+    matrix.certain(present, low, is_isolated) ?? INVALID
+}
+
+pub fn filter_frame(mut words: [u64], reader: etch.FrameReader, tick: u64, low: u64) -> i32 {
+    let setup: [u64; 6] = [
+        reader.matrix.rows, reader.matrix.columns, reader.present, if reader.is_isolated { 1 } else { 0 },
+        reader.settle, reader.max_gap,
+    ]
+    let is_new = words[0] == 0
+    if is_new && words[1..].any({ word => word != 0 }) { return BAD_FRAME }
+    if !is_new && (words[0] > etch.TICKS || !words[42..].eq(setup)) { return BAD_FRAME }
+    let state = etch.KeyState {
+        tick: if is_new { .None } else { .Some(words[0] - 1) },
+        stable: words[1], pending: words[2], down: words[3], up: words[4], uncertain: words[5],
+    }
+    for i in 0..36 { state.since[i] = words[6 + i] }
+    let status = state.advance(reader, tick, low) catch { etch.BackwardTick {} => return BAD_CLOCK }
+    let updated: [u64; 6] = [tick + 1, state.stable, state.pending, state.down, state.up, state.uncertain]
+    for i in 0..6 { words[i] = updated[i] }
+    for i in 0..36 { words[6 + i] = state.since[i] }
+    for i in 0..6 { words[42 + i] = setup[i] }
+    let certainty = match status.certainty { .Clear => 0, .Ambiguous => 1, .Impossible => 2 }
+    if status.has_gap { certainty + 4 } else { certainty }
+}
