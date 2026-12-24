@@ -8,24 +8,24 @@ Design two-layer printed circuit boards in Blood. Describe footprints, placement
 
 ## Build and run
 
-Install [mise](https://mise.jdx.dev/), review [mise.toml](mise.toml) and run these commands from the repository root. Mise builds the pinned [Transfusion](https://github.com/AfkaraLP/transfusion) interpreter and provides Python and Node for verification.
+Etch needs only [Blood](https://github.com/anomalyco/blood). Run these commands from the repository root.
 
 ```sh
-mise trust
-mise install
-mise run test
-mise run run -- --help
+blood pkg update
+mkdir -p build
+blood build -o build/etch
+build/etch --help
 ```
 
-Use `mise run run -- help routing` for a topic, `mise run run -- help path` for one command or `mise run run -- help all` for the full list. Run examples with fresh output paths. Etch refuses to overwrite an existing file.
+`build/etch COMMAND --help` explains one command. With [mise](https://mise.jdx.dev/) installed, `mise run build` and `mise run test` do the same work, `mise tasks` lists the rest. Outputs go to standard output unless `-o FILE` names a file. Etch replaces an existing file only with `--force`.
 
 ## Build the keypad
 
 ```sh
-mise run run -- matrix examples/relay.matrix relay.etch
-mise run run -- matrix-wires examples/relay.matrix relay.wires
-mise run run -- check relay.etch relay.wires
-mise run lab -- relay.etch examples/relay.matrix lab.html
+build/etch keypad board examples/relay.matrix -o relay.etch
+build/etch keypad wires examples/relay.matrix -o relay.wires
+build/etch check relay.etch --wires relay.wires
+build/etch keypad lab relay.etch examples/relay.matrix -o lab.html
 ```
 
 [Relay](examples/relay.matrix) has 15 buttons on 19.05 mm centers, individual series diodes, two headers and four mounting holes. Change the recipe to adjust the pitch or omit a switch. The generated board is ordinary Etch source. The generated pinout follows the same recipe. For an independent check, write a separate pinout from your circuit.
@@ -33,8 +33,8 @@ mise run lab -- relay.etch examples/relay.matrix lab.html
 ## Move a component
 
 ```sh
-mise run run -- check examples/beacon.etch examples/beacon.wires
-mise run studio -- examples/beacon.etch studio.html examples/beacon.wires
+build/etch check examples/beacon.etch --wires examples/beacon.wires
+build/etch studio examples/beacon.etch --wires examples/beacon.wires -o studio.html
 ```
 
 Open `studio.html`. Drag a resistor, press **B** to change its side and review the plan. The studio saves an edit script. Use `edit` to apply the script and check the resulting board. The [revision guide](docs/studio.md) also has a ready-made script that moves R4, repairs the routes and produces a side-by-side proof.
@@ -44,10 +44,10 @@ Open `studio.html`. Drag a resistor, press **B** to change its side and review t
 ## Export a checked design
 
 ```sh
-mise run run -- kicad examples/lantern.etch lantern.kicad_pcb checked
-mise run run -- project examples/lantern.etch lantern.kicad_pro
-mise run run -- pack examples/lantern.etch lantern.zip examples/lantern.wires
-mise run run -- recheck examples/lantern.etch lantern.zip examples/lantern.wires
+build/etch kicad export examples/lantern.etch -o lantern.kicad_pcb
+build/etch kicad project examples/lantern.etch -o lantern.kicad_pro
+build/etch fab pack examples/lantern.etch --wires examples/lantern.wires -o lantern.zip
+build/etch fab verify examples/lantern.etch lantern.zip --wires examples/lantern.wires
 ```
 
 Open the project in KiCad for further inspection. The ZIP contains Gerber and drill files. Check your fabricator’s requirements and review the plots before sharing. The [fabrication guide](docs/production.md) shows how to verify KiCad plots independently.
@@ -72,6 +72,6 @@ All examples are low-voltage hobby studies with idealized footprints. None has b
 
 Boards use a rectangular outline up to 500 × 500 mm, integer microns and horizontal, vertical or 45-degree tracks. Limits include 512 nets, 256 footprint definitions with 128 terminals each, 512 placements, 2,048 nodes, 512 length constraints and 4,096 copper features including individual segments. Layout sources are regular UTF-8 files up to 512 KiB with at most 8,192 lines of 4,096 bytes. Rules checks stop above 524,288 sweep comparisons or 32,768 nearby pairs.
 
-The CLI exits 0 on success, 1 for findings, 2 for invalid input or exhausted budgets and 3 for file errors. Some commands intentionally produce drafts. Use `check` with a pinout before relying on a revision. The offline tools embed layout details and require trusted templates and WebAssembly modules when exporting.
+The CLI exits 0 on success, 1 for findings, 2 for invalid input or exhausted budgets and 3 for file errors. Some commands intentionally produce drafts. Use `check` with a pinout before relying on a revision. The offline pages embed layout details. Their templates and the WebAssembly module are part of the program.
 
 [Release notes](docs/releases)
