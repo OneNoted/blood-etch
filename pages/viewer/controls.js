@@ -64,10 +64,10 @@ function drawMeasure() {
   const dx=b[0]-a[0],dy=b[1]-a[1]
   status.textContent=`${mm(Math.hypot(dx,dy))} · Δx ${mm(dx)} · Δy ${mm(dy)}`
   const attrs={"vector-effect":"non-scaling-stroke"}
-  segment(group,a,b,"#10151b",4,attrs)
+  segment(group,a,b,"#0a1d20",4,attrs)
   segment(group,a,b,"white",1.5,attrs)
   for(const p of [a,b]) shape(group,"circle",{
-    cx:p[0],cy:p[1],r:scale/160/zoom,stroke:"#fff","stroke-width":2,fill:"#10151b",...attrs
+    cx:p[0],cy:p[1],r:scale/160/zoom,stroke:"#fff","stroke-width":2,fill:"#0a1d20",...attrs
   })
 }
 

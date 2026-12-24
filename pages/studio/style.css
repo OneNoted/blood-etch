@@ -1,13 +1,13 @@
 :root {
   color-scheme: dark;
-  --bg: #10191c;
-  --base: #192529;
-  --surface: #223237;
-  --line: #33464b;
-  --muted: #9fb6b9;
-  --ink: #edf5f2;
-  --accent: #c3ef79;
-  --warning: #ff9988;
+  --bg: #0d2529;
+  --base: #123238;
+  --surface: #1b444a;
+  --line: #31606a;
+  --muted: #a9c1bf;
+  --ink: #eef5f0;
+  --accent: #ffd071;
+  --warning: #ffa28c;
   font: 14px/1.45 system-ui,sans-serif;
   background: var(--bg);
   color: var(--ink);
@@ -27,7 +27,7 @@ header {
   padding:13px 20px;
 }
 .brand {
-  color:var(--accent);
+  color:var(--ink);
   font-size:19px;
   font-weight:700;
   letter-spacing:-.04em;
@@ -37,6 +37,8 @@ header {
   margin-right:12px;
 }
 .brand svg { margin-right:5px }
+.brand path { stroke:#ff996a }
+.brand circle { fill:#ffe0a2 }
 .brand span { color:var(--muted); font-weight:400 }
 h1 { font-size:17px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 h2 { font-size:15px; font-weight:640 }
@@ -62,10 +64,10 @@ button { font-weight:550; white-space:nowrap }
 button:disabled { opacity:.45;cursor:default }
 button:enabled:hover,select:hover { border-color:#8eacb3 }
 button[aria-pressed=true],#apply {
-  color:#d5fab5; background:#344839; border-color:#5a8057;
+  color:var(--bg); background:var(--ink); border-color:var(--ink);
 }
-button.primary { background:var(--accent); color:#213520; border-color:var(--accent); font-weight:700 }
-button.primary:enabled:hover { background:#ddffaa }
+button.primary { background:var(--accent); color:var(--bg); border-color:var(--accent); font-weight:700 }
+button.primary:enabled:hover { background:#ffe0a2 }
 button:focus-visible,input:focus-visible,select:focus-visible { outline:2px solid var(--accent) }
 main { display:grid; grid-template-columns:minmax(0,1fr) 317px; min-height:0 }
 article { display:grid; grid-template-rows:auto minmax(0,1fr) auto; min-height:0; min-width:0 }

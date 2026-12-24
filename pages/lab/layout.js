@@ -13,7 +13,7 @@ function drawCopper(c) {
   const [x,y]=c.a
   const w=c.width,h=c.height||w
   const track=c.kind==="track"
-  const ink=track?(c.layers===1?"#ff996a":"#7bc6ff"):"#ffe0a2"
+  const ink=track?(c.layers===1?"#ff996a":"#6fbdfb"):"#ffe0a2"
   const type=track?"line":"rect"
   const attrs=track?{x1:x,y1:y,x2:c.b[0],y2:c.b[1],"stroke-linecap":"round","stroke-width":w}
     :{x:x-w/2,y:y-h/2,width:w,height:h,rx:c.shape==="rect"?0:Math.min(w,h)/2}
@@ -31,7 +31,7 @@ function drawCopper(c) {
 
 function drawBoard() {
   circuit.setAttribute("viewBox",[-2700,-2700,width+5400,height+5400].join(" "))
-  svg(circuit,"rect",{width,height,fill:"#214e51",stroke:"#67938f","stroke-width":140,rx:600})
+  svg(circuit,"rect",{width,height,fill:"#17454a",stroke:"#eef5f0","stroke-width":140,rx:600})
   for(const m of mounts) {
     svg(circuit,"circle",{cx:m.center[0],cy:m.center[1],r:m.head/2,fill:"#305f62"})
     svg(circuit,"circle",{cx:m.center[0],cy:m.center[1],r:m.hole/2,fill:"#102529"})

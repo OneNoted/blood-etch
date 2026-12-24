@@ -1,13 +1,13 @@
 :root {
   color-scheme: dark;
-  --bg: #151a1f;
-  --line: #313941;
-  --dark: #10151b;
-  --dim: #acb7bd;
-  --ink: #edf2f2;
-  --mint: #88e6bf;
-  --gold: #ffce75;
-  --alert: #ffae91;
+  --bg: #0d2529;
+  --line: #31606a;
+  --dark: #0a1d20;
+  --dim: #a9c1bf;
+  --ink: #eef5f0;
+  --mark: #ffd071;
+  --gold: #ffe0a2;
+  --alert: #ffa28c;
   --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
   font: 14px/1.45 system-ui, sans-serif;
   color: var(--ink);
@@ -27,7 +27,7 @@ header {
   gap: 16px;
 }
 .brand {
-  color: var(--mint);
+  color: var(--ink);
   font-size: 23px;
   letter-spacing: -.05em;
   font-weight: 720;
@@ -36,7 +36,8 @@ header {
   border-right: 1px solid var(--line);
   gap: 9px;
 }
-.brand svg { fill: currentColor }
+.brand path { stroke: #ff996a }
+.brand circle { fill: #ffe0a2 }
 h1,h2 {
   font-size: 18px;
   line-height: 1.3;
@@ -45,8 +46,8 @@ h1,h2 {
 }
 h1,.label,#hint,#size { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 #size,small,footer,code,#measure { font: 12px/1.55 var(--mono); color: var(--dim) }
-#review { margin-left: auto; color: var(--mint); background: #19332c; flex-shrink: 0 }
-#review.bad { color: var(--alert); background: #402924 }
+#review { margin-left: auto; color: var(--mark); background: #1b444a; flex-shrink: 0 }
+#review.bad { color: var(--alert); background: #4a2f2b }
 #review::before { content: "●"; margin-right: 7px; font-size: 10px }
 main { display: grid; grid-template-columns: minmax(0,1fr) clamp(315px,26vw,400px) }
 aside { display: grid; grid-template-rows: auto auto minmax(85px,1fr) auto; border-left: 1px solid var(--line) }
@@ -61,16 +62,16 @@ button,input {
   padding: 8px 13px;
 }
 button { color: var(--dim); font-size: 13px; font-weight: 560 }
-button:hover { background: #293039; color: white }
-button[aria-pressed=true] { color: var(--mint); background: #253936 }
-:focus-visible { outline: 2px solid var(--mint); outline-offset: -2px }
+button:hover { background: #1b444a; color: white }
+button[aria-pressed=true] { color: var(--mark); background: #1b444a }
+:focus-visible { outline: 2px solid var(--mark); outline-offset: -2px }
 nav { border-bottom: 1px solid var(--line); padding: 0 15px; gap: 16px }
 nav button,nav button[aria-pressed=true] { border-radius: 0; padding: 16px 3px; background: transparent; border-bottom: 2px solid transparent }
-nav button[aria-pressed=true] { border-color: var(--mint) }
+nav button[aria-pressed=true] { border-color: var(--mark) }
 #searchbar { padding: 14px 15px 8px }
 input { width: 100%; background: var(--dark); border: 1px solid var(--line); cursor: text }
 #list,#detail { overflow: auto; overscroll-behavior: contain }
-#detail { max-height: 43vh; border-top: 1px solid var(--line); padding: 16px; background: #1d232a }
+#detail { max-height: 43vh; border-top: 1px solid var(--line); padding: 16px; background: #123238 }
 #detail:empty { display: none }
 .summary,.row { justify-content: space-between; gap: 14px }
 .summary { margin-bottom: 10px }
@@ -79,12 +80,12 @@ input { width: 100%; background: var(--dark); border: 1px solid var(--line); cur
   width: 100%;
   color: var(--ink);
   text-align: left;
-  border-bottom: 1px solid #252b32;
+  border-bottom: 1px solid #1f464d;
   border-radius: 0;
 }
 .row small { flex-shrink: 0 }
 #detail .row { padding: 8px 0; border-color: var(--line) }
-.row.active { box-shadow: inset 3px 0 var(--mint); background: #233834 }
+.row.active { box-shadow: inset 3px 0 var(--mark); background: #1b444a }
 .warn,.warn small { color: var(--alert) }
 p,code { color: var(--dim); margin: 6px 0; overflow-wrap: anywhere }
 #list p { padding: 10px 16px }
@@ -93,9 +94,9 @@ code { display: block; padding: 9px; background: var(--dark); border-radius: 5px
 #tools { gap: 6px; padding: 10px 16px; border-bottom: 1px solid var(--line) }
 .group { border-radius: 7px; padding: 3px; background: var(--dark) }
 .group button { padding: 6px 13px }
-#front::before,#back::before { content: "●"; color: #ff8e69; padding-right: 6px }
-#back::before { color: #5abaff }
-#stage { position: relative; background: radial-gradient(ellipse at 42% 42%,#1d2931,var(--dark)) }
+#front::before,#back::before { content: "●"; color: #ff996a; padding-right: 6px }
+#back::before { color: #6fbdfb }
+#stage { position: relative; background: var(--dark) }
 #plot { display: block; width: 100%; height: 100%; cursor: crosshair; user-select: none; touch-action: none }
 #scale { position: absolute; right: 16px; bottom: 14px; border: 1px solid var(--line) }
 #measure { position: absolute; left: 16px; top: 14px; padding: 9px; color: var(--gold); background: var(--dark); border-radius: 5px; pointer-events: none }

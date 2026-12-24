@@ -4,9 +4,9 @@ const bytes=Uint8Array.from(atob(kernel),c=>c.charCodeAt(0))
 const studio=new Studio(job,new PlacementKernel(bytes))
 const plot=$("plot")
 const drawing=$("drawing")
-const colors=["","#ff9773","#62bbfc","#ffdc89"]
-const accent="#d4ff8a"
-const danger="#ff9288"
+const colors=["","#ff996a","#6fbdfb","#ffe0a2"]
+const accent="#ffd071"
+const danger="#ffa28c"
 const unit=Math.max(job.width,job.height)/100
 const fmt=n=>+(n/1000).toFixed(3)
 const names=["","Front","Back"]
@@ -39,7 +39,7 @@ function drawCopper(root,c) {
   if(c.height) rect(root,padBounds(c),{fill,rx:c.shape==="oval"?Math.min(c.width,c.height)/2:0})
   else {
     shape(root,"circle",{cx,cy,r:c.width/2,fill})
-    shape(root,"circle",{cx,cy,r:c.hole/2,fill:"#10191c"})
+    shape(root,"circle",{cx,cy,r:c.hole/2,fill:"#0d2529"})
   }
 }
 
@@ -47,11 +47,11 @@ function outline(root,p,snap) {
   const g=shape(root,"g",{"data-ref":p.ref})
   const focused=p.ref===active
   const warning=snap.affected.has(p.ref)
-  const stroke=warning?danger:focused?accent:p.face===1?"#c7e4da":"#90d2ff"
+  const stroke=warning?danger:focused?accent:p.face===1?"#eef5f0":"#a8d8ff"
   const w=Math.min(110,Math.max(52,unit*.1))
   const highlight=focused||warning||studio.edits.has(p.ref)
   if(p.yard&&highlight) rect(g,p.yard,{fill:"none",stroke,"stroke-dasharray":"170 110","stroke-width":w})
-  rect(g,p.bounds??p.box,{fill:focused?"#3b6545":"#152728","fill-opacity":focused ? .97 : .82,
+  rect(g,p.bounds??p.box,{fill:focused?"#6a5a2c":"#0d2529","fill-opacity":focused ? .97 : .82,
     stroke,"stroke-width":focused?w*1.65:w,"stroke-opacity":highlight?1:.8,rx:Math.min(w*1.5,120)})
   for(const pad of p.pads) if(pad.layers&view.face) drawCopper(g,pad)
   const [x,y]=p.anchor
@@ -60,7 +60,7 @@ function outline(root,p,snap) {
   if(labelY<0) labelY=p.box[3]+size*.9
   const t=shape(g,"text",{transform:`translate(${x} ${labelY}) scale(${view.face===2?-1:1} 1)`,
     "font-family":"monospace","font-size":size,"font-weight":"bold","text-anchor":"middle",
-    "dominant-baseline":"middle","paint-order":"stroke",stroke:"#113934","stroke-width":size*.33,fill:stroke})
+    "dominant-baseline":"middle","paint-order":"stroke",stroke:"#17454a","stroke-width":size*.33,fill:stroke})
   t.textContent=p.ref
   if(focused) {
     const radius=Math.min(330,unit*.46)
@@ -74,12 +74,12 @@ function renderBoard(snap) {
   const root=document.createDocumentFragment()
   drawing.setAttribute("transform",view.face===2?`translate(${job.width} 0) scale(-1 1)`:"")
   const area=[0,0,job.width,job.height]
-  rect(root,area,{fill:"#123f38",stroke:"#90bfb1","stroke-width":unit*.13,rx:unit*.25})
+  rect(root,area,{fill:"#17454a",stroke:"#eef5f0","stroke-width":unit*.13,rx:unit*.25})
   rect(root,area,{fill:"url(#dots)"})
   for (const mount of job.mounts) {
     const [cx,cy]=mount.center
-    shape(root,"circle",{cx,cy,r:mount.head/2,stroke:"#68a692","stroke-width":90,"stroke-dasharray":"270 145",fill:"none"})
-    shape(root,"circle",{cx,cy,r:mount.hole/2,fill:"#10191c"})
+    shape(root,"circle",{cx,cy,r:mount.head/2,stroke:"#a9c1bf","stroke-width":90,"stroke-dasharray":"270 145",fill:"none"})
+    shape(root,"circle",{cx,cy,r:mount.hole/2,fill:"#0d2529"})
   }
   const tracks=shape(root,"g",{"pointer-events":"none"})
   for(const side of [2,1,3]) {
@@ -97,7 +97,7 @@ function renderBoard(snap) {
     const silks=shape(root,"g",{"pointer-events":"none"})
     for(const mark of job.legends) {
       if(mark.face!==(view.face===2?2:1)) continue
-      for(const [x,y,u,v] of mark.strokes) line(silks,[x,y],[u,v],"#e3f2d4",mark.width)
+      for(const [x,y,u,v] of mark.strokes) line(silks,[x,y],[u,v],"#eef5f0",mark.width)
     }
   }
   for(const p of snap.parts) if(p.ref!==active&&(p.face&view.face)) outline(root,p,snap)
@@ -105,7 +105,7 @@ function renderBoard(snap) {
   if(selected&&(selected.face&view.face)) outline(root,selected,snap)
   if(view.guides) {
     const guides=shape(root,"g",{"pointer-events":"none"})
-    for(const [a,b] of snap.hints) line(guides,a,b,"#f1ff8a",unit*.12,{"stroke-dasharray":`${unit*.43} ${unit*.32}`})
+    for(const [a,b] of snap.hints) line(guides,a,b,"#ffd071",unit*.12,{"stroke-dasharray":`${unit*.43} ${unit*.32}`})
   }
   drawing.replaceChildren(root)
 }

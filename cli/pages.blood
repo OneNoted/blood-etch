@@ -6,18 +6,18 @@ pub const VIEWER: str = r###"<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
-<title>Etch | Board review</title>
+<title>Etch viewer</title>
 <style>
 :root {
   color-scheme: dark;
-  --bg: #151a1f;
-  --line: #313941;
-  --dark: #10151b;
-  --dim: #acb7bd;
-  --ink: #edf2f2;
-  --mint: #88e6bf;
-  --gold: #ffce75;
-  --alert: #ffae91;
+  --bg: #0d2529;
+  --line: #31606a;
+  --dark: #0a1d20;
+  --dim: #a9c1bf;
+  --ink: #eef5f0;
+  --mark: #ffd071;
+  --gold: #ffe0a2;
+  --alert: #ffa28c;
   --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
   font: 14px/1.45 system-ui, sans-serif;
   color: var(--ink);
@@ -37,7 +37,7 @@ header {
   gap: 16px;
 }
 .brand {
-  color: var(--mint);
+  color: var(--ink);
   font-size: 23px;
   letter-spacing: -.05em;
   font-weight: 720;
@@ -46,7 +46,8 @@ header {
   border-right: 1px solid var(--line);
   gap: 9px;
 }
-.brand svg { fill: currentColor }
+.brand path { stroke: #ff996a }
+.brand circle { fill: #ffe0a2 }
 h1,h2 {
   font-size: 18px;
   line-height: 1.3;
@@ -55,8 +56,8 @@ h1,h2 {
 }
 h1,.label,#hint,#size { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 #size,small,footer,code,#measure { font: 12px/1.55 var(--mono); color: var(--dim) }
-#review { margin-left: auto; color: var(--mint); background: #19332c; flex-shrink: 0 }
-#review.bad { color: var(--alert); background: #402924 }
+#review { margin-left: auto; color: var(--mark); background: #1b444a; flex-shrink: 0 }
+#review.bad { color: var(--alert); background: #4a2f2b }
 #review::before { content: "●"; margin-right: 7px; font-size: 10px }
 main { display: grid; grid-template-columns: minmax(0,1fr) clamp(315px,26vw,400px) }
 aside { display: grid; grid-template-rows: auto auto minmax(85px,1fr) auto; border-left: 1px solid var(--line) }
@@ -71,16 +72,16 @@ button,input {
   padding: 8px 13px;
 }
 button { color: var(--dim); font-size: 13px; font-weight: 560 }
-button:hover { background: #293039; color: white }
-button[aria-pressed=true] { color: var(--mint); background: #253936 }
-:focus-visible { outline: 2px solid var(--mint); outline-offset: -2px }
+button:hover { background: #1b444a; color: white }
+button[aria-pressed=true] { color: var(--mark); background: #1b444a }
+:focus-visible { outline: 2px solid var(--mark); outline-offset: -2px }
 nav { border-bottom: 1px solid var(--line); padding: 0 15px; gap: 16px }
 nav button,nav button[aria-pressed=true] { border-radius: 0; padding: 16px 3px; background: transparent; border-bottom: 2px solid transparent }
-nav button[aria-pressed=true] { border-color: var(--mint) }
+nav button[aria-pressed=true] { border-color: var(--mark) }
 #searchbar { padding: 14px 15px 8px }
 input { width: 100%; background: var(--dark); border: 1px solid var(--line); cursor: text }
 #list,#detail { overflow: auto; overscroll-behavior: contain }
-#detail { max-height: 43vh; border-top: 1px solid var(--line); padding: 16px; background: #1d232a }
+#detail { max-height: 43vh; border-top: 1px solid var(--line); padding: 16px; background: #123238 }
 #detail:empty { display: none }
 .summary,.row { justify-content: space-between; gap: 14px }
 .summary { margin-bottom: 10px }
@@ -89,12 +90,12 @@ input { width: 100%; background: var(--dark); border: 1px solid var(--line); cur
   width: 100%;
   color: var(--ink);
   text-align: left;
-  border-bottom: 1px solid #252b32;
+  border-bottom: 1px solid #1f464d;
   border-radius: 0;
 }
 .row small { flex-shrink: 0 }
 #detail .row { padding: 8px 0; border-color: var(--line) }
-.row.active { box-shadow: inset 3px 0 var(--mint); background: #233834 }
+.row.active { box-shadow: inset 3px 0 var(--mark); background: #1b444a }
 .warn,.warn small { color: var(--alert) }
 p,code { color: var(--dim); margin: 6px 0; overflow-wrap: anywhere }
 #list p { padding: 10px 16px }
@@ -103,9 +104,9 @@ code { display: block; padding: 9px; background: var(--dark); border-radius: 5px
 #tools { gap: 6px; padding: 10px 16px; border-bottom: 1px solid var(--line) }
 .group { border-radius: 7px; padding: 3px; background: var(--dark) }
 .group button { padding: 6px 13px }
-#front::before,#back::before { content: "●"; color: #ff8e69; padding-right: 6px }
-#back::before { color: #5abaff }
-#stage { position: relative; background: radial-gradient(ellipse at 42% 42%,#1d2931,var(--dark)) }
+#front::before,#back::before { content: "●"; color: #ff996a; padding-right: 6px }
+#back::before { color: #6fbdfb }
+#stage { position: relative; background: var(--dark) }
 #plot { display: block; width: 100%; height: 100%; cursor: crosshair; user-select: none; touch-action: none }
 #scale { position: absolute; right: 16px; bottom: 14px; border: 1px solid var(--line) }
 #measure { position: absolute; left: 16px; top: 14px; padding: 9px; color: var(--gold); background: var(--dark); border-radius: 5px; pointer-events: none }
@@ -181,7 +182,7 @@ footer { justify-content: space-between; gap: 14px; padding: 8px 16px; border-to
       <svg id="plot" xmlns="http://www.w3.org/2000/svg" aria-label="Board artwork" tabindex="0">
         <defs>
           <pattern id="grid" width="1000" height="1000" patternUnits="userSpaceOnUse">
-            <circle cx="500" cy="500" r="44" fill="#397364"/>
+            <circle cx="500" cy="500" r="44" fill="#2f686e"/>
           </pattern>
         </defs>
         <g id="drawing"></g>
@@ -236,7 +237,7 @@ const mm = n => `${+(n / 1000).toFixed(3)} mm`
 const xy = p => `${+(p[0] / 1000).toFixed(3)}, ${+(p[1] / 1000).toFixed(3)}`
 const layer = n => ["Change face", "Front", "Back", "Through"][n]
 const pressed = (target, yes) => target.setAttribute("aria-pressed", yes)
-const ink = ["", "#ff8e69", "#5abaff", "#ffd27d"]
+const ink = ["", "#ff996a", "#6fbdfb", "#ffe0a2"]
 let face = 3
 let bodies = true
 let silk = true
@@ -274,7 +275,7 @@ function textAt(parent, x, y, label, size, color) {
 
 function drawPart(p) {
   const group = shape(drawing, "g", {"data-ref": p.ref})
-  const color = p.face === 1 ? "#beefd8" : "#b2daff"
+  const color = p.face === 1 ? "#eef5f0" : "#a8d8ff"
   const label = references.get(p.ref).label
   if (p.bounds) {
     const [l,t,r,b] = p.bounds
@@ -300,7 +301,7 @@ function drawCopper(c, i) {
     })
   } else {
     shape(group, "circle", {cx:x,cy:y,r:c.width/2,fill})
-    shape(group, "circle", {cx:x,cy:y,r:c.hole/2,fill:"#10151b"})
+    shape(group, "circle", {cx:x,cy:y,r:c.hole/2,fill:"#0d2529"})
   }
   shape(group, "title", {}).textContent = `${c.pin || c.kind} · ${nets[c.net]} · line ${c.line}`
   elements.set(i, group)
@@ -312,7 +313,7 @@ function draw() {
   bodyElements.clear()
   airElements.clear()
   drawing.setAttribute("transform", face === 2 ? `translate(${width} 0) scale(-1 1)` : "")
-  shape(drawing, "rect", { width, height, fill:"#133f36", stroke:"#82b89c", "stroke-width":scale/560 })
+  shape(drawing, "rect", { width, height, fill:"#17454a", stroke:"#eef5f0", "stroke-width":scale/560 })
   shape(drawing, "rect", { width, height, fill:"url(#grid)" })
   mountElements.clear()
   job.mounts.forEach(drawMount)
@@ -332,7 +333,7 @@ function draw() {
   if (silk) job.legends.forEach((art,i)=>{
     if (art.face !== (face===2 ? 2 : 1)) return
     const path = art.strokes.map(([x,y,u,v])=>`M${x} ${y}L${u} ${v}`).join("")
-    const item = shape(drawing,"path",{d:path,stroke:"#f5f8df","stroke-width":art.width,
+    const item = shape(drawing,"path",{d:path,stroke:"#eef5f0","stroke-width":art.width,
       "stroke-linecap":"round","data-silk":i,fill:"none"})
     shape(item,"title",{}).textContent=`${art.text||"Silk"} · line ${art.line}`
     silkElements.set(i,item)
@@ -341,7 +342,7 @@ function draw() {
     const from = copper[w.from]
     const to = copper[w.to]
     if (!((from.layers | to.layers) & face)) continue
-    const line = segment(drawing,from.a,to.a,"#ffdf97",1.6,{
+    const line = segment(drawing,from.a,to.a,"#ffd071",1.6,{
       "vector-effect":"non-scaling-stroke","stroke-dasharray":"5 5","pointer-events":"none"
     })
     airElements.set(w,line)
@@ -360,14 +361,14 @@ function highlight() {
   const active = ids.size > 0 || selectedMounts.size>0 || selectedSilk.size>0
   for (const [i,node] of silkElements) {
     node.style.opacity = !active || selectedSilk.has(i) ? 1 : .16
-    node.setAttribute("stroke",selectedSilk.has(i) ? "#ffcd76" : "#f5f8df")
+    node.setAttribute("stroke",selectedSilk.has(i) ? "#ffd071" : "#eef5f0")
   }
   for (const [i,node] of mountElements) {
     node.style.opacity = !active || selectedMounts.has(i) ? 1 : .22
     if (selectedMounts.has(i)) {
       const m = job.mounts[i]
       shape(markers,"circle",{cx:m.center[0],cy:m.center[1],r:m.relief/2,fill:"none",
-        stroke:"#ffdf97","stroke-width":2,"vector-effect":"non-scaling-stroke"})
+        stroke:"#ffd071","stroke-width":2,"vector-effect":"non-scaling-stroke"})
     }
   }
   for (const [i,node] of elements) node.style.opacity = !active || ids.has(i) ? 1 : .15
@@ -376,7 +377,7 @@ function highlight() {
   for (const i of selection?.mark ?? []) {
     if (!elements.has(i)) continue
     const c = copper[i]
-    const color = selection.kind === "issue" ? "#ff947d" : "#f7ffff"
+    const color = selection.kind === "issue" ? "#ffa28c" : "#ffffff"
     if (c.kind === "track") {
       segment(markers,c.a,c.b,color,2,{"vector-effect":"non-scaling-stroke"})
     } else {
@@ -392,13 +393,13 @@ function drawMount(m,i) {
   const [x,y]=m.center
   const group=shape(drawing,"g",{"data-mount":i})
   if (bodies) {
-    shape(group,"circle",{cx:x,cy:y,r:m.head/2,stroke:"#a5c1bc",fill:"none",
+    shape(group,"circle",{cx:x,cy:y,r:m.head/2,stroke:"#a9c1bf",fill:"none",
       "stroke-width":80,"stroke-dasharray":"250 160"})
     if(m.head!==m.relief) shape(group,"circle",{cx:x,cy:y,r:m.relief/2,
-      stroke:"#ffae91",fill:"none","stroke-width":60})
+      stroke:"#ffa28c",fill:"none","stroke-width":60})
   }
-  shape(group,"circle",{cx:x,cy:y,r:m.hole/2,fill:"#10151b",stroke:"#b2dad2","stroke-width":70})
-  if(bodies) textAt(group,x,y,m.ref,Math.min(1150,m.hole*1.1/(m.ref.length+1)),"#d1f6ec")
+  shape(group,"circle",{cx:x,cy:y,r:m.hole/2,fill:"#0d2529",stroke:"#eef5f0","stroke-width":70})
+  if(bodies) textAt(group,x,y,m.ref,Math.min(1150,m.hole*1.1/(m.ref.length+1)),"#eef5f0")
   shape(group,"title",{}).textContent=`${m.ref} · Unplated drill ${mm(m.hole)}`
   mountElements.set(i,group)
 }
@@ -697,10 +698,10 @@ function drawMeasure() {
   const dx=b[0]-a[0],dy=b[1]-a[1]
   status.textContent=`${mm(Math.hypot(dx,dy))} · Δx ${mm(dx)} · Δy ${mm(dy)}`
   const attrs={"vector-effect":"non-scaling-stroke"}
-  segment(group,a,b,"#10151b",4,attrs)
+  segment(group,a,b,"#0a1d20",4,attrs)
   segment(group,a,b,"white",1.5,attrs)
   for(const p of [a,b]) shape(group,"circle",{
-    cx:p[0],cy:p[1],r:scale/160/zoom,stroke:"#fff","stroke-width":2,fill:"#10151b",...attrs
+    cx:p[0],cy:p[1],r:scale/160/zoom,stroke:"#fff","stroke-width":2,fill:"#0a1d20",...attrs
   })
 }
 
@@ -830,18 +831,18 @@ pub const STUDIO: str = r###"<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'">
-<title>Etch | Placement studio</title>
+<title>Etch studio</title>
 <style>
 :root {
   color-scheme: dark;
-  --bg: #10191c;
-  --base: #192529;
-  --surface: #223237;
-  --line: #33464b;
-  --muted: #9fb6b9;
-  --ink: #edf5f2;
-  --accent: #c3ef79;
-  --warning: #ff9988;
+  --bg: #0d2529;
+  --base: #123238;
+  --surface: #1b444a;
+  --line: #31606a;
+  --muted: #a9c1bf;
+  --ink: #eef5f0;
+  --accent: #ffd071;
+  --warning: #ffa28c;
   font: 14px/1.45 system-ui,sans-serif;
   background: var(--bg);
   color: var(--ink);
@@ -861,7 +862,7 @@ header {
   padding:13px 20px;
 }
 .brand {
-  color:var(--accent);
+  color:var(--ink);
   font-size:19px;
   font-weight:700;
   letter-spacing:-.04em;
@@ -871,6 +872,8 @@ header {
   margin-right:12px;
 }
 .brand svg { margin-right:5px }
+.brand path { stroke:#ff996a }
+.brand circle { fill:#ffe0a2 }
 .brand span { color:var(--muted); font-weight:400 }
 h1 { font-size:17px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 h2 { font-size:15px; font-weight:640 }
@@ -896,10 +899,10 @@ button { font-weight:550; white-space:nowrap }
 button:disabled { opacity:.45;cursor:default }
 button:enabled:hover,select:hover { border-color:#8eacb3 }
 button[aria-pressed=true],#apply {
-  color:#d5fab5; background:#344839; border-color:#5a8057;
+  color:var(--bg); background:var(--ink); border-color:var(--ink);
 }
-button.primary { background:var(--accent); color:#213520; border-color:var(--accent); font-weight:700 }
-button.primary:enabled:hover { background:#ddffaa }
+button.primary { background:var(--accent); color:var(--bg); border-color:var(--accent); font-weight:700 }
+button.primary:enabled:hover { background:#ffe0a2 }
 button:focus-visible,input:focus-visible,select:focus-visible { outline:2px solid var(--accent) }
 main { display:grid; grid-template-columns:minmax(0,1fr) 317px; min-height:0 }
 article { display:grid; grid-template-rows:auto minmax(0,1fr) auto; min-height:0; min-width:0 }
@@ -1026,7 +1029,7 @@ textarea {
       <svg id="plot" xmlns="http://www.w3.org/2000/svg" aria-label="Move parts on the board" tabindex="0">
         <defs>
           <pattern id="dots" width="1000" height="1000" patternUnits="userSpaceOnUse">
-            <circle r="55" cx="500" cy="500" fill="#438378"/>
+            <circle r="55" cx="500" cy="500" fill="#2f686e"/>
           </pattern>
         </defs>
         <g id="drawing"></g>
@@ -1350,9 +1353,9 @@ const bytes=Uint8Array.from(atob(kernel),c=>c.charCodeAt(0))
 const studio=new Studio(job,new PlacementKernel(bytes))
 const plot=$("plot")
 const drawing=$("drawing")
-const colors=["","#ff9773","#62bbfc","#ffdc89"]
-const accent="#d4ff8a"
-const danger="#ff9288"
+const colors=["","#ff996a","#6fbdfb","#ffe0a2"]
+const accent="#ffd071"
+const danger="#ffa28c"
 const unit=Math.max(job.width,job.height)/100
 const fmt=n=>+(n/1000).toFixed(3)
 const names=["","Front","Back"]
@@ -1385,7 +1388,7 @@ function drawCopper(root,c) {
   if(c.height) rect(root,padBounds(c),{fill,rx:c.shape==="oval"?Math.min(c.width,c.height)/2:0})
   else {
     shape(root,"circle",{cx,cy,r:c.width/2,fill})
-    shape(root,"circle",{cx,cy,r:c.hole/2,fill:"#10191c"})
+    shape(root,"circle",{cx,cy,r:c.hole/2,fill:"#0d2529"})
   }
 }
 
@@ -1393,11 +1396,11 @@ function outline(root,p,snap) {
   const g=shape(root,"g",{"data-ref":p.ref})
   const focused=p.ref===active
   const warning=snap.affected.has(p.ref)
-  const stroke=warning?danger:focused?accent:p.face===1?"#c7e4da":"#90d2ff"
+  const stroke=warning?danger:focused?accent:p.face===1?"#eef5f0":"#a8d8ff"
   const w=Math.min(110,Math.max(52,unit*.1))
   const highlight=focused||warning||studio.edits.has(p.ref)
   if(p.yard&&highlight) rect(g,p.yard,{fill:"none",stroke,"stroke-dasharray":"170 110","stroke-width":w})
-  rect(g,p.bounds??p.box,{fill:focused?"#3b6545":"#152728","fill-opacity":focused ? .97 : .82,
+  rect(g,p.bounds??p.box,{fill:focused?"#6a5a2c":"#0d2529","fill-opacity":focused ? .97 : .82,
     stroke,"stroke-width":focused?w*1.65:w,"stroke-opacity":highlight?1:.8,rx:Math.min(w*1.5,120)})
   for(const pad of p.pads) if(pad.layers&view.face) drawCopper(g,pad)
   const [x,y]=p.anchor
@@ -1406,7 +1409,7 @@ function outline(root,p,snap) {
   if(labelY<0) labelY=p.box[3]+size*.9
   const t=shape(g,"text",{transform:`translate(${x} ${labelY}) scale(${view.face===2?-1:1} 1)`,
     "font-family":"monospace","font-size":size,"font-weight":"bold","text-anchor":"middle",
-    "dominant-baseline":"middle","paint-order":"stroke",stroke:"#113934","stroke-width":size*.33,fill:stroke})
+    "dominant-baseline":"middle","paint-order":"stroke",stroke:"#17454a","stroke-width":size*.33,fill:stroke})
   t.textContent=p.ref
   if(focused) {
     const radius=Math.min(330,unit*.46)
@@ -1420,12 +1423,12 @@ function renderBoard(snap) {
   const root=document.createDocumentFragment()
   drawing.setAttribute("transform",view.face===2?`translate(${job.width} 0) scale(-1 1)`:"")
   const area=[0,0,job.width,job.height]
-  rect(root,area,{fill:"#123f38",stroke:"#90bfb1","stroke-width":unit*.13,rx:unit*.25})
+  rect(root,area,{fill:"#17454a",stroke:"#eef5f0","stroke-width":unit*.13,rx:unit*.25})
   rect(root,area,{fill:"url(#dots)"})
   for (const mount of job.mounts) {
     const [cx,cy]=mount.center
-    shape(root,"circle",{cx,cy,r:mount.head/2,stroke:"#68a692","stroke-width":90,"stroke-dasharray":"270 145",fill:"none"})
-    shape(root,"circle",{cx,cy,r:mount.hole/2,fill:"#10191c"})
+    shape(root,"circle",{cx,cy,r:mount.head/2,stroke:"#a9c1bf","stroke-width":90,"stroke-dasharray":"270 145",fill:"none"})
+    shape(root,"circle",{cx,cy,r:mount.hole/2,fill:"#0d2529"})
   }
   const tracks=shape(root,"g",{"pointer-events":"none"})
   for(const side of [2,1,3]) {
@@ -1443,7 +1446,7 @@ function renderBoard(snap) {
     const silks=shape(root,"g",{"pointer-events":"none"})
     for(const mark of job.legends) {
       if(mark.face!==(view.face===2?2:1)) continue
-      for(const [x,y,u,v] of mark.strokes) line(silks,[x,y],[u,v],"#e3f2d4",mark.width)
+      for(const [x,y,u,v] of mark.strokes) line(silks,[x,y],[u,v],"#eef5f0",mark.width)
     }
   }
   for(const p of snap.parts) if(p.ref!==active&&(p.face&view.face)) outline(root,p,snap)
@@ -1451,7 +1454,7 @@ function renderBoard(snap) {
   if(selected&&(selected.face&view.face)) outline(root,selected,snap)
   if(view.guides) {
     const guides=shape(root,"g",{"pointer-events":"none"})
-    for(const [a,b] of snap.hints) line(guides,a,b,"#f1ff8a",unit*.12,{"stroke-dasharray":`${unit*.43} ${unit*.32}`})
+    for(const [a,b] of snap.hints) line(guides,a,b,"#ffd071",unit*.12,{"stroke-dasharray":`${unit*.43} ${unit*.32}`})
   }
   drawing.replaceChildren(root)
 }
@@ -1759,11 +1762,11 @@ pub const LAB: str = r###"<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'">
-<title>Etch | Matrix lab</title>
+<title>Etch keypad lab</title>
 <style>
 :root {
-  --bg:#f4f3ed;--ink:#172e31;--pcb:#13363b;--green:#73e5b6;--amber:#ffd071;--red:#ffa28c;
-  --line:#c3d1ca;--muted:#526961;
+  --bg:#0d2529;--ink:#eef5f0;--pcb:#123238;--cap:#172e31;--green:#73e5b6;--amber:#ffd071;--red:#ffa28c;
+  --line:#31606a;--muted:#a9c1bf;--panel:#123238;color-scheme:dark;
   color:var(--ink);background:var(--bg);font:16px/1.4 system-ui,sans-serif
 }
 *{box-sizing:border-box}
@@ -1773,11 +1776,11 @@ header,.bar,.buttons,.key{display:flex;align-items:center;justify-content:space-
 header{margin-bottom:20px}
 header>div{min-width:0}
 small,footer,label,#held,#cells,.key,#counts,#counter{font:600 .85rem/1.35 ui-monospace,monospace}
-small{letter-spacing:.13em;color:#3b6253}
+small{color:var(--amber)}
 h1{font-size:clamp(1.7rem,3vw,2.4rem);overflow-wrap:anywhere;letter-spacing:-.04em}
 h2{font-size:1.04rem;letter-spacing:-.01em}
-button,select{cursor:pointer;background:#fff;color:inherit;border:1px solid var(--line);border-radius:8px;font:600 .92rem system-ui,sans-serif;padding:9px 13px;min-height:40px}
-button:focus-visible,select:focus-visible,button:hover:enabled{outline:2px solid #238767;outline-offset:1px}
+button,select{cursor:pointer;background:#1b444a;color:inherit;border:1px solid var(--line);border-radius:8px;font:600 .92rem system-ui,sans-serif;padding:9px 13px;min-height:40px}
+button:focus-visible,select:focus-visible,button:hover:enabled{outline:2px solid var(--amber);outline-offset:1px}
 button:disabled{opacity:.57;cursor:default}
 label select{display:block;width:220px;margin-top:4px}
 .layout{display:grid;grid-template-columns:1.42fr 1fr;gap:24px;align-items:start}
@@ -1788,30 +1791,31 @@ label select{display:block;width:220px;margin-top:4px}
 #circuit{width:100%;display:block;height:clamp(400px,58vh,660px)}
 #circuit .button{cursor:pointer}
 .button rect{fill:#fffdf0;stroke:#0a2b31;stroke-width:360}
-.button text{font:bold 3600px ui-monospace,monospace;fill:var(--ink)}
+.button text{font:bold 3600px ui-monospace,monospace;fill:var(--cap)}
 .button.active rect{fill:var(--green)}
 .button.extra rect{fill:var(--amber)}
 .button.miss rect{fill:var(--red)}
 .button.trace rect{stroke:#fff;stroke-width:670}
 .button:focus-visible rect,.button:hover rect{stroke:var(--amber);stroke-width:740}
 aside{display:grid;gap:14px;min-width:0}
-aside section{padding:16px 18px;background:#fff;border-radius:14px;border:1px solid #d5dcd5}
+aside section{padding:16px 18px;background:var(--panel);border-radius:14px;border:1px solid var(--line)}
 p,#notes,footer{margin-top:5px;color:var(--muted);font-size:.87rem}
 #cells{display:grid;gap:5px;margin:12px 0;align-items:center;text-align:center}
-#cells button{min-width:0;padding:5px;font:600 1rem ui-monospace,monospace;background:#eff3ef}
+#cells button{min-width:0;padding:5px;font:600 1rem ui-monospace,monospace;background:var(--bg)}
 #cells button.active,.key span:first-child::before{background:var(--green)}
 #cells button.extra,.key span:nth-child(2)::before{background:var(--amber)}
 #cells button.miss,.key span:last-child::before{background:var(--red)}
+#cells button:is(.active,.extra,.miss){color:var(--cap)}
 #cells button[aria-pressed=true]{border:2px solid var(--ink);box-shadow:0 0 0 1px var(--ink)}
 .key{justify-content:flex-start;gap:14px;font-size:.8rem}
 .key span::before{display:inline-block;content:"";height:10px;width:10px;margin-right:5px;border-radius:3px}
 #path{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font:600 .86rem ui-monospace,monospace}
-#path span{border-radius:5px;background:#d9efeb;padding:4px 6px}
-#path span.return{background:var(--amber)}
+#path span{border-radius:5px;background:#235157;padding:4px 6px}
+#path span.return{background:var(--amber);color:var(--cap)}
 .buttons{margin:10px 0;gap:6px}
 .buttons select,.buttons button{flex:1;min-width:0}
 .buttons select{flex:2}
-#save{background:var(--ink);color:white}
+#save{background:var(--ink);color:var(--cap)}
 footer{font-weight:400;margin:20px 0 0}
 @media(max-width:980px){
  .layout{grid-template-columns:1fr 1fr;gap:14px}
@@ -1838,7 +1842,7 @@ footer{font-weight:400;margin:20px 0 0}
 <body>
 <main>
 <header>
-<div><small>ETCH / MATRIX LAB</small><h1 id="title"></h1></div>
+<div><small>Etch keypad lab</small><h1 id="title"></h1></div>
 <label>Simulated condition<select id="fault"></select></label>
 </header>
 <section class="layout">
@@ -1954,7 +1958,7 @@ function drawCopper(c) {
   const [x,y]=c.a
   const w=c.width,h=c.height||w
   const track=c.kind==="track"
-  const ink=track?(c.layers===1?"#ff996a":"#7bc6ff"):"#ffe0a2"
+  const ink=track?(c.layers===1?"#ff996a":"#6fbdfb"):"#ffe0a2"
   const type=track?"line":"rect"
   const attrs=track?{x1:x,y1:y,x2:c.b[0],y2:c.b[1],"stroke-linecap":"round","stroke-width":w}
     :{x:x-w/2,y:y-h/2,width:w,height:h,rx:c.shape==="rect"?0:Math.min(w,h)/2}
@@ -1972,7 +1976,7 @@ function drawCopper(c) {
 
 function drawBoard() {
   circuit.setAttribute("viewBox",[-2700,-2700,width+5400,height+5400].join(" "))
-  svg(circuit,"rect",{width,height,fill:"#214e51",stroke:"#67938f","stroke-width":140,rx:600})
+  svg(circuit,"rect",{width,height,fill:"#17454a",stroke:"#eef5f0","stroke-width":140,rx:600})
   for(const m of mounts) {
     svg(circuit,"circle",{cx:m.center[0],cy:m.center[1],r:m.head/2,fill:"#305f62"})
     svg(circuit,"circle",{cx:m.center[0],cy:m.center[1],r:m.hole/2,fill:"#102529"})
