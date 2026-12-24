@@ -1,35 +1,39 @@
-# Key state from raw scans
+# Matrix decoder
+
+A scan of a key matrix says which crossings are low, not which keys are down. Etch works out the keys, says when a scan has several explanations, and debounces the result over time.
+
+## Explain one scan
 
 ```sh
-build/etch keypad board examples/pocket.matrix -o pocket.etch
-build/etch keypad decode pocket.etch examples/pocket.matrix 110/110
-build/etch keypad decode pocket.etch examples/pocket.matrix 111/111
-build/etch keypad replay pocket.etch examples/pocket.matrix examples/pocket.capture
-build/etch keypad decoder pocket.etch examples/pocket.matrix --settle 5 --gap 7 -o pocket.mjs
+etch keypad board examples/pocket.matrix -o pocket.etch
+etch keypad decode pocket.etch examples/pocket.matrix 110/110
+etch keypad decode pocket.etch examples/pocket.matrix 111/111
 ```
 
-Assume a healthy matrix, one coherent sample across rows, and low bits ordered by connector pins. The model omits switch action during the row sweep. Use `keypad diagnose` with known presses to check the fault hypothesis separately. The second decode and the replay deliberately exit with findings.
+Pocket has two rows of three places without diodes, and the middle of the top row is empty. `110/110` can only be UP, LT and DN: the low at the empty place needs all three. `111/111` fits five chords. DN is certain, and at least three of the other four keys are down. The second command exits with 1, because the answer is not unique.
 
-## Direct contacts
+## Replay scans over time
 
-A low at a hole can still determine a unique chord. In Pocket the top middle key is absent. Seeing `110/110` forces all three remaining contacts in the upper-left rectangle. With `111/111` the middle key of the bottom row must be pressed, plus at least three of the four outside keys. Five chords fit this reading. Individual uncertain keys may have dependencies. Selecting them independently can give an impossible chord.
+```sh
+etch keypad replay pocket.etch examples/pocket.matrix examples/pocket.capture
+```
 
-Etch first closes every occupied switch at an asserted position. A mismatch between the predicted and supplied scan makes the reading impossible. Otherwise this maximal chord is feasible. A switch is mandatory if removing it breaks that closure. Removing dispensable edges successively yields one spanning forest and therefore a minimum chord.
+A capture starts with `capture NAME SETTLE_MS GAP_MS`. Every further line is a time in milliseconds and a scan.
 
-To count all compatible chords, each active connected component must remain connected and different components are independent. For each vertex subset S the number of edge subsets is two raised to the count of available internal switches. Fix the last vertex and subtract every way for its connected component to cover only a proper subset T of S. Each such term combines a connected choice for T and an arbitrary edge subset outside T, with no crossing edges. Smaller subsets are already known. At most twelve vertices give 4,096 subset entries. Counts fit in 64 bits. This counting step runs only in `keypad decode`.
+A key changes its state when every scan during the settle time agrees. A scan that contradicts it, or that has several explanations for this key, starts the time again. A pause longer than the gap forgets all keys that were about to change. A scan that no chord explains changes nothing. The example contains a gap and an unclear scan, so it exits with 1.
 
-## Timed replay
+The clock may wrap around at 2³² milliseconds. A capture has up to 1,024 scans.
 
-A log starts with `capture NAME SETTLE_MS GAP_MS`, followed by one `TICK_MS ROWS` line per frame. Use 1 to 60,000 for both settings. Ticks are unsigned decimal 32-bit milliseconds, wrapping at 2³². A forward step must be positive and below 2³¹ ms. Include holes in each bit string. Use at most 1,024 samples in 1,025 lines including the header. Each line allows up to 128 bytes.
+## Use it in your own program
 
-For each definite switch that differs from its stable state, a timer begins at the first qualifying sample. The first matching sample at or beyond the settlement interval emits a transition. A return to the stable state or uncertainty cancels a pending change. The stable state starts released. A gap larger than the configured maximum cancels all timers before processing the new frame. An impossible reading holds all stable states and cancels all timers. Applications must decide how to handle stale states and lost input.
+```sh
+etch keypad decoder pocket.etch examples/pocket.matrix --settle 5 --gap 7 -o pocket.mjs
+```
 
-## Stream decoder
-
-Import the generated ES module in a host with BigInt and WebAssembly support. `keypad decoder` writes it. No asset paths or downloads are required at runtime.
+This writes one JavaScript module with the decoder as WebAssembly inside. It loads no other file.
 
 ```js
-import {Decoder, matrix} from "./pocket.mjs"
+import { Decoder, matrix } from "./pocket.mjs"
 
 const keys = new Decoder()
 console.log(matrix.keys)
@@ -38,6 +42,10 @@ console.log(keys.push(5, [3, 3]).down)
 keys.reset()
 ```
 
-Use one number per row, with the first column in the **least significant bit**. The first two columns active correspond to mask 3 and to textual `110` on Pocket. Supply an Array or Uint8Array. Read `stable`, `down`, `up`, `pending` and `uncertain` as arrays of key names in grid order. The returned status can be `ok`, `ambiguous`, `impossible`, `gap`, `gap+ambiguous` or `gap+impossible`. Invalid argument shapes or timing throw before accepting a frame. Instances do not share state. Each Blood filter uses 48 unsigned 64-bit words. That excludes the WebAssembly runtime, instance memory and JavaScript allocations.
+`push(time, rows)` takes one number per row, with the first column in the lowest bit, so `110` in the text form is 3. It returns the names of keys in `stable`, `down`, `up`, `pending` and `uncertain`, and a `status`: `ok`, `ambiguous`, `impossible`, `gap`, `gap+ambiguous` or `gap+impossible`. Wrong arguments throw and leave the state as it was. Each `Decoder` has a state of its own.
 
-The tests compare the decoder with every possible chord of small grids. `mise run test-pages` checks that the exported module reports what `keypad replay` prints. The supplied capture is synthetic.
+## How it counts
+
+Etch closes every switch that could be down and compares the resulting scan with the one it got. If they differ, no chord explains it. A key is certain if the scan changes without it. The number of possible chords is counted over the connected groups of rows and columns, which takes at most 4,096 steps for a matrix of six by six.
+
+[All guides](README.md)

@@ -1,41 +1,52 @@
-# Bare-board comparisons
+# Probing
 
-Run from the repository root. All supplied logs are synthetic. Test one unpowered, unpopulated specimen at a time.
+Before you solder anything, you can measure whether a bare board has the connections it should have. Etch plans where probes can touch, in which order to compare pins, and grades what you found.
 
-## Plan bare-board contacts
+All measurements in the examples are made up. Work on a board without parts and without power.
 
-```sh
-build/etch probe sites examples/lantern.etch --side front --tip 0.2 --error 0.05
-build/etch probe plan examples/lantern.etch examples/lantern.jig --wires examples/lantern.wires
-build/etch probe map examples/lantern.etch examples/lantern.jig --side back --wires examples/lantern.wires -o back.svg
-```
-
-`probe sites BOARD` shows candidate centers on exposed named pads. `--tip` is the circular contact diameter and `--error` a radial registration allowance. The full disk of diameter `tip + 2 × error` must stay on the mask opening and off every bore. Exact tangency passes. Etch tries a surface center and distinct cardinal offsets at the allowable extent. On a plated ring it tries four directions at the midpoint of the allowable integer-micron radius interval, rounded down. Vias and traces have no probe openings.
-
-A jig file starts with `fixture NAME F|B|both TIP ERROR PITCH`. The name must match the layout. PITCH is the nominal minimum center spacing on a single face, at least the registered disk diameter. Optional statements follow.
-
-- `contact REF.PIN F|B C|N|E|S|W` locks a site. Directions use **front coordinates on either face**. North decreases Y.
-- `exclude F|B X Y DIAMETER` keeps registered disks outside a circular area on one face.
-
-`probe plan` assigns one probe per named pad after a full layout check. Probe IDs follow source pad order from one. Both coordinates are in the front frame. Use `view_x_mm` instead of X for a mirrored underside. `probe map` prints viewed cross centers and a separate numbered key. Check the 20 mm gauge and disable print scaling. Crosses specify no hole size.
-
-The search covers discrete sites only. It stops at 128 pads, 64 exclusions, 4,096 branches or one million bore or pitch comparisons. No solution means the given menu could not meet these constraints. An exhausted budget is inconclusive. The model omits components, moving mechanics, individual spring tolerances, material and contact behavior. The tests compare small fixtures with an exhaustive search.
-
-## Record bare-board observations
+## Plan the probes
 
 ```sh
-build/etch probe sequence examples/lantern.etch examples/lantern.jig --wires examples/lantern.wires
-build/etch probe sheet examples/lantern.etch examples/lantern.jig --wires examples/lantern.wires -o bench.html
-build/etch probe pending examples/lantern.etch examples/lantern.jig examples/lantern.readings
-build/etch probe grade examples/lantern.etch examples/lantern.jig examples/lantern.readings
+etch probe sites examples/lantern.etch --side front --tip 0.2 --error 0.05
+etch probe plan examples/lantern.etch examples/lantern.jig --wires examples/lantern.wires
+etch probe map examples/lantern.etch examples/lantern.jig --side back --wires examples/lantern.wires -o back.svg
 ```
 
-Open `bench.html` locally. Record observed states using J and A, move with the arrow keys, clear mistakes, save and resume the downloaded sheet. It hides expected outcomes and only resumes files using its scheduled pairs. Save before closing and check the download. There is no automatic storage or instrument interface.
+`sites` lists where a tip of this diameter can touch each pad without leaving the opening in the solder mask or slipping into a hole, even if it is off by the error. `plan` picks one place for every pin, following a jig file:
 
-For hand-written logs, begin with `observe NAME` and enter one `join REF.PIN REF.PIN` or `apart REF.PIN REF.PIN` per observed pair. Use consistent binary criteria on an unpowered, unpopulated board and keep each board revision, fixture and specimen separate. Files check board name and pad identifiers only. Probe numbers follow the current fixture.
+```text
+fixture Lantern both 0.2 0.05 2.2
+contact J1.1 B W
+exclude F 6 12 0.35
+```
 
-The supplied synthetic log is intentionally incomplete. Expect exit 1 with 112 unresolved pairs. `probe grade` accepts alternative pairs, propagates joins and tests separation between connected groups. It returns 0 only for a complete match, 1 for a mismatch or incomplete observations and 2 for invalid logs, including inconsistent evidence. Mismatches count terminal pairs, including inferred pairs. `probe pending` plans a minimum completion assuming all remaining tests agree with the design. Both `probe pending` and `probe sequence` include expected outcomes. Keep those distinct from readings.
+- `fixture NAME F|B|both TIP ERROR PITCH`: the probes, and how close two of them may be on one side
+- `contact REF.PIN F|B C|N|E|S|W`: use this side and the center, or the edge in this direction as seen from the front
+- `exclude F|B X Y DIAMETER`: keep this circle free, for a screw or a pin
 
-Run `mise run test-pages` for a Chromium test of recording, downloading, resuming and grading.
+`map` draws the points at full size, with a bar of 20 mm to check the print.
 
-[Back to Etch](../README.md)
+The search looks at up to 128 pads and gives up after 4,096 attempts. It knows nothing about springs, plates or components.
+
+## Measure and grade
+
+```sh
+etch probe sequence examples/lantern.etch examples/lantern.jig --wires examples/lantern.wires
+etch probe sheet examples/lantern.etch examples/lantern.jig --wires examples/lantern.wires -o bench.html
+etch probe grade examples/lantern.etch examples/lantern.jig examples/lantern.readings
+etch probe pending examples/lantern.etch examples/lantern.jig examples/lantern.readings
+```
+
+`sequence` lists the pairs to compare and what to expect. `sheet` writes a page for the bench that asks for one pair after the other without telling you the expected answer. Press `J` for joined and `A` for apart, then save the file.
+
+You can also write the readings by hand:
+
+```text
+observe Lantern
+join J1.1 R1.2
+apart J1.1 J1.2
+```
+
+`grade` compares them with the nets. Joined pins form groups, so not every pair has to be measured. It exits with 0 only if everything is covered and right. The example is incomplete on purpose, and `pending` lists what is missing.
+
+[All guides](README.md)
