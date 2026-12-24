@@ -46,7 +46,7 @@ function readDrill(text) {
 }
 
 function addFilm({ layer }) {
-    const picture = shape("svg", { class: `plot ${INK[layer] ?? "ink"}`, role: "img", "aria-label": NAMES[layer] })
+    const picture = shape("svg", { class: `plot ${INK[layer] ?? "ink"}`, "aria-hidden": true })
     const [button, name, note, count] = ["button", "strong", "span", "span"].map(tag => document.createElement(tag))
     name.textContent = NAMES[layer]
     button.type = "button"

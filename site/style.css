@@ -272,6 +272,11 @@ footer p:last-child { display: flex; flex-wrap: wrap; gap: 6px 24px }
     #reading span { padding: 0 5px }
 }
 
+@media (scripting: none) {
+    #strip button, .block > button, #keypad .film, .cases, #reading, #keypad label, #recipe, #films { display: none }
+    #keypad { display: block }
+}
+
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto }
     *, .hero .film .laid path { animation: none; transition: none }

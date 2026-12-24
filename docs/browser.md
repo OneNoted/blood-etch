@@ -8,7 +8,7 @@ Two WebAssembly libraries come out of the repository. `etch.wasm` is the whole e
 etch example dice.etch -o dice.etch
 ```
 
-`mise run wasm` builds `build/etch.wasm`, about 890 KB and 330 KB compressed. The loader is [wasm/etch.js](../wasm/etch.js).
+`mise run wasm` builds `build/etch.wasm`, roughly 1 MB, or a third of that compressed. The loader is [wasm/etch.js](../wasm/etch.js).
 
 ```js
 import { loadEtch } from "./etch.js"

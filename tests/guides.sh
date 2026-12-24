@@ -10,7 +10,7 @@ count=0
 for guide in README.md docs/*.md; do
     folder=$scratch/$(echo "$guide" | tr / -)
     mkdir "$folder"
-    cp -r examples "$folder/examples"
+    cp -R examples "$folder/examples"
     cp examples/underside.edit "$folder/Beacon.edit"
     tr -s '\t ' '  ' < "$guide" > "$scratch/guide"
     awk '
