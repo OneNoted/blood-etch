@@ -10,7 +10,7 @@ run = "blood check"
 [tasks.lint]
 description = "Lint every package"
 depends = ["packages"]
-run = "blood lint engine kernel wasm cli"
+run = "blood lint"
 
 [tasks.test]
 description = "Run every test"
