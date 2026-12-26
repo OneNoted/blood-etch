@@ -175,7 +175,7 @@ priv fn chords_that_explain(m: Matrix, present: u64, low: u64) -> Vec<u64> {
 
 test "decoding agrees with trying every chord" {
     let ambiguous: u64 = 0
-    verify.property(seed: 2, trials: 60) { mut t =>
+    verify.property(seed: 2, trials: 400) { mut t =>
         let m = Matrix { rows: t.uint_span(2, 3), columns: t.uint_span(2, 3) }
         let present = draw_cells(mut t, m) | draw_cells(mut t, m) | draw_cells(mut t, m) | draw_cells(mut t, m)
         let pressed = draw_cells(mut t, m) | draw_cells(mut t, m)
