@@ -3,6 +3,7 @@ Package {
     version: "0.26.0"
     caps: []
     deps: [Dep { name: "etch" }]
+    test_deps: [Dep { name: "verify", source: .Blood }]
     ffi: Ffi {
         symbols: [
             "spacing", "place", "edge", "pair", "scan", "scan_path", "forward_edges", "reverse_edges", "certain_keys",
