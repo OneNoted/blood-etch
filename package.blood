@@ -2,7 +2,7 @@ Package {
     name: "etch.cli"
     version: "0.26.0"
     src: "cli"
-    entry: "etch.main"
+    entry: "etch.cli.main"
     deps: [Dep { name: "etch" }]
     caps: [.Env, .Fs, .Stdio]
 }
